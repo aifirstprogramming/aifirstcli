@@ -2,7 +2,7 @@
 feature_id: osc-stripping-and-keypress-test
 date: 2026-11-26
 kind: decision-note
-shipped: false
+shipped: true
 ---
 
 # Decision note: stop OSC sequences from swallowing visible text
