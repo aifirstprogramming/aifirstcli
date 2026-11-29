@@ -8,11 +8,11 @@ import {
   cleanupSession,
   createSession,
   learningSessionStatus,
+  pathWithoutClaudeHome,
   readSession,
   recoverStaleSession,
   sessionPath,
 } from "../src/learn/session";
-import * as session from "../src/learn/session";
 
 const originalState = process.env.AIFIRST_STATE_DIR;
 
@@ -28,9 +28,7 @@ afterEach(() => {
 });
 
 describe("PATH filtering for the Learn session", () => {
-  // Namespace access keeps the rest of this file running before the export exists.
-  const filter = (...args: unknown[]): string =>
-    (session as unknown as { pathWithoutClaudeHome: (...a: unknown[]) => string }).pathWithoutClaudeHome(...args);
+  const filter = pathWithoutClaudeHome;
 
   it("drops a differently cased ~/.claude entry on Windows", () => {
     const value = [
