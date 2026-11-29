@@ -8,6 +8,7 @@ import {
   cleanupSession,
   createSession,
   learningSessionStatus,
+  pathWithoutClaudeHome,
   readSession,
   recoverStaleSession,
   sessionPath,
@@ -24,6 +25,24 @@ function useState(): string {
 afterEach(() => {
   if (originalState === undefined) delete process.env.AIFIRST_STATE_DIR;
   else process.env.AIFIRST_STATE_DIR = originalState;
+});
+
+describe("PATH filtering for the Learn session", () => {
+  const filter = pathWithoutClaudeHome;
+
+  it("drops a differently cased ~/.claude entry on Windows", () => {
+    const value = [
+      "C:\\Users\\Me\\.CLAUDE\\plugins\\cache\\example\\bin",
+      "C:\\Windows\\System32",
+      "C:\\Users\\Me\\.claude-other\\bin",
+    ].join(";");
+    expect(filter(value, "C:\\Users\\me", "win32")).toBe("C:\\Windows\\System32;C:\\Users\\Me\\.claude-other\\bin");
+  });
+
+  it("keeps a differently cased folder on case-sensitive Linux", () => {
+    const value = ["/home/me/.CLAUDE/bin", "/home/me/.claude/plugins/bin", "/usr/bin"].join(":");
+    expect(filter(value, "/home/me", "linux")).toBe("/home/me/.CLAUDE/bin:/usr/bin");
+  });
 });
 
 describe("local Claude session", () => {

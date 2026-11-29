@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { delimiter, join, resolve } from "node:path";
+import { join, posix, resolve, win32 } from "node:path";
 import { homedir, hostname, platform } from "node:os";
 import { stateDir } from "../paths";
 import { claudeEntries } from "../permissions";
@@ -153,19 +153,26 @@ export function createSession(): SessionRecord {
  * let the isolated session run the learner's plugins. The `claude` executable
  * itself is resolved to an absolute path before launch, so it does not depend
  * on these entries.
+ *
+ * `home` and `os` default to this machine; tests pass them to check each
+ * platform's path rules, including Windows' case-insensitive comparison.
  */
-function pathWithoutClaudeHome(value: string): string {
-  const claudeHome = resolve(homedir(), ".claude");
-  const comparable = (path: string) => (process.platform === "win32" ? path.toLowerCase() : path);
-  const home = comparable(claudeHome);
+export function pathWithoutClaudeHome(
+  value: string,
+  home: string = homedir(),
+  os: NodeJS.Platform = process.platform,
+): string {
+  const rules = os === "win32" ? win32 : posix;
+  const comparable = (path: string) => (os === "win32" ? path.toLowerCase() : path);
+  const claudeHome = comparable(rules.resolve(home, ".claude"));
   return value
-    .split(delimiter)
+    .split(rules.delimiter)
     .filter((entry) => {
       if (!entry) return true;
-      const path = comparable(resolve(entry));
-      return path !== home && !path.startsWith(home + sep);
+      const path = comparable(rules.resolve(entry));
+      return path !== claudeHome && !path.startsWith(claudeHome + rules.sep);
     })
-    .join(delimiter);
+    .join(rules.delimiter);
 }
 
 /** Build the child's environment without reading the learner's Claude state. */
