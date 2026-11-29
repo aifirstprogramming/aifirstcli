@@ -2,7 +2,7 @@
 feature_id: java-11-verification-window
 date: 2026-11-25
 kind: decision-note
-shipped: false
+shipped: true
 ---
 
 # Decision note: explain the JavaFX wait during Learn verification

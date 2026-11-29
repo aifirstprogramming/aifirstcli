@@ -2,7 +2,7 @@
 feature_id: learn-session-path-isolation
 date: 2026-11-28
 kind: decision-note
-shipped: false
+shipped: true
 ---
 
 # Decision note: keep the learner's ~/.claude off the Learn session PATH
