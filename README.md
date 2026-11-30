@@ -460,6 +460,13 @@ AIFIRST_HOME_OVERRIDE=/tmp/fakehome AIFIRST_STATE_DIR=/tmp/fakestate bun run src
 
 ### Releasing
 
+Fixes land on `main` first, through a pull request. A release is one more pull request on `main` that
+bumps `version` in `package.json` and pins `@aifirst/content` to its exact commit rather than a tag,
+followed by an annotated tag `vX.Y.Z` on the merged commit. There is no long-lived release branch: when
+a hotfix must ship while `main` holds unreleased work, branch from the last tag, cherry-pick the fix,
+tag that branch, and delete it afterwards. See the
+[decision note](docs/ai/plans/2026-11-30-main-first-release-workflow.md).
+
 Tag `vX.Y.Z`. The release workflow builds each OS family on its native GitHub-hosted runner and
 publishes nine artifacts plus `SHA256SUMS`. A manual workflow run builds and verifies artifacts but
 does not publish a release.
