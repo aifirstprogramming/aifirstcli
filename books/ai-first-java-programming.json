@@ -6203,7 +6203,7 @@
               "id": "java-7-12",
               "title": "Java glossary application with map collection",
               "kind": "program",
-              "prompt": "Create a Java program that uses a Map<String, String> as a glossary. Add the Java terms for List, Set, and Map along with their definitions. Print a specific definition by looking it up, and print all terms alphabetically.",
+              "prompt": "Create a Java program that uses a Map<String, String> as a glossary. Add the Java terms for List, Set, and Map along with their definitions. Print a specific definition by looking it up and print all terms alphabetically.",
               "response": [
                 "import java.util.Map;",
                 "import java.util.HashMap;",
@@ -6257,7 +6257,7 @@
                 "run": "java Glossary.java"
               },
               "replay": {
-                "prompt": "Create a Java program that uses a Map<String, String> as a glossary. Add the Java terms for List, Set, and Map along with their definitions. Print a specific definition by looking it up, and print all terms alphabetically.",
+                "prompt": "Create a Java program that uses a Map<String, String> as a glossary. Add the Java terms for List, Set, and Map along with their definitions. Print a specific definition by looking it up and print all terms alphabetically.",
                 "operations": [
                   {
                     "type": "command",
@@ -8377,6 +8377,168 @@
                 ],
                 "commentary": [
                   "This version of the farmers' market app finds the cheapest and most expensive product in the Craft category using the stream min and max methods, then shows three different ways to deal with the Optional those methods hand back."
+                ]
+              }
+            },
+            {
+              "id": "java-9-10",
+              "title": "Collect stream results in various ways",
+              "kind": "program",
+              "prompt": "Using the farmers market products list, write stream pipelines that 1. Build a Map of item name to price, 2. Group items by category, 3. Build a comma-separated string of all organic items, 4. count items per category, 5. partition products by organic or non-organic.",
+              "response": [
+                "import java.util.ArrayList;",
+                "import java.util.List;",
+                "import java.util.Comparator;",
+                "import java.util.Optional;",
+                "import java.util.Map;",
+                "import java.util.stream.Collectors;",
+                "",
+                "public class FarmersMarketApp {",
+                "    public static void main(String[] args) {",
+                "        List<MarketProduct> products = new ArrayList<>();",
+                "",
+                "        // Add products to list",
+                "        // Print products list",
+                "        // Get organic summer items by price",
+                "        // 1) Extract vendors to a sorted list",
+                "        // 2) Display one vendor's menu (Baker's Lane)",
+                "        // 3) Apply 10% discount to Baker's Lane products",
+                "        // Extra streams: total sum and average price",
+                "        // Min/Max example filtered by category",
+                "",
+                "        // Additional stream pipelines",
+                "        Map<String, Double> nameToPrice = getNameToPriceMap(products);",
+                "        System.out.println(\"\\nMap (name -> price): \" + nameToPrice.get(\"Strawberries\"));",
+                "",
+                "        Map<String, List<MarketProduct>> byCategory = groupByCategory(products);",
+                "        System.out.println(\"\\nProducts by category: \");",
+                "        byCategory.forEach((category, items) -> {",
+                "            System.out.println(category + \":\");",
+                "            items.forEach(item -> System.out.println(\"  \" + item.getName()));",
+                "        });",
+                "",
+                "        String organicCsv = getCommaSeparatedOrganicNames(products);",
+                "        System.out.println(\"\\nOrganic items: \" + organicCsv);",
+                "",
+                "        Map<String, Long> counts = countItemsPerCategory(products);",
+                "        System.out.println(\"\\nCounts per category: \" + counts);",
+                "",
+                "        Map<Boolean, List<MarketProduct>> partitioned = partitionByOrganic(products);",
+                "        System.out.println(\"\\nPartitioned by organic: \");",
+                "        System.out.println(\"Organic: \" + partitioned.get(true).size());",
+                "        System.out.println(\"Non-organic: \" + partitioned.get(false).size());",
+                "    }",
+                "",
+                "    // Method: getOrganicSummerItemNamesSortedByPrice",
+                "    // Method: getVendorSet",
+                "    // Method: getVendorMenu",
+                "    // Method: getDiscountedPricesForVendor",
+                "    // Method: getTotalPriceSum",
+                "    // Method: getAverageOrganicPrice",
+                "    // Method: getMinByCategoryPrice",
+                "    // Method: getMaxByCategoryPrice",
+                "",
+                "    // A) Build a Map of item name to price",
+                "    public static Map<String, Double> getNameToPriceMap(List<MarketProduct> products) {",
+                "        return products.stream()",
+                "                .filter(p -> p.getName() != null)",
+                "                .collect(Collectors.toMap(",
+                "                        MarketProduct::getName,",
+                "                        MarketProduct::getPrice",
+                "                ));",
+                "    }",
+                "",
+                "    // B) Group items by category",
+                "    public static Map<String, List<MarketProduct>> groupByCategory(List<MarketProduct> products) {",
+                "        return products.stream()",
+                "                .collect(Collectors.groupingBy(MarketProduct::getCategory));",
+                "    }",
+                "",
+                "    // C) Build a comma-separated string of all organic item names",
+                "    public static String getCommaSeparatedOrganicNames(List<MarketProduct> products) {",
+                "        return products.stream()",
+                "                .filter(MarketProduct::isOrganic)",
+                "                .map(MarketProduct::getName)",
+                "                .filter(n -> n != null && !n.isBlank())",
+                "                .sorted()",
+                "                .collect(Collectors.joining(\", \"));",
+                "    }",
+                "",
+                "    // D) Count items per category",
+                "    public static Map<String, Long> countItemsPerCategory(List<MarketProduct> products) {",
+                "        return products.stream()",
+                "                .collect(Collectors.groupingBy(",
+                "                    MarketProduct::getCategory,",
+                "                    Collectors.counting()",
+                "                ));",
+                "    }",
+                "",
+                "    // E) Partition products by organic or non-organic",
+                "    public static Map<Boolean, List<MarketProduct>> partitionByOrganic(List<MarketProduct> products) {",
+                "        return products.stream()",
+                "                .collect(Collectors.partitioningBy(MarketProduct::isOrganic));",
+                "    }",
+                "}"
+              ],
+              "explanation": {
+                "summary": "This version of the farmers' market app adds five collector pipelines: a name-to-price map, products grouped by category, a comma-separated list of organic items, a count per category, and a split into organic and non-organic products.",
+                "lines": [
+                  {
+                    "code": "        Map<String, Double> nameToPrice = getNameToPriceMap(products);",
+                    "text": "The map uses each product's name as the key and its price as the value, so looking up a price becomes a single get call instead of a search through the list."
+                  },
+                  {
+                    "code": "                .collect(Collectors.toMap(",
+                    "text": "Collectors.toMap needs two functions: one that produces the key and one that produces the value. It throws an exception if two products share a name, because a map key must be unique."
+                  },
+                  {
+                    "code": "                .collect(Collectors.groupingBy(MarketProduct::getCategory));",
+                    "text": "groupingBy sorts the products into buckets, one list per category, returned as a Map from category name to that category's products."
+                  },
+                  {
+                    "code": "                .collect(Collectors.joining(\", \"));",
+                    "text": "joining glues the stream of names into one String with a comma and space between them, without a stray separator at the end."
+                  },
+                  {
+                    "code": "                    Collectors.counting()",
+                    "text": "Passing a second collector to groupingBy changes what each bucket holds: instead of a list of products, every category maps to how many products it has."
+                  },
+                  {
+                    "code": "                .collect(Collectors.partitioningBy(MarketProduct::isOrganic));",
+                    "text": "partitioningBy is groupingBy for a yes-or-no question. The resulting map always has both a true and a false key, even when one side is empty."
+                  },
+                  {
+                    "code": "        List<MarketProduct> products = new ArrayList<>();",
+                    "text": "The printed listing leaves the product list as comments, so this list is empty when you run it. The pipelines still run and print empty results, which shows they handle an empty list safely."
+                  }
+                ],
+                "run": "javac -d out -sourcepath . FarmersMarketApp.java && java -cp out FarmersMarketApp"
+              },
+              "scaffold": {
+                "files": [
+                  {
+                    "path": "MarketProduct.java",
+                    "fromExercise": "java-9-01"
+                  }
+                ]
+              },
+              "replay": {
+                "prompt": "Using the farmers market products list, write stream pipelines that 1. Build a Map of item name to price, 2. Group items by category, 3. Build a comma-separated string of all organic items, 4. count items per category, 5. partition products by organic or non-organic.",
+                "operations": [
+                  {
+                    "type": "command",
+                    "command": [
+                      "aifirst",
+                      "run",
+                      "java-9-10",
+                      "--force",
+                      "--format",
+                      "json"
+                    ]
+                  }
+                ],
+                "commentary": [
+                  "This version of the farmers' market app adds five collector pipelines: a name-to-price map, products grouped by category, a comma-separated list of organic items, a count per category, and a split into organic and non-organic products."
                 ]
               }
             },

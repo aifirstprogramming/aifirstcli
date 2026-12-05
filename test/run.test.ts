@@ -462,7 +462,7 @@ describe("book scoping", () => {
     // next auto-runs in bare-mode; use show to read without running
     const s = JSON.parse((await aifirst(["show", "py-1-01", "--format", "json"])).stdout);
     expect(s.language).toBe("python");
-    expect(JSON.parse((await aifirst(["progress", "--format", "json"])).stdout).overall.total).toBe(58);
+    expect(JSON.parse((await aifirst(["progress", "--format", "json"])).stdout).overall.total).toBe(59);
   });
 
   it("never hands a Python reader a Java exercise", async () => {
