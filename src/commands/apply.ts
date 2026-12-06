@@ -21,7 +21,7 @@ import { finalResponse } from "../exercises";
 import type { Step } from "../content/types";
 import { CliError, bold, dim, glyph, green, json, out } from "../output";
 import { defaultExercisePath } from "../workspace";
-import { prepareExerciseFiles } from "./run";
+import { prepareExerciseFiles, preparedFilesJson, printPreparedFileNotices } from "./run";
 
 
 export function apply(args: Args): void {
@@ -73,6 +73,7 @@ export function apply(args: Args): void {
     json({
       applied: { exerciseId: example.id, stepId: step.id, path, bytes: step.response.length },
       ...(scaffoldFiles.length > 0 ? { scaffold: scaffoldFiles } : {}),
+      ...preparedFilesJson(prepared),
       // Writing a file is not completing an exercise; `aifirst run` records.
       recorded: false,
     });
@@ -81,7 +82,9 @@ export function apply(args: Args): void {
 
   out();
   out(`  ${green(glyph.done)} ${wrote ? "wrote" : "using"} ${bold(path)}  ${dim(step.id)}`);
-  if (scaffoldFiles.length > 0) out(dim(`  also prepared ${scaffoldFiles.join(", ")}`));
+  const newScaffoldFiles = scaffoldFiles.filter((file) => !prepared.updatedFiles.includes(file));
+  if (newScaffoldFiles.length > 0) out(dim(`  also prepared ${newScaffoldFiles.join(", ")}`));
+  printPreparedFileNotices(prepared, step.id);
   out(dim(`  ${glyph.arrow} aifirst run ${example.id}   run it and record it`));
   out();
 }

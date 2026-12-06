@@ -2,6 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { renderStep } from "../src/bookmode/render";
+import { resolveContent } from "../src/content";
+import { terminalBlocks } from "../src/learn/terminalRenderer";
+import { markdownCodeSpan } from "../src/markdownText";
+import { explanationMarkdown } from "../src/learn/native";
+import { concealBackslashEscapes, tuiHighlightClient } from "../src/tui/highlighting";
+import { MarkdownRenderable, RGBA, SyntaxStyle, type SimpleHighlight } from "@opentui/core";
+import { createTestRenderer } from "@opentui/core/testing";
 
 /**
  * The explanation a reader sees comes from the content pack, not from whatever model
@@ -61,5 +69,131 @@ describe("stored explanations", () => {
   it("never shows the reader an internal command marker", async () => {
     const r = await aifirst(["show", "java-6-03"]);
     expect(r.stdout).not.toContain("__junit__");
+  });
+});
+
+/** Prose that Markdown would otherwise eat: brackets, dunders, emphasis, HTML, tables, strike. */
+const PROSE = ["car[0] is the first car", "the __init__ method", "a <= b", "x | y", "a ~ b", "a*b and a_b_c", "pizzas[i]"];
+const EXPLANATION = {
+  summary: `${PROSE.join(". ")}. Call \`code[1]\` next.`,
+  lines: [{ code: "x = car[0]", text: "Index [0] is first, see __init__." }],
+};
+
+const RAW = RGBA.fromHex("#f1c75b");
+const sameColor = (a: RGBA, b: RGBA) => [a.r - b.r, a.g - b.g, a.b - b.b].every((d) => Math.abs(d) < 0.01);
+
+/** Render Markdown the way the TUI transcript does and return the visible text plus the code-styled text. */
+async function renderTui(markdown: string): Promise<{ text: string; code: string }> {
+  const { renderer, renderOnce, captureCharFrame, captureSpans } = await createTestRenderer({ width: 200, height: 30 });
+  const syntaxStyle = SyntaxStyle.fromStyles({ default: { fg: "#ffffff" }, "markup.raw": { fg: "#f1c75b" } });
+  try {
+    renderer.root.add(new MarkdownRenderable(renderer, {
+      width: "100%",
+      height: "auto",
+      content: markdown,
+      syntaxStyle,
+      conceal: true,
+      concealCode: true,
+      treeSitterClient: tuiHighlightClient,
+      internalBlockMode: "top-level",
+    }));
+    let text = "";
+    for (let pass = 0; pass < 50; pass++) {
+      await renderOnce();
+      text = captureCharFrame();
+      if (text.includes("car[0] is") && !text.includes("\\")) break;
+      await Bun.sleep(20);
+    }
+    const code = captureSpans().lines
+      .map((line) => line.spans.filter((span) => sameColor(span.fg, RAW)).map((span) => span.text).join(""))
+      .join("\n");
+    return { text, code };
+  } finally {
+    renderer.destroy();
+    syntaxStyle.destroy();
+  }
+}
+
+function renderPlain(markdown: string): string {
+  return terminalBlocks(markdown, { noAnimation: true, color: false, columns: 200 })
+    .flatMap((block) => block.fragments.map((fragment) => fragment.text))
+    .join("");
+}
+
+describe("explanation text as the learner sees it", () => {
+  it("renders prose literally in the TUI, with code spans still styled as code", async () => {
+    const { text, code } = await renderTui(explanationMarkdown(EXPLANATION));
+    for (const prose of PROSE) expect(text).toContain(prose);
+    expect(text).toContain("Index [0] is first, see __init__.");
+    expect(text).not.toContain("\\");
+    expect(text).not.toContain("`");
+    expect(code).toContain("code[1]");
+    expect(code).toContain("x = car[0]");
+    expect(code).not.toContain("car[0] is");
+  });
+
+  it("renders prose literally in plain mode, with code spans still styled as code", () => {
+    const plain = renderPlain(explanationMarkdown(EXPLANATION));
+    for (const prose of PROSE) expect(plain).toContain(prose);
+    expect(plain).not.toContain("\\");
+    expect(plain).not.toContain("`");
+    const colored = terminalBlocks(explanationMarkdown(EXPLANATION), { noAnimation: true, color: true, columns: 200 })
+      .flatMap((block) => block.fragments.map((fragment) => fragment.text))
+      .join("");
+    expect(colored).toContain("\x1b[33mcode[1]");
+  });
+
+  it("renders the book-mode step literally in both renderers", async () => {
+    const { content } = resolveContent();
+    const example = content.examples.find((candidate) => candidate.id === "py-1-01")!;
+    const markdown = renderStep(example, { ...example.steps[0], explanation: EXPLANATION });
+    const { text } = await renderTui(markdown);
+    for (const rendered of [text, renderPlain(markdown)]) {
+      for (const prose of PROSE) expect(rendered).toContain(prose);
+      expect(rendered).toContain("x = car[0] — Index [0] is first, see __init__.");
+    }
+  });
+
+  it("names the files a project replay writes, not a title-derived file", () => {
+    const { content } = resolveContent();
+    const example = content.examples.find((candidate) => candidate.id === "py-10-03")!;
+    const markdown = renderStep(example, example.steps.at(-1)!);
+    expect(markdown).not.toContain("animate_a_beatability_pathfinder.py");
+    expect(markdown).toContain("Running this exercise writes `pathfinder.py`, `level_editor.py`.");
+  });
+
+  it("reads accurately in a read-only view: no doubled colon, blank lines kept, nothing claimed to run", async () => {
+    const { content } = resolveContent();
+    const example = content.examples.find((candidate) => candidate.id === "py-1-01")!;
+    const step = {
+      ...example.steps[0],
+      response: "import random\n\nif random.random() > 0.5:\n    print('heads')\n\nprint('done')",
+      explanation: { summary: "Flips a coin.", lines: [{ code: "if random.random() > 0.5:", text: "Half the time." }] },
+    };
+    const markdown = renderStep(example, step);
+    expect(markdown).not.toContain("and running it");
+    expect(renderStep(example, step, { running: true })).toContain("and running it.");
+    const { text } = await renderTui(markdown);
+    for (const rendered of [text, renderPlain(markdown)]) {
+      expect(rendered).not.toContain("::");
+      expect(rendered).toContain("if random.random() > 0.5: — Half the time.");
+      const lines = rendered.split("\n").map((line) => line.replace(/^[\s│]+|[\s│]+$/g, ""));
+      const at = lines.indexOf("import random");
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(lines[at + 1]).toBe("");
+      expect(lines[at + 2]).toBe("if random.random() > 0.5:");
+    }
+  });
+
+  it("quotes a code line that contains backticks", () => {
+    expect(markdownCodeSpan("say `hi`")).toBe("`` say `hi` ``");
+    expect(renderPlain(`- ${markdownCodeSpan("say `hi`")}`)).toContain("say `hi`");
+  });
+
+  it("keeps hard line breaks and escapes inside code spans untouched in the TUI", () => {
+    const content = "a \\[b\\] `c\\[d`\\\nnext";
+    const highlights: SimpleHighlight[] = [[2, 4, "string.escape"], [5, 7, "string.escape"], [13, 15, "string.escape"]];
+    const conceals = concealBackslashEscapes(content, highlights).filter((h) => h[2] === "conceal");
+    expect(conceals.map((h) => [h[0], h[1]])).toEqual([[2, 3], [5, 6]]);
   });
 });

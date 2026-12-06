@@ -15,7 +15,8 @@ const useColor = (() => {
   return Boolean(process.stdout.isTTY);
 })();
 
-export type OutputSink = (line: string) => void;
+/** Where output goes instead of stdout (the TUI); `muted` asks for secondary text. */
+export type OutputSink = (line: string, style?: "muted") => void;
 let outputSink: OutputSink | undefined;
 
 export function setOutputSink(sink: OutputSink | undefined): void {
@@ -51,6 +52,18 @@ export function out(line = ""): void {
     return;
   }
   process.stdout.write(line + "\n");
+}
+
+/**
+ * A secondary line (the command a run uses): dim on a terminal, and in the
+ * muted colour in the TUI, which shows text without its colour codes.
+ */
+export function outMuted(line: string): void {
+  if (outputSink) {
+    outputSink(line, "muted");
+    return;
+  }
+  process.stdout.write(dim(line) + "\n");
 }
 
 export function errLine(line = ""): void {

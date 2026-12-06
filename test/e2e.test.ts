@@ -324,6 +324,19 @@ describe("progress", () => {
     const r = await aifirst(["progress", "--format", "md"]);
     expect(r.stdout).toContain("# AI First progress");
   });
+
+  it("lists an empty chapter by name with the learner's wording", async () => {
+    const json = JSON.parse((await aifirst(["progress", "--all", "--format", "json"])).stdout);
+    const empty = json.books.flatMap((b: { chapters: { empty: boolean; title: string }[] }) => b.chapters)
+      .find((c: { empty: boolean }) => c.empty) as { title: string };
+    for (const format of ["text", "md"]) {
+      const r = await aifirst(["progress", "--all", "--format", format]);
+      const row = r.stdout.split("\n").find((line) => line.includes(empty.title));
+      expect(row).toBeDefined();
+      expect(row!.toLowerCase()).toContain("no exercises in this chapter");
+      expect(r.stdout).not.toContain("published yet");
+    }
+  });
 });
 
 describe("done, skip and reset", () => {

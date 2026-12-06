@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
+import { editedNeededFiles, prepareExerciseFiles, runTargetLabel } from "../src/commands/run";
+import { GeneratedFileStore } from "../src/generatedFiles";
+import type { Step } from "../src/content/types";
 
 /**
  * `aifirst run` and the completion rule.
@@ -109,8 +112,8 @@ describe("run", () => {
     );
 
     expect(result.code, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout).ran.commands).toEqual(["mvn javafx:run"]);
-    expect(readFileSync(log, "utf8").trim()).toBe("javafx:run");
+    expect(JSON.parse(result.stdout).ran.commands).toEqual(["mvn -B -Dstyle.color=never javafx:run"]);
+    expect(readFileSync(log, "utf8").trim()).toBe("-B -Dstyle.color=never javafx:run");
   });
 
   shellTest("compiles the Chapter 6 Thermostat class without trying to launch it", async () => {
@@ -132,76 +135,132 @@ describe("run", () => {
     expect(output.execution).toEqual({
       mode: "compile",
       ok: true,
-      commands: ["mvn -q -DskipTests compile"],
+      commands: ["mvn -B -Dstyle.color=never -q -DskipTests compile"],
     });
     expect(output.path).toEndWith("chapter-6-testing/src/main/java/Thermostat.java");
     expect(output.ran.stderr).not.toContain("Main method not found");
   });
 
-  shellTest("removes only unchanged generated tests when restoring an earlier Chapter 6 checkpoint", async () => {
+  /** A PATH with stand-in mvn/java that succeed, for the Chapter 6 project tests. */
+  function fakeJavaToolchain(): Record<string, string> {
     const bin = join(sandbox, "bin");
     mkdirSync(bin, { recursive: true });
-    const mvn = join(bin, "mvn");
-    writeFileSync(mvn, "#!/bin/sh\nexit 0\n");
-    chmodSync(mvn, 0o755);
-    const java = join(bin, "java");
-    writeFileSync(java, "#!/bin/sh\nexit 0\n");
-    chmodSync(java, 0o755);
-    const env = { PATH: `${bin}:${process.env.PATH ?? ""}` };
+    for (const tool of ["mvn", "java"]) {
+      writeFileSync(join(bin, tool), "#!/bin/sh\nexit 0\n");
+      chmodSync(join(bin, tool), 0o755);
+    }
+    return { PATH: `${bin}:${process.env.PATH ?? ""}` };
+  }
 
-    expect((await aifirst(["run", "java-6-14", "--yes", "--format", "json"], env)).code).toBe(0);
-    const project = join(sandbox, "home", "aifirst", "java", "chapter-6-testing");
-    const futureTest = join(project, "src", "test", "java", "TemperatureSensorTest.java");
-    expect(existsSync(futureTest)).toBe(true);
+  const chapter6 = () => join(sandbox, "home", "aifirst", "java", "chapter-6-testing");
 
-    expect((await aifirst(["run", "java-6-03", "--yes", "--format", "json"], env)).code).toBe(0);
-    expect(existsSync(futureTest)).toBe(false);
-    expect(existsSync(join(project, "src", "test", "java", "ThermostatTest.java"))).toBe(true);
+  /**
+   * A copy of the Java book whose java-6-03 `clean` list names another
+   * exercise's test file. No shipped exercise cleans a test file any more, so
+   * the fixture keeps that path covered.
+   */
+  function javaBookCleaning(id: string, clean: string[]): string {
+    const dir = join(sandbox, "content-fixture");
+    mkdirSync(dir, { recursive: true });
+    const book = JSON.parse(readFileSync(join(import.meta.dir, "..", "books", "ai-first-java-programming.json"), "utf8"));
+    const example = book.sections
+      .flatMap((section: { chapters: { examples: { id: string; scaffold?: { clean?: string[] } }[] }[] }) => section.chapters)
+      .flatMap((chapter: { examples: { id: string; scaffold?: { clean?: string[] } }[] }) => chapter.examples)
+      .find((candidate: { id: string }) => candidate.id === id);
+    example.scaffold = { ...example.scaffold, clean };
+    writeFileSync(join(dir, "ai-first-java-programming.json"), JSON.stringify(book));
+    return dir;
+  }
+
+  shellTest("removes another exercise's unedited test when the clean list names it, and says so", async () => {
+    const env = { ...fakeJavaToolchain(), AIFIRST_CONTENT_DIR: javaBookCleaning("java-6-03", ["src/test/java/TrafficLightTest.java"]) };
+    expect((await aifirst(["run", "java-6-12", "--yes", "--format", "json"], env)).code).toBe(0);
+    const laterTest = join(chapter6(), "src", "test", "java", "TrafficLightTest.java");
+    expect(existsSync(laterTest)).toBe(true);
+
+    // Going back to 6-03 after 6-12 is asked about first (java r3 6.21).
+    expect((await aifirst(["run", "java-6-03", "--yes", "--format", "json"], env)).code).toBe(1);
+    const result = await aifirst(["run", "java-6-03", "--yes", "--force", "--format", "json"], env);
+    expect(result.code, result.stderr).toBe(0);
+    expect(existsSync(laterTest)).toBe(false);
+    expect(JSON.parse(result.stdout).removed).toContain("src/test/java/TrafficLightTest.java");
+    expect(existsSync(join(chapter6(), "src", "test", "java", "ThermostatTest.java"))).toBe(true);
   });
 
-  shellTest("reconciles Chapter 6 launchers across forward and reverse checkpoints", async () => {
-    const bin = join(sandbox, "bin");
-    mkdirSync(bin, { recursive: true });
-    const mvn = join(bin, "mvn");
-    writeFileSync(mvn, "#!/bin/sh\nexit 0\n");
-    chmodSync(mvn, 0o755);
-    const java = join(bin, "java");
-    writeFileSync(java, "#!/bin/sh\nexit 0\n");
-    chmodSync(java, 0o755);
-    const env = { PATH: `${bin}:${process.env.PATH ?? ""}` };
-    const project = join(sandbox, "home", "aifirst", "java", "chapter-6-testing", "src", "main", "java");
-
-    expect((await aifirst(["run", "java-6-02", "--yes", "--format", "json"], env)).code).toBe(0);
-    expect(existsSync(join(project, "ThermostatApp.java"))).toBe(true);
-
-    expect((await aifirst(["run", "java-6-05", "--yes", "--format", "json"], env)).code).toBe(0);
-    expect(existsSync(join(project, "ThermostatApp.java"))).toBe(false);
-    expect(existsSync(join(project, "ThermostatDemo.java"))).toBe(true);
-
-    expect((await aifirst(["run", "java-6-01", "--yes", "--format", "json"], env)).code).toBe(0);
-    expect(existsSync(join(project, "ThermostatDemo.java"))).toBe(false);
-    expect(existsSync(join(project, "Thermostat.java"))).toBe(true);
+  shellTest("an edited file from an earlier exercise is kept, and going back says so", async () => {
+    const env = fakeJavaToolchain();
+    for (const id of ["java-6-01", "java-6-02", "java-6-03", "java-6-05"]) {
+      expect((await aifirst(["run", id, "--yes", "--format", "json"], env)).code).toBe(0);
+    }
+    const test = join(chapter6(), "src", "test", "java", "RestaurantTest.java");
+    writeFileSync(test, "// mine\n");
+    const back = await aifirst(["run", "java-6-03", "--yes", "--force", "--format", "json"], env);
+    expect(back.code, back.stderr).toBe(0);
+    expect(readFileSync(test, "utf8")).toBe("// mine\n");
+    expect(JSON.parse(back.stdout).kept).toContainEqual({ path: "src/test/java/RestaurantTest.java", reason: "obsolete" });
   });
 
-  shellTest("refuses to remove a learner-modified file from an earlier project checkpoint", async () => {
-    const bin = join(sandbox, "bin");
-    mkdirSync(bin, { recursive: true });
-    const mvn = join(bin, "mvn");
-    writeFileSync(mvn, "#!/bin/sh\nexit 0\n");
-    chmodSync(mvn, 0o755);
-    const java = join(bin, "java");
-    writeFileSync(java, "#!/bin/sh\nexit 0\n");
-    chmodSync(java, 0o755);
-    const env = { PATH: `${bin}:${process.env.PATH ?? ""}` };
+  it("saves an edited prerequisite file aside when the reader picks the book's version", () => {
+    const { content } = resolveContent();
+    const step = content.steps.find((candidate) => candidate.id === "java-6-15")!;
+    const example = content.examples.find((candidate) => candidate.id === step.exampleId)!;
+    const store = new GeneratedFileStore(join(sandbox, "records"));
+    const into = join(sandbox, "chapter-6-testing", "src", "main", "java", "Restaurant.java");
+    prepareExerciseFiles(content, example, step, { into, generatedFiles: store });
+    const test = join(sandbox, "chapter-6-testing", "src", "test", "java", "RestaurantTest.java");
+    const book = readFileSync(test, "utf8");
+    writeFileSync(test, "// mine\n");
 
+    expect(editedNeededFiles(content, example, step, { into, generatedFiles: store })).toEqual([test]);
+    const kept = prepareExerciseFiles(content, example, step, { into, generatedFiles: store, editedFiles: { [test]: "keep" } });
+    expect(kept.keptFiles).toEqual([{ path: "src/test/java/RestaurantTest.java", reason: "chosen" }]);
+    expect(readFileSync(test, "utf8")).toBe("// mine\n");
+
+    const replaced = prepareExerciseFiles(content, example, step, { into, generatedFiles: store, editedFiles: { [test]: "replace" } });
+    expect(replaced.savedFiles).toEqual([{ path: "src/test/java/RestaurantTest.java", backup: `${test}.mine` }]);
+    expect(readFileSync(`${test}.mine`, "utf8")).toBe("// mine\n");
+    expect(readFileSync(test, "utf8")).toBe(book);
+  });
+
+  /** A PATH whose mvn prints `output` and exits 1, as a failing Maven build does. */
+  function failingMaven(output: string): Record<string, string> {
+    const env = fakeJavaToolchain();
+    const bin = join(sandbox, "bin");
+    writeFileSync(join(bin, "maven-output.txt"), output);
+    writeFileSync(join(bin, "mvn"), `#!/bin/sh\ncat "${join(bin, "maven-output.txt")}"\nexit 1\n`);
+    return env;
+  }
+
+  shellTest("a failed compile is attributed to the compile, not the run after it", async () => {
+    const env = failingMaven("[ERROR] COMPILATION ERROR :\n[INFO] BUILD FAILURE\n");
+    const result = await aifirst(["run", "java-6-02", "--yes", "--format", "json"], env);
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.stdout).ran.failedCommand).toBe("mvn -B -Dstyle.color=never -q -DskipTests compile");
+  });
+
+  shellTest("a compile error in java-6-13 is not taken for the book's failing tests", async () => {
+    const env = failingMaven([
+      "[ERROR] COMPILATION ERROR :",
+      "[ERROR] /p/src/main/java/Thermostat.java:[12,9] cannot find symbol",
+      "[INFO] BUILD FAILURE",
+      "",
+    ].join("\n"));
+    const result = await aifirst(["run", "java-6-13", "--yes", "--format", "json"], env);
+    expect(result.code).toBe(1);
+    const output = JSON.parse(result.stdout);
+    expect(output.ran.ok).toBe(false);
+    expect(output.recorded).toBe(false);
+  });
+
+  shellTest("never deletes a learner-modified file the clean list names, and says it was kept", async () => {
+    const env = fakeJavaToolchain();
     expect((await aifirst(["run", "java-6-02", "--yes", "--format", "json"], env)).code).toBe(0);
-    const project = join(sandbox, "home", "aifirst", "java", "chapter-6-testing", "src", "main", "java");
-    const app = join(project, "ThermostatApp.java");
+    const app = join(chapter6(), "src", "main", "java", "ThermostatApp.java");
     writeFileSync(app, "// learner change\n" + readFileSync(app, "utf8"));
 
-    const result = await aifirst(["run", "java-6-05", "--yes", "--format", "json"], env);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toContain("belongs to an earlier project checkpoint but now contains your changes");
+    const result = await aifirst(["run", "java-6-05", "--yes"], env);
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stdout).toContain("kept your edits to src/main/java/ThermostatApp.java");
     expect(readFileSync(app, "utf8")).toStartWith("// learner change");
   });
 
@@ -532,5 +591,24 @@ describe("book scoping", () => {
     const r = await aifirst(["book", "cobol"]);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("No book matches");
+  });
+});
+
+describe("the run target label", () => {
+  const step = (execution: Record<string, unknown>) => ({ execution } as unknown as Step);
+
+  it("names a driver entrypoint that is not the response file", () => {
+    expect(runTargetLabel(step({ mode: "run", entrypoint: "run_shelter.py" }), [["python3", "run_shelter.py"]], "/w/robot_pets.py"))
+      .toBe("run_shelter.py");
+  });
+
+  it("names a build command that does not mention the response file", () => {
+    expect(runTargetLabel(step({ mode: "test", commands: [["mvn", "-q", "test"]] }), [["mvn", "-q", "test"]], "/w/Restaurant.java"))
+      .toBe("mvn -q test");
+  });
+
+  it("says nothing extra when the response file is what runs", () => {
+    expect(runTargetLabel(step({ mode: "run" }), [["python3", "hello.py"]], "/w/hello.py")).toBeUndefined();
+    expect(runTargetLabel(step({ mode: "run", entrypoint: "hello.py" }), [["python3", "hello.py"]], "/w/hello.py")).toBeUndefined();
   });
 });

@@ -11,6 +11,9 @@ const CODE_DRIVER = join(import.meta.dir, "fixtures", "tui-code-preview-driver.t
 const PROMPT_DRIVER = join(import.meta.dir, "fixtures", "tui-prompt-driver.ts");
 const PLAN_DRIVER = join(import.meta.dir, "fixtures", "tui-plan-stream-driver.ts");
 const SCROLL_DRIVER = join(import.meta.dir, "fixtures", "tui-scroll-follow-driver.ts");
+const STATUS_DRIVER = join(import.meta.dir, "fixtures", "tui-status-visible-driver.ts");
+const INITIAL_CHOICE_DRIVER = join(import.meta.dir, "fixtures", "tui-initial-choice-driver.ts");
+const DIGIT_CHOICE_DRIVER = join(import.meta.dir, "fixtures", "tui-digit-choice-driver.ts");
 
 describe("TUI Markdown streaming", () => {
   test("preserves Markdown while separating immediate and animated blocks", () => {
@@ -179,6 +182,92 @@ for seen, queued, expected in (
     try {
       expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
       expect(stdout).toContain("FOLLOWED_BOTTOM:true");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 25_000);
+
+  test("keeps a wrapped status line above the next menu", async () => {
+    const root = mkdtempSync(join(tmpdir(), "aifirst-tui-status-visible-"));
+    const scenario = join(root, "scenario.json");
+    writeFileSync(scenario, JSON.stringify({
+      columns: 80,
+      rows: 30,
+      timeoutSeconds: 15,
+      actions: [
+        { wait: "Choose a chapter", enter: true },
+        { wait: "STATUS_ROWS_VISIBLE", escape: true },
+      ],
+    }));
+    const proc = Bun.spawn(["python3", DRIVER, scenario, process.execPath, "run", STATUS_DRIVER], {
+      cwd: root,
+      env: { ...process.env, TERM: "xterm-256color", NO_COLOR: "", AIFIRST_TUI: "1" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+    try {
+      expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
+      expect(stdout.replace(/\x1b\[[0-?]*[ -\/]*[@-~]/g, "")).toContain("STATUS_ROWS_VISIBLE:true");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 25_000);
+
+  test("opens a list on the given choice", async () => {
+    const root = mkdtempSync(join(tmpdir(), "aifirst-tui-initial-choice-"));
+    const scenario = join(root, "scenario.json");
+    writeFileSync(scenario, JSON.stringify({
+      columns: 80,
+      rows: 30,
+      timeoutSeconds: 15,
+      actions: [
+        { wait: "Choose a chapter", enter: true },
+        { wait: "PICKED_KEY" },
+      ],
+    }));
+    const proc = Bun.spawn(["python3", DRIVER, scenario, process.execPath, "run", INITIAL_CHOICE_DRIVER], {
+      cwd: root,
+      env: { ...process.env, TERM: "xterm-256color", NO_COLOR: "", AIFIRST_TUI: "1" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+    try {
+      expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
+      expect(stdout.replace(/\x1b\[[0-?]*[ -\/]*[@-~]/g, "")).toContain("PICKED_KEY:8");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 25_000);
+
+  test("a digit then Enter chooses once in every kind of menu", async () => {
+    const root = mkdtempSync(join(tmpdir(), "aifirst-tui-digit-choice-"));
+    const scenario = join(root, "scenario.json");
+    writeFileSync(scenario, JSON.stringify({
+      columns: 80,
+      rows: 30,
+      timeoutSeconds: 15,
+      actions: [
+        { wait: "First menu", text: "2", enter: true },
+        { wait: "Second menu", text: "3", enter: true },
+        { wait: "Third menu", text: "1", enter: true },
+        { wait: "PICKED" },
+      ],
+    }));
+    const proc = Bun.spawn(["python3", DRIVER, scenario, process.execPath, "run", DIGIT_CHOICE_DRIVER], {
+      cwd: root,
+      env: { ...process.env, TERM: "xterm-256color", NO_COLOR: "", AIFIRST_TUI: "1" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+    try {
+      expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
+      expect(stdout.replace(/\x1b\[[0-?]*[ -\/]*[@-~]/g, "")).toContain("PICKED:b-c-a");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

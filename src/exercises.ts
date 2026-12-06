@@ -19,6 +19,48 @@ export function ordered(content: Content): Example[] {
   return [...content.examples].sort((a, b) => compareIds(a.id, b.id));
 }
 
+/**
+ * All examples in the order a reader meets them: book, section, chapter, then
+ * the chapter's own example order.
+ *
+ * Ids are assigned when an example is first authored, so an exercise added to a
+ * chapter later (py-6-08 sits between py-6-03 and py-6-04 in the book) has an id
+ * that sorts after its neighbours. Walking ids would hand it to the reader last
+ * or never; walking the book hands it to them where the book does.
+ */
+export function bookOrdered(content: Content): Example[] {
+  const seen = new Set<string>();
+  const out: Example[] = [];
+  for (const chapter of chapters(content)) {
+    for (const example of chapter.examples) {
+      if (seen.has(example.id)) continue;
+      seen.add(example.id);
+      out.push(example);
+    }
+  }
+  // Anything not reachable through a chapter still has a place, after the books.
+  for (const example of ordered(content)) {
+    if (!seen.has(example.id)) out.push(example);
+  }
+  return out;
+}
+
+/**
+ * A comparator over exercise ids in book order. Ids the content does not know
+ * fall back to id order after the known ones, so a stale bookmark still compares.
+ */
+export function bookOrderCompare(content: Content): (a: string, b: string) => number {
+  const index = new Map(bookOrdered(content).map((example, i) => [example.id, i]));
+  return (a, b) => {
+    const ia = index.get(a);
+    const ib = index.get(b);
+    if (ia !== undefined && ib !== undefined) return ia - ib;
+    if (ia !== undefined) return -1;
+    if (ib !== undefined) return 1;
+    return compareIds(a, b);
+  };
+}
+
 export function byId(content: Content, id: string): Example | undefined {
   return content.examples.find((e) => e.id === id);
 }
@@ -55,7 +97,7 @@ export function chapters(content: Content): ChapterView[] {
 }
 
 /**
- * The next exercise to work on: the first authored example, in id order, with no
+ * The next exercise to work on: the first authored example, in book order, with no
  * log entry. A skipped exercise counts as handled and is not offered again.
  *
  * Never crosses out of `scope`. Finishing a book is an achievement to report, not
@@ -86,7 +128,8 @@ export interface Resume {
  * the earliest gap always won. Reading a book does not work that way: you are
  * where you are, whether or not you did every exercise behind you.
  *
- * So the search starts at the bookmark and only falls back to the earliest gap
+ * So the search starts at the bookmark, walking the book in reading order (see
+ * `bookOrdered`), and only falls back to the earliest gap
  * when there is nothing left ahead. Passing `earliest` restores the old rule for
  * a learner who does want to sweep up what they missed.
  */
@@ -96,14 +139,17 @@ export function resume(
   scope: Scope,
   options: { earliest?: boolean } = {},
 ): Resume {
-  const inBook = ordered(content).filter((e) => inScope(scope, e.bookId));
+  const inBook = bookOrdered(content).filter((e) => inScope(scope, e.bookId));
   const unfinished = inBook.filter((e) => !log.exercises[e.id]);
   if (unfinished.length === 0) return { example: null, earlierUnfinished: 0 };
 
   const from = log.position;
   if (options.earliest || !from) return { example: unfinished[0], earlierUnfinished: 0 };
 
-  const ahead = unfinished.filter((e) => compareIds(e.id, from) >= 0);
+  // Book order, not id order: an exercise added to a chapter after its
+  // neighbours were numbered is still offered where the book puts it.
+  const compare = bookOrderCompare(content);
+  const ahead = unfinished.filter((e) => compare(e.id, from) >= 0);
   if (ahead.length === 0) {
     // Nothing left ahead: fall back rather than claiming the book is finished.
     return { example: unfinished[0], earlierUnfinished: 0, from };

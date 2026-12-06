@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
-import { editDiff, exerciseIntroduction, replayOperationFailed } from "../src/learn/native";
+import { editDiff, exerciseIntroduction, postLessonState, replayOperationFailed } from "../src/learn/native";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
 const ENTRY = join(import.meta.dir, "..", "src", "index.ts");
@@ -58,6 +58,10 @@ suite("built-in learning", () => {
     expect(stdout).toContain("AI First learner");
     expect(stdout).toContain("Hello, World!");
     expect(existsSync(join(workspace, "hello.py"))).toBe(true);
+    // One file per exercise: Run executes the file the replay wrote rather
+    // than writing a second copy as hello_world.py (book run K1, py 1.1).
+    expect(readdirSync(workspace).filter((name) => name.endsWith(".py"))).toEqual(["hello.py"]);
+    expect(stdout).toContain(join(workspace, "hello.py"));
     const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
     expect(progress.exercises["py-1-01"].status).toBe("done");
   }, 35_000);
@@ -123,7 +127,7 @@ suite("built-in learning", () => {
     expect(existsSync(join(workspace, "basket_of_fruits.py"))).toBe(true);
   }, 35_000);
 
-  test("runs selected-book shorthand directly and moves the bookmark", async () => {
+  test("runs selected-book shorthand directly without dragging the bookmark back", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-shorthand-"));
     const state = join(root, "state");
     const workspace = join(root, "workspace");
@@ -164,7 +168,8 @@ suite("built-in learning", () => {
     expect(stdout).toContain("py-2-01");
     expect(existsSync(join(workspace, "basket_of_fruits.py"))).toBe(true);
     const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
-    expect(progress.position).toBe("py-2-01");
+    // Completing an earlier exercise fills a gap; the reader's place stays put.
+    expect(progress.position).toBe("py-7-01");
     expect(progress.exercises["py-2-01"].status).toBe("done");
   }, 35_000);
 
@@ -206,6 +211,86 @@ suite("built-in learning", () => {
     expect(existsSync(join(workspace, "basket_of_fruits.py"))).toBe(true);
   }, 35_000);
 
+  test("prints the progress blocks once per menu visit, not on every return", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-header-once-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const book = resolveContent().content.books.find((candidate) => candidate.tag === "py")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({
+      version: 1,
+      book: book.id,
+      workspaces: { py: workspace },
+    }));
+
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        // A search miss, then View progress → Chapter 2 → Esc → empty Chapter 8 →
+        // Esc, then Esc on the main menu, then Exit.
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["zzzz qqqq", "4", "2", "", "8", "", "", "6"]),
+        NO_COLOR: "1",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    await proc.exited;
+
+    expect(proc.exitCode, stderr).toBe(0);
+    expect(stdout).toContain("No exercise matches");
+    expect(stdout).toContain("No exercises in this chapter.");
+    expect(stdout.match(/workspace: /g)?.length).toBe(1);
+    expect(stdout.match(/AI First Python Programming progress/g)?.length).toBe(1);
+  }, 35_000);
+
+  test("treats text typed on a search-results list as a new search", async () => {
+    // java 3.2b: the text was discarded and item 1 opened.
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-research-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const book = resolveContent().content.books.find((candidate) => candidate.tag === "java")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({
+      version: 1,
+      book: book.id,
+      workspaces: { java: workspace },
+    }));
+
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["coffee", "class", "", "6"]),
+        NO_COLOR: "1",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    await proc.exited;
+
+    expect(proc.exitCode, stderr).toBe(0);
+    expect(stdout).toContain("Choose the exercise matching coffee");
+    expect(stdout).toContain("Choose the exercise matching class");
+    expect(stdout).not.toContain("PRESS ENTER TO RUN THIS PROMPT");
+  }, 35_000);
+
   test("reads an arbitrary exercise without writing or completing it", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-read-"));
     const state = join(root, "state");
@@ -242,8 +327,10 @@ suite("built-in learning", () => {
     expect(stdout).toContain("Basket of Fruits");
     expect(stdout).toContain("apples = 5");
     expect(existsSync(join(workspace, "basket_of_fruits.py"))).toBe(false);
-    const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
-    expect(progress.position).toBe("py-2-01");
+    // Reading is not progress: nothing is recorded and the bookmark stays unset.
+    const progressPath = join(state, "progress.json");
+    const progress = existsSync(progressPath) ? JSON.parse(readFileSync(progressPath, "utf8")) : { exercises: {} };
+    expect(progress.position).toBeUndefined();
     expect(progress.exercises).toEqual({});
   }, 35_000);
 
@@ -408,12 +495,15 @@ suite("built-in learning", () => {
     await proc.exited;
 
     expect(proc.exitCode, stderr).toBe(0);
-    expect(stdout).toContain("Enter 1-2");
+    // "2.1" on the results list is a new search (shorthand for py-2-01), not item 2.
+    expect(stdout).toContain("type an exercise ID or other words to search again");
+    expect(stdout).toContain("py-2-01: Basket of Fruits");
     expect(existsSync(join(workspace, "basket_of_fruits.py"))).toBe(true);
   }, 35_000);
 
-  test("never carries a captured force flag into a learner-owned file", async () => {
-    root = mkdtempSync(join(tmpdir(), "aifirst-native-owned-file-"));
+  /** Run py-2-01 over a reader-edited basket_of_fruits.py with these menu answers. */
+  async function learnOverEditedFile(prefix: string, answers: string[]) {
+    root = mkdtempSync(join(tmpdir(), prefix));
     const state = join(root, "state");
     const workspace = join(root, "workspace");
     mkdirSync(state, { recursive: true });
@@ -435,7 +525,7 @@ suite("built-in learning", () => {
         AIFIRST_STATE_DIR: state,
         AIFIRST_HOME_OVERRIDE: join(root, "home"),
         AIFIRST_LEARN_CHARS_PER_SECOND: "0",
-        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["2.1", "2", "6"]),
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(answers),
         NO_COLOR: "1",
       },
       stdout: "pipe",
@@ -446,14 +536,96 @@ suite("built-in learning", () => {
       new Response(proc.stderr).text(),
     ]);
     await proc.exited;
+    const progressPath = join(state, "progress.json");
+    const progress = existsSync(progressPath) ? JSON.parse(readFileSync(progressPath, "utf8")) : { exercises: {} };
+    return { proc, stdout, stderr, learnerCode, learnerFile, workspace, progress };
+  }
+
+  test("never carries a captured force flag into a learner-owned file", async () => {
+    // 3 = cancel at the file question, then the stopped menu: 2 = menu, 6 = exit.
+    const { proc, stdout, stderr, learnerCode, learnerFile, progress } =
+      await learnOverEditedFile("aifirst-native-owned-file-", ["2.1", "3", "2", "6"]);
 
     expect(proc.exitCode, stderr).toBe(0);
-    expect(stdout.replace(/\s+/g, "")).toContain("alreadyexistswithdifferentcontents");
-    expect(stdout).toContain("Lesson paused");
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toContain("basket_of_fruits.pyhasyourchanges");
+    expect(flat).toContain("Keepmyversionandrunit");
+    expect(flat).toContain("Leftbasket_of_fruits.pyasitis");
+    // Nothing ran, so the menu says so rather than "Lesson complete" (java r3 N5).
+    expect(stdout).toContain("Stopped; nothing was run");
+    // A file choice is not a replay failure (java r3 1.8).
+    expect(stdout).not.toContain("replay stopped");
     expect(readFileSync(learnerFile, "utf8")).toBe(learnerCode);
-    const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
     expect(progress.exercises).toEqual({});
   }, 35_000);
+
+  test("runs the reader's edited file when they keep it", async () => {
+    const { proc, stdout, stderr, learnerCode, learnerFile, workspace } =
+      await learnOverEditedFile("aifirst-native-keep-file-", ["2.1", "1", "1", "4"]);
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    expect(stdout).toContain("my own work");
+    expect(stdout).toContain("running your version of basket_of_fruits.py");
+    expect(stdout).not.toContain("replay stopped");
+    expect(readFileSync(learnerFile, "utf8")).toBe(learnerCode);
+    expect(existsSync(join(workspace, "basket_of_fruits.py.mine"))).toBe(false);
+  }, 35_000);
+
+  test("saves the reader's edits as .mine when they take the book's version", async () => {
+    const { proc, stdout, stderr, learnerCode, learnerFile, workspace } =
+      await learnOverEditedFile("aifirst-native-replace-file-", ["2.1", "2", "1", "4"]);
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    expect(stdout).toContain("saved your version of basket_of_fruits.py as basket_of_fruits.py.mine");
+    expect(stdout).not.toContain("replay stopped");
+    const book = resolveContent().content.steps.find((candidate) => candidate.id === "py-2-01")!;
+    expect(readFileSync(learnerFile, "utf8").trimEnd()).toBe(book.response.trimEnd());
+    expect(readFileSync(join(workspace, "basket_of_fruits.py.mine"), "utf8")).toBe(learnerCode);
+  }, 35_000);
+
+  test("offers Keep / Use the book's version / Cancel for an edited prerequisite file (6.22)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-edited-prerequisite-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const book = resolveContent().content.books.find((candidate) => candidate.tag === "java")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { java: workspace } }));
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "mvn"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(bin, "mvn"), 0o755);
+    const env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      AIFIRST_STATE_DIR: state,
+      AIFIRST_HOME_OVERRIDE: join(root, "home"),
+      AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+      NO_COLOR: "1",
+    };
+    const applied = Bun.spawnSync([process.execPath, "run", ENTRY, "apply", "java-6-04"], { cwd: root, env });
+    expect(applied.exitCode, applied.stderr.toString()).toBe(0);
+    const test = join(workspace, "chapter-6-testing", "src", "test", "java", "RestaurantTest.java");
+    writeFileSync(test, "// mine\n");
+
+    // 3 = cancel, then 2 = menu, 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: { ...env, AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-6-15", "3", "2", "6"]) },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toContain("RestaurantTest.javahasyourchanges");
+    expect(flat).toContain("Keepmyversion");
+    expect(flat).toContain("Usethebook'sversion(yoursissavedasRestaurantTest.java.mine)");
+    expect(flat).not.toContain("--force");
+    expect(readFileSync(test, "utf8")).toBe("// mine\n");
+  }, 60_000);
 
   test("asks the learner to run the finished program before completion", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-finished-run-"));
@@ -534,16 +706,81 @@ suite("built-in learning", () => {
     await proc.exited;
 
     expect(proc.exitCode, stderr).toBe(0);
-    expect(stdout).toContain("Prepared prerequisite chapter-6-testing/pom.xml");
+    expect(stdout).toContain("prepared prerequisite chapter-6-testing/pom.xml");
     expect(stdout).not.toContain("Your program is ready");
     expect(stdout).not.toContain("Run the program");
     expect(stdout).not.toContain("Build and verification finished");
-    expect(readFileSync(mavenLog, "utf8").trim()).toBe("-q -DskipTests compile");
+    expect(readFileSync(mavenLog, "utf8").trim()).toBe("-B -Dstyle.color=never -q -DskipTests compile");
     const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
     expect(progress.exercises["java-6-01"].status).toBe("done");
   }, 35_000);
 
-  test("shows bounded Maven failure details and leaves compilation unrecorded", async () => {
+  test("shows Maven test names and counts for a test exercise", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-java-tests-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    const bin = join(root, "bin");
+    const mavenLog = join(root, "maven.log");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    mkdirSync(bin, { recursive: true });
+    const mvn = join(bin, "mvn");
+    // Quiet Maven prints nothing on success; the learner showed only " [0m [".
+    writeFileSync(mvn, [
+      "#!/bin/sh",
+      "printf '%s\\n' \"$*\" >> \"$AIFIRST_MAVEN_LOG\"",
+      "case \"$*\" in *-q*) printf '\\033[0m\\033[0m'; exit 0;; esac",
+      "echo '[INFO] Downloading from central: https://repo.maven.apache.org/x.pom'",
+      "echo '[INFO] Running ThermostatTest'",
+      "echo '[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.04 s - in ThermostatTest'",
+      "echo '[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0'",
+      "echo '[INFO] BUILD SUCCESS'",
+      "",
+    ].join("\n"));
+    chmodSync(mvn, 0o755);
+    const book = resolveContent().content.books.find((candidate) => candidate.tag === "java")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({
+      version: 1,
+      book: book.id,
+      workspaces: { java: workspace },
+    }));
+
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        AIFIRST_MAVEN_LOG: mavenLog,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-6-03", "exit"]),
+        NO_COLOR: "1",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    await proc.exited;
+
+    expect(proc.exitCode, stderr).toBe(0);
+    expect(readFileSync(mavenLog, "utf8")).toContain("-B -Dstyle.color=never test");
+    expect(stdout).toContain("Test results");
+    expect(stdout).toContain("Running ThermostatTest");
+    // The command the book would type is named once, without AI First's output flags (java r3 1.2).
+    expect(stdout).toContain("$ mvn test");
+    expect(stdout).not.toContain("ran mvn");
+    expect(stdout).toContain("Tests run: 1, Failures: 0");
+    expect(stdout).not.toContain("Downloading from central");
+    expect(stdout).not.toContain("[0m");
+    const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
+    expect(progress.exercises["java-6-03"].status).toBe("done");
+  }, 35_000);
+
+  test("shows Maven failure details once and leaves compilation unrecorded", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-java-failure-"));
     const state = join(root, "state");
     const workspace = join(root, "workspace");
@@ -587,10 +824,15 @@ suite("built-in learning", () => {
     expect(proc.exitCode, stderr).toBe(0);
     expect(stdout).toContain("compile exited 7");
     expect(stdout).toContain("Command: mvn -q -DskipTests compile");
-    expect(stdout).toContain("... 6 earlier lines omitted ...");
-    expect(stdout).toContain("maven exploded");
+    // The output is printed once, not again in the result card and the replay message (java 6.18).
+    expect(stdout.split("maven exploded").length - 1).toBe(1);
+    // ...and once more is not repeated under a replay message (java 6.23); the lesson pauses.
+    expect(stdout).not.toContain("replay stopped");
+    expect(stdout.split("The output is shown above").length - 1).toBeLessThanOrEqual(1);
+    expect(stdout).toContain("Lesson paused");
     expect(stdout).not.toContain("noise 1\n");
-    const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
+    const progressPath = join(state, "progress.json");
+    const progress = existsSync(progressPath) ? JSON.parse(readFileSync(progressPath, "utf8")) : { exercises: {} };
     expect(progress.exercises["java-6-01"]).toBeUndefined();
   }, 35_000);
 
@@ -684,6 +926,12 @@ suite("built-in learning", () => {
     const workspace = join(root, "workspace");
     mkdirSync(state, { recursive: true });
     mkdirSync(workspace, { recursive: true });
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    for (const tool of ["java", "javac"]) {
+      writeFileSync(join(bin, tool), "#!/bin/sh\nexit 0\n");
+      chmodSync(join(bin, tool), 0o755);
+    }
     const { content } = resolveContent();
     const book = content.books.find((candidate) => candidate.tag === "java")!;
     const example = content.examples.find((candidate) => candidate.id === "java-3-01")!;
@@ -701,7 +949,8 @@ suite("built-in learning", () => {
         AIFIRST_STATE_DIR: state,
         AIFIRST_HOME_OVERRIDE: join(root, "home"),
         AIFIRST_LEARN_CHARS_PER_SECOND: "0",
-        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-3-01", "continue", "continue", "finish", "exit"]),
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-3-01", "run", "continue", "continue", "finish", "exit"]),
         NO_COLOR: "1",
       },
       stdout: "pipe",
@@ -719,6 +968,8 @@ suite("built-in learning", () => {
     expect(headings.every((position) => position >= 0), stdout).toBe(true);
     expect([...headings].sort((a, b) => a - b)).toEqual(headings);
     expect(stdout).toContain("Step 1 of 3 is ready");
+    // After a run the menu no longer says the step is ready (java 2.9).
+    expect(stdout).toContain("Step 1 of 3 ran cleanly");
     expect(stdout).toContain("Step 2 of 3 is ready");
     for (const step of example.steps) {
       const file = step.response.match(/public class (\w+)/)![1];
@@ -774,7 +1025,7 @@ suite("built-in learning", () => {
     await proc.exited;
 
     expect(proc.exitCode, stderr).toBe(0);
-    expect(stdout).toContain("Every available exercise is handled");
+    expect(stdout).toContain("You have completed every exercise in");
     expect(stdout).toContain("Browse chapters and run an exercise");
     expect(stdout).toContain("View progress");
   }, 35_000);
@@ -842,5 +1093,16 @@ describe("native replay result classification", () => {
     expect(rendered).toContain("@@");
     expect(rendered).not.toContain(" line 1\n");
     expect(rendered).not.toContain(" line 20\n");
+  });
+
+  test("pauses a failed lesson with Try again, even when the exercise was already done", () => {
+    // java 6.22: a failed re-run showed "Lesson complete" with only Continue.
+    expect(postLessonState("done", true)).toEqual({ heading: "Lesson paused", retry: true, skipped: false });
+    expect(postLessonState(undefined, true).retry).toBe(true);
+    expect(postLessonState("done", false)).toEqual({ heading: "Lesson complete", retry: false, skipped: false });
+    expect(postLessonState("skipped", false).heading).toBe("Lesson finished");
+    expect(postLessonState(undefined, false).heading).toBe("Lesson paused");
+    expect(postLessonState("done", false, true)).toEqual({ heading: "Stopped; nothing was run", retry: false, skipped: false });
+    expect(postLessonState(undefined, false, true).retry).toBe(true);
   });
 });

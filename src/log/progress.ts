@@ -19,6 +19,8 @@
 import { compareIds } from "@aifirst/content";
 import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { resolveContent } from "../content";
+import { bookOrderCompare } from "../exercises";
 import { progressFile } from "../paths";
 
 export type Status = "done" | "skipped";
@@ -162,7 +164,26 @@ export interface MarkOptions {
   variant?: Entry["variant"];
   /** Injected in tests; defaults to now. */
   now?: Date;
+  /**
+   * Orders exercise ids for the forward-only bookmark. Defaults to book order
+   * from the resolved content, so an exercise added to a chapter later (whose id
+   * sorts after its neighbours) does not jump the bookmark past them.
+   */
+  order?: (a: string, b: string) => number;
   path?: string;
+}
+
+let cachedOrder: ((a: string, b: string) => number) | undefined;
+
+function defaultOrder(): (a: string, b: string) => number {
+  if (!cachedOrder) {
+    try {
+      cachedOrder = bookOrderCompare(resolveContent().content);
+    } catch {
+      cachedOrder = compareIds;
+    }
+  }
+  return cachedOrder;
 }
 
 /** Record an exercise as done (or skipped). Idempotent. */
@@ -173,7 +194,8 @@ export function mark(id: string, options: MarkOptions = {}): Entry {
     // Working on an exercise is what moves the bookmark, so a learner never has
     // to maintain it by hand. Forward only: filling in an earlier gap should not
     // drag their place back to chapter 2.
-    if (!log.position || compareIds(id, log.position) > 0) log.position = id;
+    const order = options.order ?? defaultOrder();
+    if (!log.position || order(id, log.position) > 0) log.position = id;
 
     const existing = log.exercises[id];
     entry = {

@@ -34,7 +34,7 @@ export function learnChapters(
 
 export function chapterLabel(chapter: LearnChapter): string {
   if (chapter.view.examples.length === 0) {
-    return `${dim(glyph.todo)} ${chapter.view.title} ${dim("- no exercises published yet")}`;
+    return `${dim(glyph.todo)} ${chapter.view.title} ${dim("- no exercises in this chapter")}`;
   }
   const marker = chapter.counts.done === chapter.counts.total
     ? green(glyph.done)
@@ -56,6 +56,16 @@ export function exerciseLabel(example: Example, log: ProgressLog, includeBook = 
   return `${marker} ${dim(example.id.padEnd(11))} ${example.title} ${dim(`- ${book}${example.chapterTitle}`)}`;
 }
 
+/**
+ * A "C.N" shorthand example that selects a real exercise in the reader's book:
+ * the first chapter with at least two exercises, at position 6 or its last.
+ */
+export function shorthandHint(content: Content, scope: Scope): string {
+  const chapter = chapters(content)
+    .find((candidate) => inScope(scope, candidate.bookId) && candidate.examples.length >= 2);
+  return chapter ? `${chapter.number}.${Math.min(6, chapter.examples.length)}` : "1.1";
+}
+
 /** Resolve exact ids/shorthand directly; text searches always return a reviewable list. */
 export function lookupExercise(
   input: string,
@@ -65,12 +75,16 @@ export function lookupExercise(
   const raw = input.trim();
   if (!raw) return { kind: "none" };
 
+  // "C.N" is the N-th exercise of chapter C in book order, as the reader counts
+  // them in the chapter, not the id py-C-0N: ids keep their authoring number
+  // after exercises are reordered or retired.
   const shorthand = /^(\d+)[.-](\d+)$/.exec(raw);
   if (shorthand) {
-    const candidates = content.books
-      .filter((book) => inScope(scope, book.id))
-      .map((book) => `${book.tag}-${Number(shorthand[1])}-${String(Number(shorthand[2])).padStart(2, "0")}`)
-      .map((id) => content.examples.find((example) => example.id === id))
+    const chapterNumber = Number(shorthand[1]);
+    const position = Number(shorthand[2]);
+    const candidates = chapters(content)
+      .filter((chapter) => inScope(scope, chapter.bookId) && chapter.number === chapterNumber)
+      .map((chapter) => (position >= 1 ? chapter.examples[position - 1] : undefined))
       .filter((example): example is Example => example !== undefined);
     if (candidates.length === 1) return { kind: "exercise", example: candidates[0] };
     if (candidates.length > 1) return { kind: "matches", examples: candidates };
@@ -91,7 +105,10 @@ export function lookupExercise(
         );
         return examples.length > 0 ? { kind: "matches", examples } : { kind: "none" };
       }
-      return { kind: "none" };
+      // An id that does not exist matches nothing. Anything else is not an id
+      // after all: hyphenated prompt words such as "year-to-date" are searched
+      // like any other words (java r3 12.11).
+      if (/^[a-z]+(?:-\d+)+(?:\.\d+)?$/i.test(raw)) return { kind: "none" };
     }
   }
 
