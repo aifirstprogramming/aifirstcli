@@ -215,14 +215,16 @@ suite("OpenTUI learning interface", () => {
     writeFileSync(mvn, "#!/bin/sh\nexit 0\n");
     chmodSync(mvn, 0o755);
     writeFileSync(scenario, JSON.stringify({
+      // Short enough that the planning panel leaves only a few detail rows, so
+      // the end of the book default is out of view until the reader scrolls.
       columns: 60,
-      rows: 32,
+      rows: 24,
       timeoutSeconds: 35,
       actions: [
         { wait: "Which book are you reading?", down: 1, enter: true },
         { wait: "What would you like to do?", paste: "java-11-01", enter: true },
-        { wait: "BOOK DEFAULT", pageDown: 10 },
-        { wait: "payments.", escape: true },
+        { wait: "BOOK DEFAULT", settleSeconds: 0.5, absentBeforeInput: "nice.", pageDown: 10 },
+        { wait: "nice.", escape: true },
         { wait: "Lesson paused", ctrlC: true },
       ],
     }));
@@ -250,8 +252,7 @@ suite("OpenTUI learning interface", () => {
 
     expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
     expect(stdout).toContain("BOOK DEFAULT");
-    expect(stdout).toContain("payments.");
-    expect(stdout).not.toContain("Desktop GUI (JavaFX)");
+    expect(stdout).toContain("nice.");
   }, 70_000);
 
   test("Esc from a prompt opened through Browse returns to that chapter's exercise list", async () => {

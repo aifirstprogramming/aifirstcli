@@ -52,7 +52,7 @@ describe("the event stream", () => {
     const delta = events.find((e) => (e.data.delta as { type?: string })?.type === "input_json_delta");
     expect(delta).toBeDefined();
     const partial = (delta!.data.delta as { partial_json: string }).partial_json;
-    expect(JSON.parse(partial).command).toContain("hello.py");
+    expect(JSON.parse(partial).command).toContain("HelloWorld.py");
   });
 
   it("reports the stop reason the reply asked for", () => {
@@ -110,7 +110,7 @@ describe("the non-streaming body", () => {
     expect(body.stop_reason).toBe("tool_use");
     expect(blocks[0].type).toBe("text");
     expect(blocks[1].type).toBe("tool_use");
-    expect((blocks[1].input as { command: string }).command).toContain("hello.py");
+    expect((blocks[1].input as { command: string }).command).toContain("HelloWorld.py");
   });
 });
 
@@ -206,7 +206,7 @@ describe("the server", () => {
     });
     const text = await r.text();
     expect(r.headers.get("content-type")).toContain("text/event-stream");
-    expect(text).toContain("hello.py");
+    expect(text).toContain("HelloWorld.py");
 
     // The test's own requests go through the saved original, so the counter only
     // moves if the *server* reached out. Book mode's claim is that it never does.

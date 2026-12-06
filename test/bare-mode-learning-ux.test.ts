@@ -131,7 +131,7 @@ describe("1. Python scenario: next full cycle", () => {
     const r = await aifirst(["next", "py", "--format", "json"]);
     const data = JSON.parse(r.stdout);
     expect(data.exerciseId).toBe("py-2-01");
-    expect(data.next.id).toBe("py-2-08");
+    expect(data.next.id).toBe("py-2-11");
   });
 
   it("next py runs each exercise and advances automatically", async () => {
@@ -192,7 +192,7 @@ describe("2. Java scenario: next with missing JDK", () => {
 
 describe("3. Failure scenario: existing file with different contents", () => {
   it("next refuses to replace file with different contents (no --force)", async () => {
-    const path = pythonWorkspaceFile("hello_world.py");
+    const path = pythonWorkspaceFile("HelloWorld.py");
     writeFileSync(path, "# my own attempt\n");
     const r = await aifirst(["next", "py"]);
     expect(r.code).toBe(1);
@@ -202,7 +202,7 @@ describe("3. Failure scenario: existing file with different contents", () => {
   });
 
   it("next --force replaces learner's file with canonical code", async () => {
-    writeFileSync(pythonWorkspaceFile("hello_world.py"), "# my own attempt\n");
+    writeFileSync(pythonWorkspaceFile("HelloWorld.py"), "# my own attempt\n");
     const r = await aifirst(["next", "py", "--force", "--format", "json"]);
     expect(r.code).toBe(0);
     const data = JSON.parse(r.stdout);
