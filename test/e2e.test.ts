@@ -92,14 +92,14 @@ describe("trusted replay execution", () => {
     expect(result.exerciseId).toBe("py-1-01");
     expect(result.ok).toBe(true);
     expect(result.recorded).toBe(true);
-    expect(result.files).toContain("hello.py");
+    expect(result.files).toContain("HelloWorld.py");
     expect(result.commands).toEqual([{
       index: 1,
       executable: process.platform === "win32" ? "py" : "python3",
       exitCode: 0,
       matchesExpected: true,
     }]);
-    expect(readFileSync(join(sandbox, "hello.py"), "utf8")).toBe('print("Hello, World!")\n');
+    expect(readFileSync(join(sandbox, "HelloWorld.py"), "utf8")).toBe('print("Hello, World!")\n');
   });
 
   it("keeps relaxed output matching private to the full-book harness", async () => {
@@ -275,7 +275,7 @@ describe("apply", () => {
   it("writes to stdout with --into -", async () => {
     const r = await aifirst(["apply", "py-1-01", "--into", "-"]);
     expect(r.stdout).toBe('print("Hello, World!")\n');
-    expect(existsSync(join(sandbox, "hello_world.py"))).toBe(false);
+    expect(existsSync(join(sandbox, "HelloWorld.py"))).toBe(false);
   });
 
   it("applies the final step of a progressive exercise", async () => {
@@ -442,7 +442,7 @@ describe("list", () => {
     const r = await aifirst(["list", "py", "--chapter", "2", "--format", "json"]);
     const chapters = JSON.parse(r.stdout).books[0].chapters;
     expect(chapters).toHaveLength(1);
-    expect(chapters[0].exercises.length).toBe(6);
+    expect(chapters[0].exercises.length).toBe(7);
   });
 
   it("shows empty chapters rather than hiding them", async () => {

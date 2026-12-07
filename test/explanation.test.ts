@@ -172,6 +172,7 @@ describe("explanation text as the learner sees it", () => {
     };
     const markdown = renderStep(example, step);
     expect(markdown).not.toContain("and running it");
+    expect(markdown).toContain("Running this exercise writes it to");
     expect(renderStep(example, step, { running: true })).toContain("and running it.");
     const { text } = await renderTui(markdown);
     for (const rendered of [text, renderPlain(markdown)]) {

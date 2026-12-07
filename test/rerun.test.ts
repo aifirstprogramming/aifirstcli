@@ -147,3 +147,35 @@ describe("what `recorded` means", () => {
     expect(existsSync(join(pythonWorkspace(), FIRST, "assert.py"))).toBe(true);
   });
 });
+
+describe("an earlier step of a project a later exercise has moved on", () => {
+  const welcome = () => join(sandbox, "home", "aifirst", "java", "WelcomeNameInput.java");
+  const response = async (id: string) =>
+    JSON.parse((await aifirst(["show", id, "--format", "json"])).stdout).steps.at(-1).response.trimEnd();
+
+  it("is not rolled back without --force (java r3 6.21)", async () => {
+    expect((await aifirst(["apply", "java-2-10"])).code).toBe(0);
+    expect((await aifirst(["apply", "java-2-12"])).code).toBe(0);
+    const r = await aifirst(["apply", "java-2-10"]);
+    expect(r.code).toBe(1);
+    const text = `${r.stdout}${r.stderr}`.replace(/\s+/g, " ");
+    expect(text).toContain("java-2-10 is an earlier step: going back replaces 1 newer file");
+    expect(text).toContain("WelcomeNameInput.java (from java-2-12)");
+    expect(readFileSync(welcome(), "utf8").trimEnd()).toBe(await response("java-2-12"));
+  });
+
+  it("goes back with --force and says which newer file it replaced", async () => {
+    await aifirst(["apply", "java-2-10"]);
+    await aifirst(["apply", "java-2-12"]);
+    const r = await aifirst(["apply", "java-2-10", "--force"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain("went back to java-2-10's version of WelcomeNameInput.java (it held java-2-12's newer version)");
+    expect(readFileSync(welcome(), "utf8").trimEnd()).toBe(await response("java-2-10"));
+  });
+
+  it("moving forward is never questioned", async () => {
+    await aifirst(["apply", "java-2-12"]);
+    await aifirst(["apply", "java-2-10", "--force"]);
+    expect((await aifirst(["apply", "java-2-12"])).code).toBe(0);
+  });
+});

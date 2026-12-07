@@ -83,7 +83,7 @@ describe("next bare-mode: text output", () => {
 
   it("writes the file automatically", async () => {
     await aifirst(["next"]);
-    const path = pythonWorkspaceFile("hello_world.py");
+    const path = pythonWorkspaceFile("HelloWorld.py");
     expect(existsSync(path)).toBe(true);
     expect(readFileSync(path, "utf8")).toBe('print("Hello, World!")\n');
   });
@@ -261,7 +261,7 @@ describe("next bare-mode: already-written file", () => {
   });
 
   it("uses the existing file if it already matches", async () => {
-    writeFileSync(pythonWorkspaceFile("hello_world.py"), 'print("Hello, World!")\n');
+    writeFileSync(pythonWorkspaceFile("HelloWorld.py"), 'print("Hello, World!")\n');
     const r = await aifirst(["next", "--format", "json"]);
     const out = JSON.parse(r.stdout);
     expect(out.wrote).toBe(false);
@@ -270,7 +270,7 @@ describe("next bare-mode: already-written file", () => {
   });
 
   it("refuses to replace a different existing file", async () => {
-    writeFileSync(pythonWorkspaceFile("hello_world.py"), "# my own attempt\n");
+    writeFileSync(pythonWorkspaceFile("HelloWorld.py"), "# my own attempt\n");
     const r = await aifirst(["next"]);
     expect(r.code).toBe(1);
     expect(r.stdout).toContain("already exists with different contents");

@@ -113,7 +113,7 @@ describe("learn menu progress labels", () => {
 
     expect(chapter2.counts.done).toBe(1);
     expect(chapter2.counts.skipped).toBe(1);
-    expect(chapterLabel(chapter2)).toContain("1/6, 1 skipped");
+    expect(chapterLabel(chapter2)).toContain("1/7, 1 skipped");
     expect(chapterLabel(chapter8)).toContain("no exercises in this chapter");
     expect(exerciseLabel(chapter2.view.examples[0], log)).toContain("py-2-01");
   });
