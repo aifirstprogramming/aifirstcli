@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync } from "node:fs";
-import { basename, extname, relative } from "node:path";
+import { copyFileSync, existsSync, realpathSync } from "node:fs";
+import { basename, extname, relative, resolve as resolvePath } from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import type { Args } from "../cli";
 import { boolFlag } from "../cli";
@@ -128,6 +128,32 @@ interface StoppedPreparation {
 
 type PostLessonAction = "next" | "retry" | "menu" | "exit";
 
+/**
+ * The workspace the learner is in, spelled the way it was configured.
+ *
+ * Learn changes into the workspace, but the working directory comes back
+ * resolved: macOS reports /var/folders/... as /private/var/folders/.... Paths
+ * built from that spelling never matched the ones built from the configured
+ * workspace, so Run missed the file the replay wrote and wrote a second copy,
+ * and file prompts named the reader's file as ../../../var/folders/....
+ */
+let learnWorkspace: string | undefined;
+
+function enterWorkspace(workspace: string): void {
+  process.chdir(workspace);
+  learnWorkspace = workspace;
+}
+
+function workspaceRoot(): string {
+  const cwd = process.cwd();
+  if (!learnWorkspace) return cwd;
+  try {
+    return realpathSync(learnWorkspace) === realpathSync(cwd) ? learnWorkspace : cwd;
+  } catch {
+    return cwd;
+  }
+}
+
 export async function nativeLearn(args: Args): Promise<void> {
   if (shouldUseTui(args) && !currentTuiSession()) {
     return runWithTui(args, () => nativeLearn(args), "AI First Learn");
@@ -144,7 +170,7 @@ export async function nativeLearn(args: Args): Promise<void> {
   if (!selection) return;
 
   let workspace = resolveWorkspace(content, selection.key).path;
-  process.chdir(workspace);
+  enterWorkspace(workspace);
   updateTuiWorkspace(selection, workspace);
 
   out();
@@ -164,7 +190,7 @@ export async function nativeLearn(args: Args): Promise<void> {
     if (next.key === ALL_BOOKS) setBook(ALL_BOOKS);
     else setBook(content.books.find((book) => book.tag === next.key)!.id);
     workspace = resolveWorkspace(content, next.key).path;
-    process.chdir(workspace);
+    enterWorkspace(workspace);
     updateTuiWorkspace(next, workspace);
     confirmation = {};
     planning = { answers: {}, questionMode: "sequential" };
@@ -880,7 +906,7 @@ async function driveExercise(
     renderToolCall(reply.toolUse.nativeAction, reply.toolUse.name, reply.toolUse.input);
     await renderActionCodeBefore(reply.toolUse.nativeAction, content, renderOptions, shownCode);
     if (!scaffoldPrepared && reply.toolUse.nativeAction?.kind === "replay-operation") {
-      writeScaffold(process.cwd(), step, content, { binaryOnly: true, generatedFiles });
+      writeScaffold(workspaceRoot(), step, content, { binaryOnly: true, generatedFiles });
       scaffoldPrepared = true;
     }
     const result = await executeTool(reply.toolUse.nativeAction, reply.toolUse.input, replayState, step);
@@ -961,7 +987,7 @@ async function executeTool(
         }
       }
       if (action.operation.type === "write" || action.operation.type === "edit") {
-        const decision = replayState.decide(action.operation, process.cwd());
+        const decision = replayState.decide(action.operation, workspaceRoot());
         if (decision.kind === "reject" && existsSync(decision.path)) {
           const choice = await chooseEditedFile(decision.path, step.id, action.operation.type === "write");
           if (choice === "cancel") return { failed: true, stopped: true, content: leftAlone(decision.path) };
@@ -972,7 +998,7 @@ async function executeTool(
           }
           const backup = backupPath(decision.path);
           copyFileSync(decision.path, backup);
-          out(`  ${yellow(glyph.todo)} saved your version of ${action.operation.path} as ${relative(process.cwd(), backup)}`);
+          out(`  ${yellow(glyph.todo)} saved your version of ${action.operation.path} as ${relative(workspaceRoot(), backup)}`);
         } else if (decision.kind === "reject") {
           return {
             failed: true,
@@ -988,7 +1014,7 @@ async function executeTool(
         if (decision.kind === "replace") {
           const result = await executeReplayOperationAsync(
             { type: "write", path: action.operation.path, content: decision.content },
-            process.cwd(),
+            workspaceRoot(),
           );
           if (result.ok) replayState.record(decision.path);
           if (!currentTuiSession()) out(`  ${result.ok ? green(glyph.done) : red(glyph.todo)} Updated ${action.operation.path}`);
@@ -1006,13 +1032,13 @@ async function executeTool(
         ? await tui.withTaskRunning(
             operation.display?.toolName ?? "Running verification",
             async (signal) => {
-              const executed = await executeReplayOperationAsync(operation, process.cwd(), { signal });
+              const executed = await executeReplayOperationAsync(operation, workspaceRoot(), { signal });
               stoppedByReader = signal.aborted;
               return executed;
             },
             verificationTaskOptions(action.operation, resolveContent().content),
           )
-        : await executeReplayOperationAsync(operation, process.cwd());
+        : await executeReplayOperationAsync(operation, workspaceRoot());
       // A program window the replay opened (mvn javafx:run) has no quit control
       // of its own; stopping it from Learn is how the reader closes it, not a
       // failed turn (book run java 11.3 recorded it as exit code 127).
@@ -1025,7 +1051,7 @@ async function executeTool(
       }
       const failed = replayOperationFailed(action.operation, result);
       if (!failed && (action.operation.type === "write" || action.operation.type === "edit")) {
-        replayState.record(action.operation.path);
+        replayState.record(resolvePath(workspaceRoot(), action.operation.path));
       }
       if (!currentTuiSession()) out(`  ${failed ? red(glyph.todo) : green(glyph.done)} ${result.text.split("\n")[0]}`);
       return {
@@ -1087,7 +1113,7 @@ async function prepareNativeExercise(stepId: string, into?: string): Promise<Too
 const readerChoices = new Map<string, string>();
 
 function leftAlone(path: string): string {
-  return `Left ${relative(process.cwd(), path) || path} as it is; nothing was run or recorded.`;
+  return `Left ${relative(workspaceRoot(), path) || path} as it is; nothing was run or recorded.`;
 }
 
 /**
@@ -1104,7 +1130,7 @@ async function chooseEditedFile(
 ): Promise<"keep" | "replace" | "cancel"> {
   const remembered = readerChoices.get(path);
   if (remembered === "keep" || remembered === "replace") return remembered;
-  const shown = relative(process.cwd(), path) || path;
+  const shown = relative(workspaceRoot(), path) || path;
   out();
   out(role === "needed"
     ? `  ${yellow(glyph.todo)} ${bold(shown)} has your own changes; ${stepId} needs the book's version of it.`
@@ -1397,7 +1423,7 @@ export function readableAifirstCommand(detail: string): string {
 
 /** "Prepared <file>" for the result card, instead of the JSON sent back to the replay. */
 function preparedDisplay(path: string, scaffoldFiles: string[]): string {
-  const shown = relative(process.cwd(), path) || path;
+  const shown = relative(workspaceRoot(), path) || path;
   return [
     `Prepared ${shown.startsWith("..") ? path : shown}`,
     ...(scaffoldFiles.length > 0 ? [`Also prepared ${listFiles(scaffoldFiles)}`] : []),
