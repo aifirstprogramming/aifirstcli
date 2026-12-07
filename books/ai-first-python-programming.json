@@ -2510,7 +2510,7 @@
               "id": "py-6-02",
               "title": "Methods",
               "kind": "program",
-              "prompt": "Add a method that checks if the pet has enough energy for a walk with a duration you can set and check the animals to see if they can do a 30 minute walk.",
+              "prompt": "Add a method that checks if the pet has enough energy for a walk with a duration (1 minute uses 2 battery) you can set and check the animals to see if they can do a 30 minute walk.",
               "response": [
                 "class RobotPet:",
                 "    def __init__(self, name, battery, mood):",
@@ -2565,7 +2565,7 @@
                 "run": "python3 methods.py"
               },
               "replay": {
-                "prompt": "Add a method that checks if the pet has enough energy for a walk with a duration you can set and check the animals to see if they can do a 30 minute walk.",
+                "prompt": "Add a method that checks if the pet has enough energy for a walk with a duration (1 minute uses 2 battery) you can set and check the animals to see if they can do a 30 minute walk.",
                 "operations": [
                   {
                     "type": "command",
@@ -2615,9 +2615,9 @@
                 "        return self.battery >= energy_required",
                 "",
                 "# Create three pets",
-                "pet1 = RobotPet(\"Rover\", 85, \"happy\")",
+                "pet1 = RobotPet(\"Rover\", 120, \"happy\")",
                 "pet2 = RobotPet(\"Sparky\", 60, \"playful\")",
-                "pet3 = RobotPet(\"Beep\", 45, \"tired\")",
+                "pet3 = RobotPet(\"Beep\", -40, \"tired\")",
                 "",
                 "print(f\"{pet1.name} - Battery: {pet1.battery}, Mood: {pet1.mood}\")",
                 "print(f\"{pet2.name} - Battery: {pet2.battery}, Mood: {pet2.mood}\")",
@@ -2647,8 +2647,8 @@
                     "text": "These three branches are the whole point of the encapsulation: a negative charge becomes 0, anything over 100 becomes 100, and a sensible value is stored unchanged."
                   },
                   {
-                    "code": "pet1 = RobotPet(\"Rover\", 85, \"happy\")",
-                    "text": "Try changing 85 to 120, or Beep's 45 to -40, and run the program again: the printed batteries come back as 100 and 0, which is how you prove the setter is doing its job."
+                    "code": "pet1 = RobotPet(\"Rover\", 120, \"happy\")",
+                    "text": "Rover is created with 120 and Beep with -40, both outside the allowed range. When you run the program the printed batteries come back as 100 and 0, which is how you prove the setter is doing its job."
                   }
                 ],
                 "run": "python3 encapsulation.py"
@@ -2671,6 +2671,75 @@
                 "commentary": [
                   "This version of RobotPet guards the battery attribute so it can never be set above 100 or below 0. The battery value is read and written through a property, and the setter clamps any out-of-range number to a safe level."
                 ]
+              }
+            },
+            {
+              "id": "py-6-08",
+              "title": "Walk and charge methods",
+              "kind": "snippet",
+              "prompt": "Write walk and charge methods. Walk should take take a duration and consume 2 times the energy.",
+              "response": [
+                "    def walk(self, duration):",
+                "        self.battery -= duration * 2",
+                "",
+                "    def charge(self, amount):",
+                "        self.battery += amount"
+              ],
+              "explanation": {
+                "summary": "These two methods give RobotPet something to do with its battery: walk drains 2% per minute of walking, and charge adds the amount you pass in. Both go through the battery property, so the 0 to 100 limits still apply.",
+                "lines": [
+                  {
+                    "code": "    def walk(self, duration):",
+                    "text": "walk takes the length of the walk in minutes, the same unit can_walk already uses, so the two methods agree on what a walk costs."
+                  },
+                  {
+                    "code": "        self.battery -= duration * 2",
+                    "text": "Walking costs twice the duration in battery. Because this assignment goes through the battery setter, a long walk bottoms out at 0 instead of going negative."
+                  },
+                  {
+                    "code": "    def charge(self, amount):",
+                    "text": "charge takes how much battery to add, so a quick top-up and a full recharge use the same method."
+                  },
+                  {
+                    "code": "        self.battery += amount",
+                    "text": "The setter clamps this too: charging an almost full pet stops at 100 rather than overflowing."
+                  }
+                ],
+                "run": "python3 main.py"
+              },
+              "scaffold": {
+                "files": [
+                  {
+                    "path": "main.py",
+                    "content": "# Driver for the exercise. The book prints only the two new methods, so this\n# file adds them to the RobotPet class from the encapsulation exercise and\n# takes Rover for a short walk and a charge.\nimport textwrap\n\nSNIPPET = \"walk_and_charge_methods.py\"\n\n\nclass RobotPet:\n    def __init__(self, name, battery, mood):\n        self.name = name\n        self.battery = battery  # uses the property setter for validation\n        self.mood = mood\n\n    @property\n    def battery(self):\n        return self._battery\n\n    @battery.setter\n    def battery(self, value):\n        if value < 0:\n            self._battery = 0\n        elif value > 100:\n            self._battery = 100\n        else:\n            self._battery = value\n\n    def can_walk(self, duration):\n        \"\"\"Check if the pet has enough energy for a walk of given duration (in minutes).\"\"\"\n        energy_required = duration * 2  # 2% battery per minute\n        return self.battery >= energy_required\n\n\nnamespace = {}\nwith open(SNIPPET, encoding=\"utf-8\") as handle:\n    exec(textwrap.dedent(handle.read()), namespace)\nRobotPet.walk = namespace[\"walk\"]\nRobotPet.charge = namespace[\"charge\"]\n\nrover = RobotPet(\"Rover\", 85, \"happy\")\nprint(f\"{rover.name} starts at {rover.battery}%\")\nrover.walk(10)\nprint(f\"After a 10 minute walk: {rover.battery}%\")\nrover.charge(40)\nprint(f\"After charging 40: {rover.battery}%\")\n"
+                  }
+                ]
+              },
+              "replay": {
+                "prompt": "Write walk and charge methods. Walk should take take a duration and consume 2 times the energy.",
+                "operations": [
+                  {
+                    "type": "command",
+                    "command": [
+                      "aifirst",
+                      "run",
+                      "py-6-08",
+                      "--force",
+                      "--format",
+                      "json"
+                    ]
+                  }
+                ],
+                "commentary": [
+                  "These two methods give RobotPet something to do with its battery: walk drains 2% per minute of walking, and charge adds the amount you pass in. Both go through the battery property, so the 0 to 100 limits still apply."
+                ]
+              },
+              "execution": {
+                "mode": "run",
+                "entrypoint": "main.py",
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
