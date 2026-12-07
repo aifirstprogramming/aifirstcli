@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -119,7 +119,9 @@ describe("a file the learner wrote themselves", () => {
     // file was what ran.
     expect(readFileSync(join(sandbox, "mine.py"), "utf8")).not.toContain("my own attempt");
     // ...and the learner's version is saved beside it, never lost (java r3 1.8).
-    expect(out.backup).toBe(join(sandbox, "mine.py.mine"));
+    // The CLI resolves --into against its working directory, which macOS
+    // reports resolved (/private/var/...); the sandbox is the /var/... spelling.
+    expect(realpathSync(out.backup)).toBe(realpathSync(join(sandbox, "mine.py.mine")));
     expect(readFileSync(join(sandbox, "mine.py.mine"), "utf8")).toContain("my own attempt");
   });
 });
