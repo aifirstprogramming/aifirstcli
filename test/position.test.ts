@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
-import { resume } from "../src/exercises";
+import { bookOrderCompare, bookOrdered, resume } from "../src/exercises";
+import { mark, read } from "../src/log/progress";
 
 /**
  * Where a learner *is* and what they have *finished* are different questions.
@@ -136,5 +137,63 @@ describe("the bookmark", () => {
     await aifirst(["at", "py-6-01"]);
     const at = JSON.parse((await aifirst(["at", "--format", "json"])).stdout);
     expect(at.position).toBe("py-6-01");
+  });
+});
+
+describe("book order", () => {
+  const { content } = resolveContent();
+  const scopeFor = (tag: string) => ({ kind: "book" as const, book: content.books.find((b) => b.tag === tag)! });
+  const done = (...ids: string[]) =>
+    Object.fromEntries(ids.map((id) => [id, { status: "done" as const, at: "2026-12-05T00:00:00.000Z", via: "self" as const }]));
+
+  it("lists an exercise added later where the book puts it", () => {
+    const ids = bookOrdered(content).map((example) => example.id);
+    expect(ids.indexOf("py-6-08")).toBeGreaterThan(ids.indexOf("py-6-03"));
+    expect(ids.indexOf("py-6-08")).toBeLessThan(ids.indexOf("py-6-04"));
+    expect(ids.indexOf("java-9-10")).toBe(ids.indexOf("java-9-07") + 1);
+  });
+
+  it("continues from py-6-03 to py-6-08, not py-6-04", () => {
+    const result = resume(
+      content,
+      { version: 1, exercises: done("py-6-01", "py-6-02", "py-6-03"), position: "py-6-03" },
+      scopeFor("py"),
+    );
+    expect(result.example?.id).toBe("py-6-08");
+  });
+
+  it("continues from java-9-07 to java-9-10", () => {
+    const result = resume(
+      content,
+      { version: 1, exercises: done("java-9-07"), position: "java-9-07" },
+      scopeFor("java"),
+    );
+    expect(result.example?.id).toBe("java-9-10");
+  });
+
+  it("counts an exercise skipped over in book order as earlier and unfinished", () => {
+    // py-6-04 is after py-6-08 in the book, so finishing it passes py-6-08 by.
+    const result = resume(
+      content,
+      { version: 1, exercises: done("py-6-01", "py-6-02", "py-6-03", "py-6-04"), position: "py-6-04" },
+      scopeFor("py"),
+    );
+    expect(result.example?.id).toBe("py-6-05");
+    expect(result.earlierUnfinished).toBeGreaterThan(0);
+  });
+
+  it("orders ids by the book for the bookmark", () => {
+    const compare = bookOrderCompare(content);
+    expect(compare("py-6-08", "py-6-04")).toBeLessThan(0);
+    expect(compare("java-9-10", "java-9-08")).toBeLessThan(0);
+    expect(compare("py-6-01", "py-6-01")).toBe(0);
+  });
+
+  it("moves the bookmark forward in book order when an exercise is completed", () => {
+    const path = join(sandbox, "progress.json");
+    mark("py-6-04", { path });
+    // py-6-08 has a higher id but comes earlier in the book: no move.
+    mark("py-6-08", { path });
+    expect(read(path).position).toBe("py-6-04");
   });
 });

@@ -18,6 +18,35 @@ import type { ReplayStep } from "../content/types";
 import { completesExample } from "../exercises";
 import { markIfNew } from "../log/progress";
 import { ReplayStateGuard } from "../learn/replayState";
+import { mavenTestTotals } from "../maven";
+
+/**
+ * One command of `replay execute --format json`. A command that matched its
+ * captured result omits its output, but a test run keeps its "Tests run:"
+ * totals (`testTotals`): the learner's summary has no other way to show how
+ * many tests the build ran (PocketCFO, K19 / B.1).
+ */
+export function replayCommandJson(
+  command: { command: string[]; exitCode: number; matchesExpected: boolean; timedOut?: boolean; stdout: string; stderr: string },
+  index: number,
+): Record<string, unknown> {
+  const testTotals = mavenTestTotals(`${command.stdout ?? ""}\n${command.stderr ?? ""}`);
+  return {
+    index: index + 1,
+    executable: command.command[0],
+    exitCode: command.exitCode,
+    matchesExpected: command.matchesExpected,
+    ...(testTotals ? { command: command.command, testTotals } : {}),
+    ...(!command.matchesExpected
+      ? {
+          command: command.command,
+          timedOut: command.timedOut ?? false,
+          stdout: command.stdout,
+          stderr: command.stderr,
+        }
+      : {}),
+  };
+}
 
 function sanitizeCapturedText(value: string): string {
   return value
@@ -114,20 +143,7 @@ export async function replay(args: Args): Promise<void> {
       ok: result.ok,
       recorded,
       files: result.files.map((file) => relative(root, file)),
-      commands: result.commands.map((command, index) => ({
-        index: index + 1,
-        executable: command.command[0],
-        exitCode: command.exitCode,
-        matchesExpected: command.matchesExpected,
-        ...(!command.matchesExpected
-          ? {
-              command: command.command,
-              timedOut: command.timedOut ?? false,
-              stdout: command.stdout,
-              stderr: command.stderr,
-            }
-          : {}),
-      })),
+      commands: result.commands.map((command, index) => replayCommandJson(command, index)),
       completionText: step.replay.completionText ? sanitizeCapturedText(step.replay.completionText) : undefined,
     };
     if (output === "json") json(response);

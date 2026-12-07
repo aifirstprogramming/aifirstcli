@@ -45,18 +45,17 @@ export function progress(args: Args): void {
       out();
       out(`${book.counts.done}/${book.counts.total} complete (${pct(book.counts.fraction)})`);
       out();
-      const withContent = book.chapters.filter((c) => !c.empty);
-      if (withContent.length > 0) {
+      // Every chapter is listed, as the learner's View progress does; one with
+      // no exercises says so in its row rather than in a separate count.
+      if (book.chapters.length > 0) {
         out(`| Chapter | Done | Total |`);
         out(`| --- | --: | --: |`);
-        for (const c of withContent) {
-          out(`| ${c.title} | ${c.counts.done} | ${c.counts.total} |`);
+        for (const c of book.chapters) {
+          if (c.empty) out(`| ${c.title} | No exercises in this chapter | |`);
+          else out(`| ${c.title} | ${c.counts.done} | ${c.counts.total} |`);
         }
         out();
       }
-      const pending = book.chapters.filter((c) => c.empty).length;
-      if (pending > 0) out(`_${pending} chapter(s) have no exercises published yet._`);
-      out();
     }
     return;
   }
@@ -75,8 +74,8 @@ export function progress(args: Args): void {
     out(`  ${bar(book.counts.fraction, 16)} ${dim(`${book.counts.done}/${book.counts.total}`)}`);
 
     const rows: [string, string][] = book.chapters
-      .filter((c) => !c.empty)
       .map((c) => {
+        if (c.empty) return [`${dim(glyph.todo)} ${c.title}`, dim("no exercises in this chapter")];
         const marker =
           c.counts.total > 0 && c.counts.done === c.counts.total
             ? green(glyph.done)
@@ -90,11 +89,6 @@ export function progress(args: Args): void {
       out(table(rows, "    "));
     }
 
-    const pending = book.chapters.filter((c) => c.empty).length;
-    if (pending > 0) {
-      out();
-      out(dim(`    ${pending} chapter(s) with no exercises published yet`));
-    }
     out();
   }
 

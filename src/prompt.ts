@@ -114,10 +114,15 @@ function wrapped(value: string, width: number): string[] {
  * Returns undefined on an empty answer so callers can treat "just pressed enter"
  * as "ask me later" rather than forcing a guess.
  */
-export async function choose(question: string, choices: Choice[]): Promise<string | undefined> {
+export async function choose(
+  question: string,
+  choices: Choice[],
+  /** The choice the cursor starts on in the TUI, such as the book's default answer. */
+  initialKey?: string,
+): Promise<string | undefined> {
   const tui = currentTuiSession();
   if (tui) {
-    const picked = await tui.choose(question, choices);
+    const picked = await tui.choose(question, choices, undefined, initialKey);
     if (!picked && tui.consumeInterrupt()) promptInterrupted = true;
     return picked?.kind === "choice" ? picked.key : undefined;
   }
@@ -169,10 +174,12 @@ export async function chooseOrInput(
   question: string,
   choices: Choice[],
   inputHint: string,
+  /** The choice the cursor starts on, such as the chapter the reader just opened. */
+  initialKey?: string,
 ): Promise<ChoiceOrInput | undefined> {
   const tui = currentTuiSession();
   if (tui) {
-    const picked = await tui.choose(question, choices, inputHint);
+    const picked = await tui.choose(question, choices, inputHint, initialKey);
     if (!picked && tui.consumeInterrupt()) promptInterrupted = true;
     return picked;
   }

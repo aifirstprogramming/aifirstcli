@@ -538,7 +538,7 @@ async function runDockerCampaign(): Promise<CampaignResult> {
       { wait: "Generate simple PNG sprites programmatically", enter: true },
       { wait: "Approve this plan?", enter: true },
       { wait: "Your program is ready", enter: true },
-      { wait: "Program running in another window", escape: true },
+      { wait: "Program running", escape: true },
       { wait: "The program did not run cleanly", down: 1, enter: true },
       { wait: "Lesson complete", down: 3, enter: true },
     ],

@@ -27,7 +27,7 @@ import { read, markIfNew } from "../log/progress";
 import { CliError, bold, cyan, dim, explanationBlock, glyph, green, json, out, red } from "../output";
 import { preflightDependencies } from "./dependencies";
 import { defaultExercisePath } from "../workspace";
-import { commandsFor, executionMode, executionSuccessText, junitJar, prepareExerciseFiles, runTimeoutMs } from "./run";
+import { commandsFor, deliberateFailureText, executionMode, isDeliberateFailure, executionSuccessText, junitJar, prepareExerciseFiles, preparedFilesJson, printPreparedFileNotices, runTimeoutMs } from "./run";
 
 export async function next(args: Args): Promise<void> {
   const format = formatFlag(args, ["text", "json"]);
@@ -130,7 +130,7 @@ export async function next(args: Args): Promise<void> {
       });
     } else {
       out(`  ${red(glyph.todo)} ${bold(error.message)}`);
-      out(dim(`  Pass --force to replace, or write this exercise elsewhere with --into <file>.`));
+      out(dim(`  ${error.hint ?? "Pass --force to replace, or write this exercise elsewhere with --into <file>."}`));
       out();
     }
     process.exitCode = 1;
@@ -199,7 +199,7 @@ export async function next(args: Args): Promise<void> {
   const output = `${stdout}${stderr}`.replace(/\n$/, "");
 
   // Some exercises teach error handling by throwing on purpose.
-  const deliberate = step.expectsException === true && exitCode !== 0 && !timedOut && stdout.trim() !== "";
+  const deliberate = isDeliberateFailure(step, { exitCode, timedOut, stdout, stderr });
   const ok = exitCode === 0 || deliberate;
 
   // Record only on success.
@@ -230,6 +230,7 @@ export async function next(args: Args): Promise<void> {
         commands: commands.map((command) => command.join(" ")),
         ...(step.execution.launch ? { launch: step.execution.launch } : {}),
       },
+      ...preparedFilesJson(prepared),
       recorded: recorded !== null,
       dependencies: dependencyReport.dependencies,
       next: nextJson,
@@ -245,6 +246,7 @@ export async function next(args: Args): Promise<void> {
   out();
   out(`  ${bold(ex.title)}  ${dim(ex.id)}`);
   out(`  ${dim(`${ex.bookTitle} ${glyph.bullet} ${ex.chapterTitle}`)}`);
+  printPreparedFileNotices(prepared, step.id);
   if (ex.description) {
     out();
     out(`  ${ex.description}`);
@@ -269,10 +271,11 @@ export async function next(args: Args): Promise<void> {
   out();
 
   if (ok) {
+    const success = deliberate ? deliberateFailureText(step) : executionSuccessText(mode);
     out(
       recorded
-        ? `  ${green(glyph.done)} ${executionSuccessText(mode)}, recorded ${bold(ex.id)} as done`
-        : `  ${green(glyph.done)} ${executionSuccessText(mode)}, ${dim(`${ex.id} was already recorded`)}`,
+        ? `  ${green(glyph.done)} ${success}, recorded ${bold(ex.id)} as done`
+        : `  ${green(glyph.done)} ${success}, ${dim(`${ex.id} was already recorded`)}`,
     );
   } else {
     out(

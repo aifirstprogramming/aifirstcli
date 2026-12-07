@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -95,6 +95,8 @@ describe("a file the learner wrote themselves", () => {
     const r = await aifirst(["run", FIRST, "--into", "mine.py"]);
     expect(r.code).toBe(1);
     expect(`${r.stdout}${r.stderr}`).toContain("your own work");
+    // It says how to get the book's version, and that the reader's copy is kept.
+    expect(`${r.stdout}${r.stderr}`.replace(/\s+/g, " ")).toContain("--force (your copy is saved as mine.py.mine)");
     // Untouched.
     expect(readFileSync(join(sandbox, "mine.py"), "utf8")).toContain("my own attempt");
   });
@@ -116,6 +118,11 @@ describe("a file the learner wrote themselves", () => {
     // The regression: 0.3.0 skipped the refusal without writing, so the learner's
     // file was what ran.
     expect(readFileSync(join(sandbox, "mine.py"), "utf8")).not.toContain("my own attempt");
+    // ...and the learner's version is saved beside it, never lost (java r3 1.8).
+    // The CLI resolves --into against its working directory, which macOS
+    // reports resolved (/private/var/...); the sandbox is the /var/... spelling.
+    expect(realpathSync(out.backup)).toBe(realpathSync(join(sandbox, "mine.py.mine")));
+    expect(readFileSync(join(sandbox, "mine.py.mine"), "utf8")).toContain("my own attempt");
   });
 });
 

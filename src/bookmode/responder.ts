@@ -20,7 +20,7 @@ import { renderBookEnvelope, renderStep } from "./render";
 import type { Content } from "../content/types";
 import { writeScaffold } from "../content/scaffold";
 import type { ProgressLog } from "../log/progress";
-import { completesExample } from "../exercises";
+import { completesExample, resume } from "../exercises";
 import { markIfNew } from "../log/progress";
 import { executeReplay } from "../replay/executor";
 import { resolveReplay, type ReplayCandidate } from "../replay/resolver";
@@ -1186,9 +1186,9 @@ function chatReply(
   }
 
   if (command.command === "next") {
-    const next = content.examples.find(
-      (example) => !log.exercises[example.id] && (!language || example.language === language),
-    );
+    // The same rule as the learner's Continue: book order, from the bookmark.
+    const book = language ? content.books.find((candidate) => candidate.language === language) : undefined;
+    const next = resume(content, log, book ? { kind: "book", book } : { kind: "all" }).example;
     if (!next) return { text: "No next exercise is available.", stopReason: "end_turn" };
     const step = content.steps.find((item) => item.exampleId === next.id);
     if (!step) return { text: "local learning could not find the next exercise content.", stopReason: "end_turn" };
@@ -1330,7 +1330,7 @@ export class BookContentSource implements ContentSource {
     }
 
     return {
-      text: renderStep(example, step),
+      text: renderStep(example, step, { running: true }),
       toolUse: {
         name: tool,
         input: { command, description: `Run ${step.id} and record it` },
