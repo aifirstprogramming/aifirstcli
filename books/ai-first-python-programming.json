@@ -1685,7 +1685,6 @@
                 "print(\"Alex's Birthday Party Shopping List:\")",
                 "for item in shopping_list:",
                 "    print(\"-\", item)",
-                "",
                 "print(f\"\\nFirst item: {shopping_list[0]}\")",
                 "print(f\"Last item: {shopping_list[-1]}\")"
               ],
@@ -1739,7 +1738,7 @@
               "id": "py-4-02",
               "title": "Iterating Over a List",
               "kind": "program",
-              "prompt": "Write a 7-line roll call program that goes through a fixed list of students, asks if they are present, and prints the list of absentees.",
+              "prompt": "Write an 7 line roll call program that goes through a fixed list of students, asks if they are present, and prints the list of absentees.",
               "response": [
                 "students = [\"Alice\", \"Bob\", \"Charlie\", \"Diana\", \"Eve\"]",
                 "absentees = []",
@@ -3375,7 +3374,7 @@
               "id": "py-6-08",
               "title": "Walk and charge methods",
               "kind": "snippet",
-              "prompt": "Write walk and charge methods. Walk should take a duration and consume 2 times the energy.",
+              "prompt": "Write walk and charge methods. Walk should take take a duration and consume 2 times the energy.",
               "response": [
                 "    def walk(self, duration):",
                 "        self.battery -= duration * 2",
@@ -3649,6 +3648,110 @@
               }
             },
             {
+              "id": "py-6-10",
+              "title": "Method Overriding",
+              "kind": "program",
+              "prompt": "Create a shared talent method for pets and customize for each species and call each animal’s talent method in a loop.",
+              "response": [
+                "class RobotPet:",
+                "    def __init__(self, name, battery, mood):",
+                "        self.name = name",
+                "        self.battery = battery  # uses the property setter for validation",
+                "        self.mood = mood",
+                "",
+                "    @property",
+                "    def battery(self):",
+                "        return self._battery",
+                "",
+                "    @battery.setter",
+                "    def battery(self, value):",
+                "        if value < 0:",
+                "            self._battery = 0",
+                "        elif value > 100:",
+                "            self._battery = 100",
+                "        else:",
+                "            self._battery = value",
+                "",
+                "    def show_talent(self):",
+                "        return f\"{self.name} performs a generic trick!\"",
+                "",
+                "class RobotCat(RobotPet):",
+                "    def meow(self):",
+                "        return f\"{self.name} says: Meow!\"",
+                "",
+                "    def show_talent(self):",
+                "        return f\"{self.name} gracefully balances on two legs!\"",
+                "",
+                "class RobotBird(RobotPet):",
+                "    def chirp(self):",
+                "        return f\"{self.name} says: Chirp!\"",
+                "",
+                "    def show_talent(self):",
+                "        return f\"{self.name} mimics a beautiful melody!\"",
+                "",
+                "class RobotDog(RobotPet):",
+                "    def bark(self):",
+                "        return f\"{self.name} says: Woof!\"",
+                "",
+                "    def show_talent(self):",
+                "        return f\"{self.name} catches a frisbee in mid-air!\"",
+                "",
+                "# Create one of each type",
+                "cat = RobotCat(\"Whiskers\", 85, \"happy\")",
+                "bird = RobotBird(\"Tweety\", 90, \"cheerful\")",
+                "dog = RobotDog(\"Rex\", 75, \"excited\")",
+                "",
+                "pets = [cat, bird, dog]",
+                "for pet in pets:",
+                "    print(pet.show_talent())"
+              ],
+              "explanation": {
+                "summary": "Each robot pet subclass defines its own version of the shared `show_talent` method, and a loop asks every pet in a list to perform, letting Python pick the right version for each object.",
+                "lines": [
+                  {
+                    "code": "    def show_talent(self):",
+                    "text": "The base class gives every robot pet a talent method so that all pets are guaranteed to respond to the same request; each subclass repeats this same method header to replace the inherited behaviour with its own."
+                  },
+                  {
+                    "code": "        return f\"{self.name} performs a generic trick!\"",
+                    "text": "This fallback only runs for a plain RobotPet, since each of the three subclasses supplies a replacement."
+                  },
+                  {
+                    "code": "class RobotCat(RobotPet):",
+                    "text": "RobotCat still inherits the constructor and the battery property from RobotPet; overriding one method replaces that method alone, not the whole class."
+                  },
+                  {
+                    "code": "pets = [cat, bird, dog]",
+                    "text": "A single list can hold three different kinds of robot pet because they all share RobotPet as a parent."
+                  },
+                  {
+                    "code": "    print(pet.show_talent())",
+                    "text": "This one call produces three different results: Python looks up `show_talent` on the actual object's class first, which is what polymorphism means in practice."
+                  }
+                ],
+                "run": "python3 method_overriding.py"
+              },
+              "replay": {
+                "prompt": "Create a shared talent method for pets and customize for each species and call each animal’s talent method in a loop.",
+                "operations": [
+                  {
+                    "type": "command",
+                    "command": [
+                      "aifirst",
+                      "run",
+                      "py-6-10",
+                      "--force",
+                      "--format",
+                      "json"
+                    ]
+                  }
+                ],
+                "commentary": [
+                  "Each robot pet subclass defines its own version of the shared `show_talent` method, and a loop asks every pet in a list to perform, letting Python pick the right version for each object."
+                ]
+              }
+            },
+            {
               "id": "py-6-09",
               "title": "Duck Typing",
               "kind": "program",
@@ -3824,39 +3927,39 @@
                 "",
                 "# Create one of each type",
                 "cat = RobotCat(\"Whiskers\", 85, \"happy\")",
-                "bird = RobotBird(\"Tweety\", 90, \"cheerful\")",
-                "dog = RobotDog(\"Rex\", 75, \"excited\")",
+                "bird = RobotBird(\"Tweety\", 0, \"cheerful\")",
+                "dog = RobotDog(\"Rex\", 15, \"excited\")",
                 "",
                 "pets = [cat, bird, dog]",
                 "for pet in pets:",
                 "    print(pet.show_talent())"
               ],
               "explanation": {
-                "summary": "Each robot pet's talent method now begins by asking its parent class whether the pet has enough battery to perform. The shared battery check lives once in RobotPet, and the three subclasses build their own tricks on top of it.",
+                "summary": "Each robot pet now checks its battery before performing, but that check is written once in the base class and reused. The subclasses call the parent's version first, return its warning if there is one, and otherwise describe their own trick.",
                 "lines": [
                   {
                     "code": "        self.battery = battery  # uses the property setter for validation",
-                    "text": "Assigning to self.battery inside __init__ goes through the property setter rather than storing the number directly, so a value passed in at creation time is clamped to the 0-100 range just like any later change."
+                    "text": "Assigning to self.battery inside __init__ runs the setter below, so a value out of range is corrected the moment the object is created rather than later."
                   },
                   {
-                    "code": "        if self.battery == 0:",
-                    "text": "The battery rule is written once, here in the base class, so all three pets share it. If the rule ever changes, there is a single place to change it."
+                    "code": "    @battery.setter",
+                    "text": "The setter clamps anything below 0 up to 0 and anything above 100 down to 100, which is why no other code in the file has to worry about impossible battery levels."
                   },
                   {
                     "code": "        return None",
-                    "text": "When the battery is healthy, the base method deliberately returns nothing. Returning None is how this method says \"no objection\" and hands the decision back to the subclass."
+                    "text": "When the battery is healthy the base method deliberately returns nothing, which is the signal to the subclass that it is free to go ahead and perform."
                   },
                   {
                     "code": "        result = super().show_talent()",
-                    "text": "super() reaches up to RobotPet and runs its version of show_talent, which the subclass would otherwise have replaced entirely. Writing RobotPet.show_talent(self) would do exactly the same thing."
+                    "text": "super() reaches up to RobotPet and runs its show_talent first, so the shared battery rules are applied without being copied into each animal."
                   },
                   {
                     "code": "        if result:",
-                    "text": "A message string is truthy and None is falsy, so this one test decides whether to pass the parent's warning along or continue on to the trick."
+                    "text": "A returned message is truthy and None is falsy, so this one test decides whether to pass the warning along or continue to the trick. The same three lines appear in RobotBird and RobotDog for exactly the same reason."
                   },
                   {
-                    "code": "    print(pet.show_talent())",
-                    "text": "The same call on each pet in the list produces a different trick, because Python looks up show_talent on the object's own class first."
+                    "code": "bird = RobotBird(\"Tweety\", 0, \"cheerful\")",
+                    "text": "The three pets are given 85, 0 and 15 percent on purpose so that the loop prints one successful talent, one empty-battery refusal and one low-battery warning."
                   }
                 ],
                 "run": "python3 calling_super_methods.py"
@@ -3877,7 +3980,7 @@
                   }
                 ],
                 "commentary": [
-                  "Each robot pet's talent method now begins by asking its parent class whether the pet has enough battery to perform. The shared battery check lives once in RobotPet, and the three subclasses build their own tricks on top of it."
+                  "Each robot pet now checks its battery before performing, but that check is written once in the base class and reused. The subclasses call the parent's version first, return its warning if there is one, and otherwise describe their own trick."
                 ]
               }
             },
