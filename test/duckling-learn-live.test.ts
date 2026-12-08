@@ -307,7 +307,7 @@ describeLive("chapter 9 duckling replay through aifirst learn", () => {
     console.warn(`duckling-learn-live: ordered reference coverage ${(coverage * 100).toFixed(1)}%`);
     expect(coverage, `Ordered Claude transcript coverage was ${(coverage * 100).toFixed(1)}%\n${assistant.slice(-8000)}`).toBe(1);
     expectCapturedAssistantBlocks(stdout, "py-9-01");
-    expectInOrder(assistant, ["Good — Python 3.11.9", "Pillow is available too", "I've kicked off the design planning agent", "## Proposed plan", "Now I'll implement the plan", "Found a bug", "The core logic", "The game is complete and working"]);
+    expectInOrder(assistant, ["Good — Python and pygame are already installed", "Pillow is available too", "I've kicked off the design planning agent", "## Proposed plan", "Now I'll implement the plan", "Found a bug", "The core logic", "The game is complete and working"]);
     expectOperationCounts(stdout, "py-9-01");
     expect(transcript).toContain("Found a bug");
     expect(transcript).toContain("The core logic (movement, collision, collecting siblings, win condition) checks out.");
