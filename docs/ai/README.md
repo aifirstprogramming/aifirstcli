@@ -43,7 +43,7 @@ absolute paths from the machine it ran on were replaced with `<scratch>/` and `~
 | [JavaFX wait during verification](plans/2026-11-25-java-11-verification-window.md) (decision note, not a verbatim plan): tell Learn readers to close the PocketCFO app window that verification opens, keep the launch, and scope the fix to the release branch | 2026-11-25 | Shipped as v0.13.5 |
 | [OSC stripping and keypress test](plans/2026-11-26-osc-stripping-and-keypress-test.md) (decision note, not a verbatim plan): end every OSC at its first terminator so links and streamed text stay visible, and wait for the reveal footer in the keypress prompt test | 2026-11-26 | Shipped as v0.13.5 |
 | [Learn session PATH isolation](plans/2026-11-28-learn-session-path-isolation.md) (decision note, not a verbatim plan): keep the learner's `~/.claude` folders off the isolated Learn session's PATH, and pin the syntax color test to 256 colors | 2026-11-28 | Shipped as v0.13.6 |
-| [Main-first release workflow](plans/2026-11-30-main-first-release-workflow.md) (decision note, not a verbatim plan): land fixes on `main`, release with one version-bump pull request plus a tag on `main`, and keep no long-lived release branch | 2026-11-30 | Adopted for releases after v0.13.7 |
+| [Main-first release workflow](plans/2026-11-30-main-first-release-workflow.md) (decision note, not a verbatim plan): land fixes on `main`, release with one version-bump pull request plus a tag on `main`, and keep no long-lived release branch | 2026-11-30 | Adopted for releases after v0.13.7; first used for v0.14.0 |
 
 **Not every release has a plan here.** v0.3.0, v0.3.1 and v0.4.0 were small enough to be made
 directly, without a planning step, so there is nothing to capture. Their reasoning is in the
