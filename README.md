@@ -432,9 +432,9 @@ one with `AIFIRST_DOCKER_CLAUDE_BIN`:
 AIFIRST_DOCKER_CLAUDE_BIN=/path/to/claude ./scripts/docker-test.sh learn
 ```
 
-`@aifirst/content` is pinned to a tag of
+`@aifirst/content` is pinned to the exact commit of a release tag of
 [`aifirstcontent`](https://github.com/aifirstprogramming/aifirstcontent), so a fresh clone builds with
-nothing else checked out. To work on content and the CLI together, link a local checkout:
+nothing else checked out and the content cannot change if a tag moves. To work on content and the CLI together, link a local checkout:
 
 ```sh
 cd ../aifirstcontent && bun link
@@ -443,7 +443,9 @@ cd -                 && bun link @aifirst/content
 
 `bun run sync-content` copies the package's books into `books/` and regenerates the embedded module;
 both are committed so a release is reproducible from a single commit. Bumping the content pin means
-updating the dependency tag and re-running `sync-content`.
+running `bun scripts/pin-content.ts <tag>`, which pins the commit that tag points to, then
+`bun install` and `sync-content`. The content-sync workflow does this automatically when content is
+released.
 
 Note the `paths` entry in `tsconfig.json`: the package is installed from git and ships TypeScript
 source with no built `dist`. Bun finds it through the package's `bun` export condition, but tsc
@@ -461,8 +463,8 @@ AIFIRST_HOME_OVERRIDE=/tmp/fakehome AIFIRST_STATE_DIR=/tmp/fakestate bun run src
 ### Releasing
 
 Fixes land on `main` first, through a pull request. A release is one more pull request on `main` that
-bumps `version` in `package.json` and pins `@aifirst/content` to its exact commit rather than a tag,
-followed by an annotated tag `vX.Y.Z` on the merged commit. There is no long-lived release branch: when
+bumps `version` in `package.json`, with `@aifirst/content` already pinned to an exact commit, followed
+by an annotated tag `vX.Y.Z` on the merged commit. There is no long-lived release branch: when
 a hotfix must ship while `main` holds unreleased work, branch from the last tag, cherry-pick the fix,
 tag that branch, and delete it afterwards. See the
 [decision note](docs/ai/plans/2026-11-30-main-first-release-workflow.md).
