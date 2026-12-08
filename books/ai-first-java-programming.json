@@ -1371,8 +1371,7 @@
                     "        for (int lap = 3; lap >= 1; lap--) {",
                     "            System.out.println(\"Lap \" + lap);",
                     "        }",
-                    "        System.out.println(\"All laps complete.\");",
-                    "    }",
+                    "        System.out.println(\"All laps complete.\");    }",
                     "}"
                   ],
                   "explanation": {
@@ -1387,7 +1386,7 @@
                         "text": "The body runs once per iteration with the current value of lap, so the same single line produces three different messages."
                       },
                       {
-                        "code": "        System.out.println(\"All laps complete.\");",
+                        "code": "        System.out.println(\"All laps complete.\");    }",
                         "text": "This sits outside the loop's braces, so it runs once after the condition finally fails rather than on every lap."
                       }
                     ],
@@ -1668,13 +1667,13 @@
                 "public class ShareMessageModifiers {",
                 "    public static void main(String[] args) {",
                 "        ShareMessageModifiers demo = new ShareMessageModifiers();",
-                "        // public: callable from anywhere",
+                "   // public: callable from anywhere",
                 "        demo.shareWithEveryone();",
-                "        // protected: same package or subclass",
+                "       // protected: same package or subclass",
                 "        demo.shareWithFamily();",
-                "        // package-private (no modifier): same package only",
+                "       // package-private (no modifier): same package only",
                 "        demo.shareWithNeighbors();",
-                "        // private: only inside this class",
+                "   // private: only inside this class",
                 "        demo.keepToSelf();",
                 "    }",
                 "",
@@ -3116,26 +3115,34 @@
                 "    public String describe() {",
                 "        return \"This is a \" + flavor + \" cookie.\";",
                 "    }",
+                "",
+                "    public String getFlavor() {",
+                "        return flavor;",
+                "    }",
                 "}"
               ],
               "explanation": {
-                "summary": "This is the bakery's cookie template: a domain class that stores one cookie's flavor and can hand back a sentence describing it for the menu. It has no main method, so it is meant to be compiled and used by other classes rather than run on its own.",
+                "summary": "This defines a Cookie class: a blueprint that stores one cookie's flavor and can describe itself in a sentence. It has no main method, so it is meant to be compiled and then used by other classes.",
                 "lines": [
                   {
                     "code": "    private final String flavor;",
-                    "text": "The final modifier locks this field once the object exists, which is why the class has no setFlavor method. A baked chocolate chip cookie cannot be turned into a sugar cookie, and this field reflects that."
+                    "text": "The flavor is private so nothing outside the class can reach in and change it, and final means it is set once when the cookie is created and never again — a baked cookie does not switch flavors."
                   },
                   {
                     "code": "    public Cookie(String flavor) {",
-                    "text": "Because the flavor can never be changed later, the constructor is the only chance to supply it, so every Cookie object must be created with its flavor already decided."
+                    "text": "The constructor shares its name with the class and runs when you write new Cookie(\"chocolate chip\"). Because there is no no-argument constructor here, every Cookie must be given a flavor at birth."
                   },
                   {
                     "code": "        this.flavor = flavor;",
-                    "text": "The this keyword distinguishes the field from the constructor parameter of the same name; assigning a final field inside the constructor is allowed exactly once."
+                    "text": "The parameter and the field have the same name, so this.flavor says \"the field belonging to this object\" while the bare flavor is the value just passed in. Drop the this and the line quietly assigns the parameter to itself."
                   },
                   {
                     "code": "    public String describe() {",
-                    "text": "The method returns the description instead of printing it, which lets the calling application decide where the text goes — a menu, a receipt, or the console."
+                    "text": "This is the object's behavior: the cookie knows how to talk about itself rather than making the caller assemble the sentence. It returns the text instead of printing it, so the caller decides what to do with it."
+                  },
+                  {
+                    "code": "    public String getFlavor() {",
+                    "text": "A getter hands out a read-only view of the private field. Since String is immutable and there is no matching setter, callers can look at the flavor but never alter it."
                   }
                 ],
                 "run": "javac -d out Cookie.java"
@@ -3156,7 +3163,7 @@
                   }
                 ],
                 "commentary": [
-                  "This is the bakery's cookie template: a domain class that stores one cookie's flavor and can hand back a sentence describing it for the menu. It has no main method, so it is meant to be compiled and used by other classes rather than run on its own."
+                  "This defines a Cookie class: a blueprint that stores one cookie's flavor and can describe itself in a sentence. It has no main method, so it is meant to be compiled and then used by other classes."
                 ]
               }
             },
@@ -3164,7 +3171,7 @@
               "id": "java-5-08",
               "title": "DecoratedCookie subclass",
               "kind": "class",
-              "prompt": "Make a class for a decorated cookie that extends Cookie.java. Add a constructor and override the describe method.",
+              "prompt": "Make a class for a decorated cookie that extends Cookie.java. Add a contructor and a override the describe method.",
               "response": [
                 "public class DecoratedCookie extends Cookie {",
                 "",
@@ -5444,7 +5451,7 @@
                 "            System.out.println(book);",
                 "        }",
                 "",
-                "        // Display how many books are in the list",
+                "        // Display how many books are in the list\"",
                 "        System.out.println(\"\\nTotal number of books: \" + books.size());",
                 "",
                 "        // Get just the first book by its position",
@@ -7304,6 +7311,7 @@
                 "import java.util.Set;",
                 "import java.util.HashSet;",
                 "import java.util.Deque;",
+                "import java.util.LinkedList;",
                 "import java.util.ArrayDeque;",
                 "",
                 "public class PlaylistApp {",
@@ -7684,6 +7692,96 @@
               "execution": {
                 "mode": "run",
                 "entrypoint": "EnergyPlaylistDemo.java",
+                "launch": {
+                  "surface": "terminal"
+                }
+              }
+            },
+            {
+              "id": "java-8-13",
+              "title": "Hospital emergency room triage with a PriorityQueue",
+              "kind": "class",
+              "prompt": "Please create a new file for a hospital emergency room app and a Patient class with a name (String) and urgency (int, 1 = most urgent, 5 = least urgent). In an EmergencyRoomApp, use a PriorityQueue ordered by urgency and add at least five patients. Process it with poll and display each one.",
+              "response": [
+                "public class Patient {",
+                "    private final String name;",
+                "    private final int urgency; // 1 = most urgent, 5 = least urgent",
+                "",
+                "    public Patient(String name, int urgency) {",
+                "        this.name = name;",
+                "        this.urgency = urgency;",
+                "    }",
+                "",
+                "    public String getName() {",
+                "        return name;",
+                "    }",
+                "",
+                "    public int getUrgency() {",
+                "        return urgency;",
+                "    }",
+                "",
+                "    @Override",
+                "    public String toString() {",
+                "        return name + \" (urgency: \" + urgency + \")\";",
+                "    }",
+                "}"
+              ],
+              "explanation": {
+                "summary": "This file defines the Patient class: a small record of a person waiting in the emergency room, holding a name and an urgency rating. The companion EmergencyRoomApp puts six patients into a PriorityQueue ordered by urgency and polls them until the queue is empty, so the sickest patient is always attended first no matter when they arrived.",
+                "lines": [
+                  {
+                    "code": "    private final String name;",
+                    "text": "Both fields are final, so a patient's details are fixed the moment the object is created. That is why the class offers getters but no setters: a triage record should not quietly change while the patient is waiting in line."
+                  },
+                  {
+                    "code": "    private final int urgency; // 1 = most urgent, 5 = least urgent",
+                    "text": "The scale runs backwards from intuition, which is exactly why the comment is there. Because smaller means sicker, ordinary ascending order is already triage order and the queue needs no reversing."
+                  },
+                  {
+                    "code": "    public Patient(String name, int urgency) {",
+                    "text": "Every patient must be given a name and an urgency when created, and nothing stops two patients sharing a value, as Farah and DeShawn both do at 2. A PriorityQueue only guarantees that the smallest value comes out next, so ties come out in no promised order and you should not read the printed sequence as first-come-first-served."
+                  },
+                  {
+                    "code": "    public int getUrgency() {",
+                    "text": "Patient itself knows nothing about ordering; the app supplies Comparator.comparingInt(Patient::getUrgency) to the PriorityQueue, and that comparator calls this getter on every comparison. Keeping the rule outside the class means the same Patient could be sorted by name elsewhere without being rewritten."
+                  },
+                  {
+                    "code": "        return name + \" (urgency: \" + urgency + \")\";",
+                    "text": "Overriding toString is what turns \"Attending: \" + next into readable text. Without it the run would print something like Patient@4617c264 for every patient."
+                  }
+                ],
+                "run": "javac -d out -sourcepath . EmergencyRoomApp.java && java -cp out EmergencyRoomApp"
+              },
+              "scaffold": {
+                "files": [
+                  {
+                    "path": "EmergencyRoomApp.java",
+                    "content": "import java.util.PriorityQueue;\nimport java.util.Queue;\nimport java.util.Comparator;\n\npublic class EmergencyRoomApp {\n    public static void main(String[] args) {\n        // Priority: lower urgency value = more urgent\n        Queue<Patient> triage = new PriorityQueue<>(\n                Comparator.comparingInt(Patient::getUrgency));\n\n        // Add at least five patients\n        triage.offer(new Patient(\"Alice Johnson\", 3));\n        triage.offer(new Patient(\"Bob Smith\", 1));   // most urgent\n        triage.offer(new Patient(\"Carmen Diaz\", 4));\n        triage.offer(new Patient(\"DeShawn Lee\", 2));\n        triage.offer(new Patient(\"Evelyn Kumar\", 5));\n        triage.offer(new Patient(\"Farah Nassar\", 2));\n\n        System.out.println(\"Emergency Room Triage (lower number = more urgent)\\n\");\n\n        // Process patients by urgency using poll()\n        System.out.println(\"Attending patients by urgency with poll():\");\n        while (!triage.isEmpty()) {\n            Patient next = triage.poll();\n            System.out.println(\"Attending: \" + next);\n        }\n\n        System.out.println(\"\\nAll patients attended. Triage queue empty: \" + triage.isEmpty());\n    }\n}\n"
+                  }
+                ]
+              },
+              "replay": {
+                "prompt": "Please create a new file for a hospital emergency room app and a Patient class with a name (String) and urgency (int, 1 = most urgent, 5 = least urgent). In an EmergencyRoomApp, use a PriorityQueue ordered by urgency and add at least five patients. Process it with poll and display each one.",
+                "operations": [
+                  {
+                    "type": "command",
+                    "command": [
+                      "aifirst",
+                      "run",
+                      "java-8-13",
+                      "--force",
+                      "--format",
+                      "json"
+                    ]
+                  }
+                ],
+                "commentary": [
+                  "This file defines the Patient class: a small record of a person waiting in the emergency room, holding a name and an urgency rating. The companion EmergencyRoomApp puts six patients into a PriorityQueue ordered by urgency and polls them until the queue is empty, so the sickest patient is always attended first no matter when they arrived."
+                ]
+              },
+              "execution": {
+                "mode": "run",
+                "entrypoint": "EmergencyRoomApp.java",
                 "launch": {
                   "surface": "terminal"
                 }
