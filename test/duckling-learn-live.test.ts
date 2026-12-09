@@ -183,7 +183,13 @@ function showtailReferenceOutputs(stepId: string): string[] {
     "bundle",
     "report.json",
   ), "utf8")) as { turns: Array<{ aiOutputs?: Array<{ text: string }> }> };
-  return (report.turns[0]?.aiOutputs ?? []).map((output) => output.text);
+  // The content importer shows the sanitizer's `<workspace>` placeholder as
+  // "the project folder" in replay prose (aifirstcontent 712ef41); compare
+  // against the capture the same way.
+  return (report.turns[0]?.aiOutputs ?? []).map((output) => output.text
+    .replace(/ ?\(`<workspace>`\)/g, "")
+    .replace(/`<workspace>` folder/g, "project folder")
+    .replace(/`<workspace>`/g, "the project folder"));
 }
 
 function showtailReference(stepId: string): string {
