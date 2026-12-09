@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { resolveContent } from "../src/content";
-import { chapterLabel, exerciseLabel, learnChapters, lookupExercise, shorthandHint } from "../src/learn/menu";
+import { chapterLabel, exerciseLabel, launchTarget, learnChapters, lookupExercise, shorthandHint, shorthandResolution } from "../src/learn/menu";
+import { alternateRunTargets } from "../src/learn/native";
+import type { ReplayStep } from "../src/content/types";
 import type { ProgressLog } from "../src/log/progress";
 
 const content = resolveContent().content;
@@ -116,5 +118,34 @@ describe("learn menu progress labels", () => {
     expect(chapterLabel(chapter2)).toContain("1/7, 1 skipped");
     expect(chapterLabel(chapter8)).toContain("no exercises in this chapter");
     expect(exerciseLabel(chapter2.view.examples[0], log)).toContain("py-2-01");
+  });
+});
+
+describe("book prompts that launch a program (py 9.8, 10.3)", () => {
+  const log = (done: string[] = []) => ({ version: 1, exercises: Object.fromEntries(done.map((id) => [id, { status: "done" }])) }) as never;
+
+  test("maps Launch savetheduckling and Launch the level editor to their project", () => {
+    expect(launchTarget("Launch savetheduckling", content, log())?.id).toBe("py-9-01");
+    expect(launchTarget("launch savetheduckling.", content, log(["py-9-01", "py-9-02"]))?.id).toBe("py-9-02");
+    expect(launchTarget("Launch the level editor", content, log())?.id).toBe("py-10-01");
+    expect(launchTarget("Launch the level editor", content, log(["py-10-01", "py-10-02", "py-10-03"]))?.id).toBe("py-10-03");
+    expect(launchTarget("Launch a rocket", content, log())).toBeUndefined();
+  });
+
+  test("offers main.py beside the level editor, and nothing else for other exercises (py 10.2)", () => {
+    const step = (id: string) => content.steps.find((candidate) => candidate.id === id) as ReplayStep;
+    const targets = alternateRunTargets(step("py-10-01"));
+    expect(targets.map((target) => target.file)).toEqual(["main.py"]);
+    expect(targets[0]!.step.execution.commands).toEqual([["python3", "main.py"]]);
+    expect(alternateRunTargets(step("py-9-03"))).toEqual([]);
+    expect(alternateRunTargets(step("py-2-01"))).toEqual([]);
+  });
+});
+
+describe("C.N shorthand names the exercise it opened (py 7.5)", () => {
+  test("says which exercise of the chapter it is, with its id", () => {
+    const example = content.examples.find((candidate) => candidate.id === "py-7-12")!;
+    expect(shorthandResolution("7.13", example)).toBe(`7.13 is exercise 13 of chapter 7 in book order: py-7-12 ${example.title}`);
+    expect(shorthandResolution("py-7-12", example)).toBeUndefined();
   });
 });

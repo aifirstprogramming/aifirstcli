@@ -561,7 +561,7 @@ suite("built-in learning", () => {
 
   test("runs the reader's edited file when they keep it", async () => {
     const { proc, stdout, stderr, learnerCode, learnerFile, workspace } =
-      await learnOverEditedFile("aifirst-native-keep-file-", ["2.1", "1", "1", "4"]);
+      await learnOverEditedFile("aifirst-native-keep-file-", ["2.1", "1", "1", "5"]);
 
     expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
     expect(stdout).toContain("my own work");
@@ -573,7 +573,7 @@ suite("built-in learning", () => {
 
   test("saves the reader's edits as .mine when they take the book's version", async () => {
     const { proc, stdout, stderr, learnerCode, learnerFile, workspace } =
-      await learnOverEditedFile("aifirst-native-replace-file-", ["2.1", "2", "1", "4"]);
+      await learnOverEditedFile("aifirst-native-replace-file-", ["2.1", "2", "1", "5"]);
 
     expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
     expect(stdout).toContain("saved your version of basket_of_fruits.py as basket_of_fruits.py.mine");

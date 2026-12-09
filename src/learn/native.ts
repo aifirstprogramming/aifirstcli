@@ -29,7 +29,7 @@ import {
   type ToolDefinition,
 } from "../bookmode/responder";
 import type { PlanningSession } from "../bookmode/planning";
-import { chapterLabel, exerciseLabel, learnChapters, lookupExercise, shorthandHint } from "./menu";
+import { chapterLabel, exerciseLabel, launchTarget, learnChapters, lookupExercise, shorthandHint, shorthandResolution } from "./menu";
 import { learnTextRate } from "./pacing";
 import { renderExercisePrompt, renderTerminalMarkdown, type TerminalRenderOptions } from "./terminalRenderer";
 import { unifiedPatch } from "../textdiff";
@@ -99,6 +99,8 @@ interface ExerciseDriveResult {
   preparedInto?: string;
   /** The reader stopped the lesson at a file choice; nothing failed. */
   stopped?: boolean;
+  /** The reader chose Finish without running, so the program has not run yet. */
+  finishedWithoutRun?: boolean;
 }
 
 interface ToolExecutionResult {
@@ -237,6 +239,14 @@ export async function nativeLearn(args: Args): Promise<void> {
           activateSelection(requestedBook);
           continue;
         }
+        const launch = launchTarget(action.value, content, readLog());
+        if (launch) {
+          const owner = selectionForExample(launch, content);
+          if (owner.key !== selection.key) activateSelection(owner);
+          await launchProgram(launch, renderOptions);
+          showDashboard = true;
+          continue;
+        }
         example = await chooseLookupResult(action.value, content, scope, readLog());
         if (!example) continue;
       } else if (action.key === "exit") {
@@ -303,6 +313,7 @@ export async function nativeLearn(args: Args): Promise<void> {
         queuedExample = example;
         continue;
       }
+      if (completion === "finished") result.finishedWithoutRun = true;
     }
     const post = await postLessonMenu(
       example,
@@ -554,7 +565,11 @@ async function chooseLookupResult(
   log: ReturnType<typeof readLog>,
 ): Promise<Example | undefined> {
   const result = lookupExercise(input, content, scope);
-  if (result.kind === "exercise") return result.example;
+  if (result.kind === "exercise") {
+    const resolved = shorthandResolution(input, result.example);
+    if (resolved) out(dim(`  ${resolved}`));
+    return result.example;
+  }
   if (result.kind === "none") {
     out();
     out(`  ${yellow(glyph.todo)} No exercise matches ${bold(input.replace(/[.\s]+$/, ""))}.`);
@@ -638,11 +653,17 @@ async function postLessonMenu(
   while (true) {
     const { heading, retry, skipped } = postLessonState(readLog().exercises[example.id]?.status, result.failed, result.stopped === true);
     if (skipped) out(dim(`  ${example.id} ran, but it remains marked skipped in your progress.`));
+    // After a clean run the program can run again, with different input
+    // (py 3.9), or the project's other program (main.py, py 10.2).
+    const runnable = !retry && result.readyToRun && !result.failed;
+    const targets = runnable ? alternateRunTargets(step) : [];
     const picked = await choose(heading, [
       {
         key: retry ? "retry" : "next",
         label: retry ? "Try this exercise again" : "Continue to the next exercise",
       },
+      ...(runnable ? [{ key: "rerun", label: result.finishedWithoutRun ? "Run the program" : "Run the program again" }] : []),
+      ...targets.map((target) => ({ key: target.key, label: target.label.replace(/ instead$/, "") })),
       { key: "menu", label: "Return to the learning menu" },
       { key: "review", label: "Review this exercise" },
       { key: "exit", label: "Exit learning" },
@@ -651,6 +672,15 @@ async function postLessonMenu(
     if (picked === "exit") return "exit";
     if (picked === "retry") return "retry";
     if (picked === "next") return "next";
+    if (picked === "rerun") {
+      await runPreparedStep(example, step, renderOptions, result.preparedInto);
+      continue;
+    }
+    const target = targets.find((candidate) => candidate.key === picked);
+    if (target) {
+      await runPreparedStep(example, step, renderOptions, result.preparedInto, target);
+      continue;
+    }
     await readExercise(example, renderOptions);
   }
 }
@@ -664,11 +694,13 @@ async function runOrFinishExercise(
   dependencies: DependencySession,
   renderOptions: TerminalRenderOptions,
   preparedInto?: string,
-): Promise<"completed" | "retry" | "menu" | "exit"> {
+): Promise<"completed" | "finished" | "retry" | "menu" | "exit"> {
   let failed = false;
   while (true) {
+    const targets = alternateRunTargets(step);
     const picked = await choose(failed ? "The program did not run cleanly" : "Your program is ready", [
       { key: "run", label: failed ? "Try running it again" : "Run the program" },
+      ...targets.map((target) => ({ key: target.key, label: target.label })),
       { key: "finish", label: "Finish without running" },
       { key: "review", label: "Review the exercise and code" },
       { key: "menu", label: "Return to the learning menu" },
@@ -684,10 +716,11 @@ async function runOrFinishExercise(
       mark(example.id, { via: "self" });
       out(`  ${green(glyph.done)} Finished ${bold(example.id)} without launching the program.`);
       await renderExerciseExplanation(step, renderOptions, "The final run was skipped.");
-      return "completed";
+      return "finished";
     }
 
-    if (!(await runPreparedStep(example, step, renderOptions, preparedInto))) {
+    const target = targets.find((candidate) => candidate.key === picked);
+    if (!(await runPreparedStep(example, step, renderOptions, preparedInto, target))) {
       failed = true;
       continue;
     }
@@ -705,26 +738,88 @@ export function externalProgramReadsInput(step: Pick<ReplayStep, "execution" | "
   return opensExternalWindow(step as ReplayStep);
 }
 
+/** Another program of the same project the book has the reader launch. */
+export interface AlternateRunTarget {
+  key: string;
+  file: string;
+  label: string;
+  step: ReplayStep;
+}
+
+/**
+ * The project's other program to offer beside the exercise's own: the
+ * chapter 10 level editor exercises run level_editor.py, but the book also
+ * has the reader launch main.py to play the level they made (py 10.2).
+ */
+export function alternateRunTargets(step: ReplayStep): AlternateRunTarget[] {
+  if (step.language !== "python" || !opensExternalWindow(step)) return [];
+  const entry = step.execution.entrypoint ?? step.execution.commands?.at(-1)?.at(-1);
+  const files = (step.scaffold?.files ?? []).map((file) => file.path);
+  if (!entry || basename(entry) === "main.py" || !files.includes("main.py")) return [];
+  return [{
+    key: "run-main",
+    file: "main.py",
+    label: "Run main.py (the game) instead",
+    step: { ...step, execution: { ...step.execution, entrypoint: "main.py", commands: [["python3", "main.py"]] } },
+  }];
+}
+
+/**
+ * Run the program a "Launch …" book prompt asks for (py 9.8, 10.3). The
+ * reader's project runs as it is when its program is in the workspace, and
+ * records nothing; otherwise the exercise is prepared from the book and run.
+ */
+async function launchProgram(example: Example, renderOptions: TerminalRenderOptions): Promise<void> {
+  const step = finalResponse(example) as ReplayStep;
+  const workspace = workspaceRoot();
+  const entry = step.execution.entrypoint ?? step.execution.commands?.at(-1)?.at(-1);
+  const program = entry ? resolvePath(workspace, entry) : undefined;
+  if (!program || !existsSync(program)) {
+    out();
+    out(dim(`  ${example.title} is not in your workspace yet, so ${example.id} is prepared from the book first.`));
+    await runPreparedStep(example, step, renderOptions);
+    return;
+  }
+  out();
+  out(`  ${cyan(glyph.arrow)} ${bold(`Launching ${entry}`)} ${dim(`(${example.id}: ${example.title}), as it is in your workspace`)}`);
+  const run: PreparedRun = {
+    example,
+    step,
+    prepared: { path: program, cwd: workspace, wrote: false, scaffoldFiles: [], updatedFiles: [], removedFiles: [], keptFiles: [] },
+    runtime: resolvePythonRuntime(),
+    record: false,
+  };
+  const tui = currentTuiSession();
+  const result = tui
+    ? await tui.withTerminalProgram(`Running ${example.title}`, readsReaderInput(step), (context) => executeRun(run, true, context.signal, context))
+    : await executeRun(run, true, undefined, undefined, Boolean(process.stdin.isTTY));
+  if (result.failed) renderExecutionFailure("Program failure", result.content);
+  else out(`  ${green(glyph.done)} ${entry} finished.`);
+}
+
 /** Launch a prepared step, then explain it. Returns whether it ran cleanly. */
 async function runPreparedStep(
   example: Example,
   step: ReplayStep,
   renderOptions: TerminalRenderOptions,
   preparedInto?: string,
+  /** Run this program of the exercise instead of its own (main.py beside the level editor, py 10.2). */
+  target?: AlternateRunTarget,
 ): Promise<boolean> {
   out();
-  out(`  ${cyan(glyph.arrow)} ${bold(`Running ${step.id}`)}`);
+  out(`  ${cyan(glyph.arrow)} ${bold(target ? `Running ${target.file} from ${step.id}` : `Running ${step.id}`)}`);
   const tui = currentTuiSession();
   const externalWindow = opensExternalWindow(step);
   // A windowed program always gets the reader's keyboard and the terminal
   // panel: it may read input the content never samples (the py ch10 level
   // editor saves through input()), and /dev/null crashed it with EOFError.
   const externalReadsInput = externalProgramReadsInput(step);
-  const run = await prepareRun(step.id, preparedInto);
-  if ("stopped" in run) {
-    out(dim(`  ${run.content.replace(/ Here is .*$/, "")}`));
+  const prepared = await prepareRun(step.id, preparedInto);
+  if ("stopped" in prepared) {
+    out(dim(`  ${prepared.content.replace(/ Here is .*$/, "")}`));
     return false;
   }
+  const run = "failed" in prepared || !target ? prepared : { ...prepared, step: target.step };
   const result = "failed" in run
     ? run
     : tui
@@ -1716,6 +1811,8 @@ interface PreparedRun {
   step: Step;
   prepared: PreparedExerciseFiles;
   runtime?: PythonRuntime;
+  /** False when the run launches the reader's files as they are, which records nothing. */
+  record?: boolean;
 }
 
 /**
@@ -1807,6 +1904,7 @@ async function executeRun(
   try {
     const executed = await executePreparedExercise(example, step, prepared, {
       runtime: run.runtime,
+      record: run.record,
       inputMode: (display || terminalInput) && readsReaderInput(step) ? "reader" : "authored-sample",
       noTimeout,
       signal,

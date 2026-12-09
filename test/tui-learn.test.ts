@@ -118,7 +118,8 @@ suite("OpenTUI learning interface", () => {
         { wait: "Which book are you reading?", down: 1, enter: true },
         { wait: "What would you like to do?", paste: "2.1", enter: true },
         { wait: "Your program is ready", down: 1, enter: true },
-        { wait: "Lesson complete", down: 3, enter: true },
+        // Continue, Run the program, menu, Review, Exit.
+        { wait: "Lesson complete", down: 4, enter: true },
       ],
     }));
 

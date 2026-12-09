@@ -361,6 +361,8 @@ export function printPreparedFileNotices(
 
 export interface ExerciseRunOptions {
   runtime?: PythonRuntime;
+  /** False to run without recording progress (the reader's files launched as they are). */
+  record?: boolean;
   inputMode?: "authored-sample" | "reader";
   noTimeout?: boolean;
   signal?: AbortSignal;
@@ -963,7 +965,7 @@ export async function executePreparedExercise(
   const ok = closedByReader || (!aborted && (exitCode === 0 || deliberate));
   // Only a clean run records progress, and only the final step of a multi-step
   // example finishes it; earlier steps are half-built versions of the program.
-  const recorded = ok && completesExample(step) ? markIfNew(example.id, { via: "run" }) !== null : false;
+  const recorded = ok && completesExample(step) && options.record !== false ? markIfNew(example.id, { via: "run" }) !== null : false;
   return {
     ok,
     deliberate,
