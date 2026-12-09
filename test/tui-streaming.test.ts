@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { markdownStreamBlocks, streamChunks, streamDelayMs } from "../src/tui/streaming";
+import { markdownStreamBlocks, prewrapMarkdown, streamChunks, streamDelayMs } from "../src/tui/streaming";
+import { codeRows } from "../src/tui/session";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
 const DRIVER = join(import.meta.dir, "fixtures", "native-tui-driver.py");
@@ -348,4 +349,30 @@ for seen, queued, expected in (
       rmSync(root, { recursive: true, force: true });
     }
   }, 25_000);
+});
+
+describe("prose wrapping in the transcript (py 4.6, java 6.25)", () => {
+  test("wraps at spaces and never inside a code span", () => {
+    const markdown = "- `x = 1` — The call aaaa bbbbb cccc dd uses `System.lineSeparator()` and then `grades[\"Air\"]` here.";
+    const wrapped = prewrapMarkdown(markdown, 36);
+    const rows = wrapped.split("\n");
+    expect(rows.length).toBeGreaterThan(1);
+    expect(wrapped).toContain("`System.lineSeparator()`");
+    expect(wrapped).toContain("`grades[\"Air\"]`");
+    for (const row of rows.slice(0, -1)) expect(row.endsWith("  ")).toBe(true);
+    for (const row of rows.slice(1)) expect(row.startsWith("  ")).toBe(true);
+    expect(wrapped.replace(/ {2}\n {2}/g, " ")).toBe(markdown);
+  });
+
+  test("leaves code blocks, headings, tables and short lines alone", () => {
+    const long = "word ".repeat(30).trim();
+    const markdown = ["## " + long, "", "```python", long, "```", "", "| " + long + " |", "", "short line"].join("\n");
+    expect(prewrapMarkdown(markdown, 40)).toBe(markdown);
+  });
+});
+
+describe("code panel rows", () => {
+  test("counts a long line as the rows it wraps to", () => {
+    expect(codeRows(["a".repeat(25), "", "b"], 10)).toBe(5);
+  });
 });
