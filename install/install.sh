@@ -113,6 +113,10 @@ download_with_progress() {
 
   dl_total=$(content_length_for "$dl_url")
   case "$dl_total" in '' | *[!0-9]*) dl_total=0 ;; esac
+  # A tiny or unknown-size download (SHA256SUMS) gets no bar: it finished
+  # before the first poll and drew a stray "100%  0.0 / 0.0 MB" line.
+  dl_show=1
+  [ "$dl_total" -ge 1048576 ] || dl_show=0
 
   : > "$dl_dest"
   if [ "$HAVE_CURL" = "1" ]; then
@@ -136,7 +140,7 @@ download_with_progress() {
     [ -e "$dl_dest" ] || break
     dl_done=$(wc -c < "$dl_dest" 2>/dev/null | tr -d ' ')
     [ -n "$dl_done" ] || dl_done=0
-    render_progress "$dl_done" "$dl_total" "$dl_tty"
+    [ "$dl_show" = "1" ] && render_progress "$dl_done" "$dl_total" "$dl_tty"
   done
 
   dl_status=0
@@ -146,8 +150,10 @@ download_with_progress() {
   dl_done=0
   [ -e "$dl_dest" ] && dl_done=$(wc -c < "$dl_dest" 2>/dev/null | tr -d ' ')
   [ -n "$dl_done" ] || dl_done=0
-  render_progress "$dl_done" "$dl_total" "$dl_tty"
-  [ "$dl_tty" = "1" ] && printf '\n' >&2
+  if [ "$dl_show" = "1" ]; then
+    render_progress "$dl_done" "$dl_total" "$dl_tty"
+    [ "$dl_tty" = "1" ] && printf '\n' >&2
+  fi
 
   if [ "$dl_status" -ne 0 ] && [ -s "$TMP/dl.err" ]; then
     tr -d '\r' < "$TMP/dl.err" >&2
