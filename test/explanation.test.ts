@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { renderStep } from "../src/bookmode/render";
+import { renderExample, renderStep } from "../src/bookmode/render";
+import { respond } from "../src/bookmode/responder";
 import { resolveContent } from "../src/content";
 import { terminalBlocks } from "../src/learn/terminalRenderer";
 import { markdownCodeSpan } from "../src/markdownText";
@@ -160,6 +161,46 @@ describe("explanation text as the learner sees it", () => {
     const markdown = renderStep(example, example.steps.at(-1)!);
     expect(markdown).not.toContain("animate_a_beatability_pathfinder.py");
     expect(markdown).toContain("Running this exercise writes `pathfinder.py`, `level_editor.py`.");
+  });
+
+  it("names every file a replay writes or edits, and never a file it does not write (py 9.17, 10.15, java ch12)", () => {
+    const { content } = resolveContent();
+    const page = (id: string) => renderExample(content.examples.find((candidate) => candidate.id === id)!);
+    const written = (id: string) => page(id).split("\n").find((line) => line.startsWith("Running this exercise writes"))!;
+    expect(written("py-9-02")).not.toContain("add_a_fox_enemy.py");
+    for (const file of ["constants.py", "entities.py", "level.py", "main.py", "assets_gen.py"]) {
+      expect(written("py-9-02")).toContain(`\`${file}\``);
+      expect(written("py-9-03")).toContain(`\`${file === "assets_gen.py" ? "level.py" : file}\``);
+    }
+    expect(written("py-10-02")).toBe("Running this exercise writes `level_editor.py`.");
+    for (const file of ["level.py", "assets_gen.py", "main.py"]) expect(written("py-10-01")).toContain(`\`${file}\``);
+    expect(written("java-12-01")).toContain("`pom.xml`");
+    expect(written("java-12-01")).toContain("TransactionRepository.java`");
+  });
+
+  it("shows the prompt, and the companion files of a multi-file exercise (py 1.2, java 8.13)", () => {
+    const { content } = resolveContent();
+    const example = content.examples.find((candidate) => candidate.id === "java-8-01")!;
+    const markdown = renderExample(example);
+    expect(markdown).toContain("## Prompt");
+    expect(markdown).toContain(example.steps[0].prompt.slice(0, 40));
+    expect(markdown).toContain("## Code - `PlaylistApp.java`");
+    expect(markdown).toContain("public class PlaylistApp");
+    expect(markdown.indexOf("## Prompt")).toBeLessThan(markdown.indexOf("## Code"));
+    expect(markdown).toContain("Running this exercise writes `Song.java`, `PlaylistApp.java`.");
+  });
+
+  it("shows every step of a multi-step exercise in Read (java 3.5)", () => {
+    const { content } = resolveContent();
+    const example = content.examples.find((candidate) => candidate.id === "java-3-05")!;
+    const markdown = renderExample(example);
+    for (const step of example.steps) {
+      expect(markdown).toContain(`## Step ${step.index} of ${step.total}`);
+      expect(markdown).toContain(step.response.split("\n")[0]);
+    }
+    const reply = respond({ messages: [{ role: "user", content: "aifirst show java-3-05" }] }, content, { exercises: {} } as never);
+    expect(reply.text).toContain("## Step 1 of 4");
+    expect(reply.text).toContain("## Step 4 of 4");
   });
 
   it("reads accurately in a read-only view: no doubled colon, blank lines kept, nothing claimed to run", async () => {

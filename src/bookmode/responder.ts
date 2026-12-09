@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { chatCommandError, isLocalCommand, localHelp, parseChatCommand } from "./commands";
 import type { ContentSource, SourceReply, SourceState } from "./contentSource";
-import { renderBookEnvelope, renderStep } from "./render";
+import { renderBookEnvelope, renderExample, renderStep } from "./render";
 import type { Content } from "../content/types";
 import { writeScaffold } from "../content/scaffold";
 import type { ProgressLog } from "../log/progress";
@@ -1182,6 +1182,9 @@ function chatReply(
     const step = id ? content.steps.find((item) => item.id === id) : undefined;
     const example = step ? content.examples.find((item) => item.id === step.exampleId) : undefined;
     if (step && example) return { text: renderStep(example, step), stopReason: "end_turn", exerciseId: step.id };
+    // A whole exercise by its id: every step, in book order (java 3.5).
+    const whole = id ? content.examples.find((item) => item.id === id) : undefined;
+    if (whole) return { text: renderExample(whole), stopReason: "end_turn", exerciseId: whole.id };
     return { text: "local learning could not find that exercise. Try `aifirst show py-1-01`.", stopReason: "end_turn" };
   }
 

@@ -64,6 +64,8 @@ import { defaultExercisePath, ensureWorkspace as resolveWorkspace } from "../wor
 import { GeneratedFileStore } from "../generatedFiles";
 import { escapeMarkdownText, markdownCodeSpan } from "../markdownText";
 import { writeScaffold } from "../content/scaffold";
+import { exerciseDocument } from "../bookmode/render";
+import { companionFiles, responseFilePath } from "../exerciseFiles";
 
 const TOOLS: ToolDefinition[] = [
   { name: "Bash", input_schema: { properties: { command: { type: "string" } } } },
@@ -252,7 +254,7 @@ export async function nativeLearn(args: Args): Promise<void> {
         if (owner.key !== selection.key) activateSelection(owner);
         // Reading is not progress: the bookmark moves only when an exercise is
         // completed, so Continue keeps offering the reader's place in the book.
-        await readExercise(toRead, content, confirmation, planning, dependencies, renderOptions);
+        await readExercise(toRead, renderOptions);
         showDashboard = true;
         continue;
       } else if (action.key === "book") {
@@ -586,22 +588,22 @@ function renderProgressOverview(title: string, counts: ReturnType<typeof report>
   )}`);
 }
 
-async function readExercise(
-  example: Example,
-  content: Content,
-  confirmation: ConfirmationSession,
-  planning: PlanningSession,
-  dependencies: DependencySession,
-  renderOptions: TerminalRenderOptions,
-): Promise<void> {
-  const step = finalResponse(example);
-  const reply = respond(
-    { messages: [{ role: "user", content: `aifirst show ${step.id}` }], tools: TOOLS },
-    content,
-    readLog(),
-    { language: example.language, confirmation, planning, dependencies },
-  );
-  await renderReply(reply, renderOptions);
+/**
+ * Read (and Review) an exercise without running it: every step's prompt,
+ * code and explanation, then the files a run writes. Code goes in the same
+ * Code panel a run uses, which keeps the listing's blank lines and wraps
+ * long lines (py 2.11a, java 5.16).
+ */
+async function readExercise(example: Example, renderOptions: TerminalRenderOptions): Promise<void> {
+  for (const block of exerciseDocument(example)) {
+    if (block.kind === "code") {
+      await renderCode(block.code, block.language, renderOptions, block.path, Number.POSITIVE_INFINITY);
+      continue;
+    }
+    if (!currentTuiSession()) process.stdout.write("\n");
+    await renderTerminalMarkdown(block.text, renderOptions);
+    if (!currentTuiSession()) process.stdout.write("\n");
+  }
 }
 
 /**
@@ -649,7 +651,7 @@ async function postLessonMenu(
     if (picked === "exit") return "exit";
     if (picked === "retry") return "retry";
     if (picked === "next") return "next";
-    await readExercise(example, content, confirmation, planning, dependencies, renderOptions);
+    await readExercise(example, renderOptions);
   }
 }
 
@@ -675,7 +677,7 @@ async function runOrFinishExercise(
     if (!picked || picked === "menu") return "menu";
     if (picked === "exit") return "exit";
     if (picked === "review") {
-      await readExercise(example, content, confirmation, planning, dependencies, renderOptions);
+      await readExercise(example, renderOptions);
       continue;
     }
     if (picked === "finish") {
@@ -916,7 +918,7 @@ async function driveExercise(
       if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", result.content, true);
       else out(dim(`  ${result.content}`));
       const example = content.examples.find((candidate) => candidate.id === step.exampleId);
-      if (result.review && example) await readExercise(example, content, confirmation, planning, dependencies, renderOptions);
+      if (result.review && example) await readExercise(example, renderOptions);
       return { failed: false, readyToRun: false, stopped: true, ...(preparedInto ? { preparedInto } : {}) };
     }
     preparedWithoutRun ||= result.prepared === true;
@@ -1301,7 +1303,12 @@ async function renderActionCodeBefore(
     const step = content.steps.find((candidate) => candidate.id === id);
     if (!step) return;
     shown.add(`step:${id}`);
-    await renderCode(step.response, step.language, options);
+    // A multi-file exercise shows the companion files it writes too
+    // (PlaylistApp.java beside Song.java, java 8.13), each under its name.
+    const example = content.examples.find((candidate) => candidate.id === step.exampleId);
+    const companions = example ? companionFiles(example, step) : [];
+    await renderCode(step.response, step.language, options, companions.length > 0 && example ? responseFilePath(example, step) : undefined);
+    for (const companion of companions) await renderCode(companion.code, companion.language, options, companion.path);
     return;
   }
   if (operation.type === "write" && !shown.has(`write:${operation.path}`)) {
@@ -1342,20 +1349,21 @@ async function renderCode(
   language: string,
   options: TerminalRenderOptions,
   path?: string,
+  previewLines = 40,
 ): Promise<void> {
   const tui = currentTuiSession();
+  const lines = code.replace(/\n+$/, "").split("\n");
   if (tui) {
-    tui.appendCode(path, language, code, 40);
+    tui.appendCode(path, language, code, Math.min(previewLines, lines.length));
     return;
   }
   const fence = code.includes("```") ? "````" : "```";
   const title = path ? `## Code - \`${path}\`` : "## Code";
-  const lines = code.replace(/\n+$/, "").split("\n");
-  const shown = lines.slice(0, 40).join("\n");
+  const shown = lines.slice(0, previewLines).join("\n");
   if (!currentTuiSession()) process.stdout.write("\n");
   await renderTerminalMarkdown(`${title}\n\n${fence}${language}\n${shown}\n${fence}`, options);
-  if (lines.length > 40) {
-    const remaining = lines.length - 40;
+  if (lines.length > previewLines) {
+    const remaining = lines.length - previewLines;
     process.stdout.write(`  … ${remaining} more lines — press e to expand, Enter to continue\n`);
     if (await wantsCodeExpansion()) {
       await renderTerminalMarkdown(`${title} (full)\n\n${fence}${language}\n${code.replace(/\n+$/, "")}\n${fence}`, { ...options, noAnimation: true });
