@@ -184,10 +184,10 @@ describe("explanation text as the learner sees it", () => {
     const markdown = renderExample(example);
     expect(markdown).toContain("## Prompt");
     expect(markdown).toContain(example.steps[0].prompt.slice(0, 40));
-    expect(markdown).toContain("## Code - `PlaylistApp.java`");
+    expect(markdown).toContain("## Code - `java-8/src/main/java/PlaylistApp.java`");
     expect(markdown).toContain("public class PlaylistApp");
     expect(markdown.indexOf("## Prompt")).toBeLessThan(markdown.indexOf("## Code"));
-    expect(markdown).toContain("Running this exercise writes `Song.java`, `PlaylistApp.java`.");
+    expect(markdown).toContain("Running this exercise writes `java-8/src/main/java/Song.java`, `java-8/pom.xml`, `java-8/src/main/java/PlaylistApp.java`.");
   });
 
   it("shows every step of a multi-step exercise in Read (java 3.5)", () => {

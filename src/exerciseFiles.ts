@@ -88,7 +88,12 @@ function languageOf(path: string): string | undefined {
 export function companionFiles(example: Example, step: Step): CompanionFile[] {
   if (replayChangedFiles(step).length > 0) return [];
   const scaffold = step.scaffold as LayoutScaffold | undefined;
-  if (!scaffold || scaffold.projectRoot) return [];
+  if (!scaffold) return [];
+  // In a project that builds up over a chapter (chapter 6's Maven project,
+  // the java-8/ and java-9/ apps), inline scaffold files are usually earlier
+  // book state or hidden runners. Show one only when the prompt asks for it
+  // by name: java-8-01's PlaylistApp.java, java-9-01's FarmersMarketApp.java.
+  const prompt = step.prompt ?? "";
   const directory = projectDirectory(example, step);
   const files: CompanionFile[] = [];
   for (const raw of scaffold.files ?? []) {
@@ -96,6 +101,7 @@ export function companionFiles(example: Example, step: Step): CompanionFile[] {
     if (!safe(file.path) || file.fromExercise || file.contentBase64 !== undefined || file.content === undefined) continue;
     const language = languageOf(file.path);
     if (!language) continue;
+    if (scaffold.projectRoot && !prompt.includes(posix.basename(file.path))) continue;
     files.push({
       path: directory ? posix.join(directory, file.path) : posix.normalize(file.path),
       language,

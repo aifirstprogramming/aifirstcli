@@ -114,7 +114,7 @@ describe("next: show only", () => {
     await aifirst(["at", "java-8-01"]);
     const out = JSON.parse((await aifirst(["next", "--format", "json"])).stdout);
     expect(out.exerciseId).toBe("java-8-01");
-    expect(out.files.map((file: string) => file.split(/[\\/]/).at(-1))).toEqual(["Song.java", "PlaylistApp.java"]);
+    expect(out.files.map((file: string) => file.split(/[\\/]/).at(-1))).toEqual(["Song.java", "pom.xml", "PlaylistApp.java"]);
     expect(out.companions[0].response).toContain("public class PlaylistApp");
     const text = await aifirst(["next"]);
     expect(text.stdout).toContain("public class PlaylistApp");
