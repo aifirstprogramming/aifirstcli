@@ -89,7 +89,8 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   if (!args.command || boolFlag(args, "help")) {
-    if (!args.command && isInteractive()) await home(args);
+    // `aifirst --help` prints help; only a bare `aifirst` opens Home.
+    if (!args.command && !boolFlag(args, "help") && isInteractive()) await home(args);
     else help();
     return args.command ? 0 : 0;
   }
