@@ -4516,10 +4516,10 @@
               }
             },
             {
-              "id": "java-6-11",
+              "id": "java-6-16",
               "title": "Traffic light class",
               "kind": "class",
-              "prompt": "Would you please create a few bad unit tests for a traffic light example?",
+              "prompt": "Create a Java TrafficLight class that starts on red, cycles from red to green to yellow each time advance is called, and reports whether traffic must stop.",
               "response": [
                 "public class TrafficLight {",
                 "    private String color = \"Red\";",
@@ -4544,7 +4544,7 @@
                 "}"
               ],
               "explanation": {
-                "summary": "This class models a traffic light that starts on red and cycles red → green → yellow → red each time advance() is called, plus a method that reports whether traffic must stop. It is the subject under test for the badly written traffic light tests that follow.",
+                "summary": "This class models a traffic light that starts on red and cycles red → green → yellow → red each time advance() is called, plus a method that reports whether traffic must stop. It is Code Block 6-17, the class that the badly written tests in the next exercise check.",
                 "lines": [
                   {
                     "code": "    private String color = \"Red\";",
@@ -4574,14 +4574,140 @@
                   {
                     "path": "pom.xml",
                     "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>chapter-6-testing</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
-                  },
-                  {
-                    "path": "src/test/java/TrafficLightBadTest.java",
-                    "content": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\nimport static org.junit.jupiter.api.Assertions.assertNotNull;\nimport static org.junit.jupiter.api.Assertions.assertTrue;\n\nclass TrafficLightBadTest {\n    @Test\n    void checksTooManyThingsAtOnce() {\n        TrafficLight light = new TrafficLight();\n\n        assertEquals(\"Red\", light.getColor());\n        assertTrue(light.isStopRequired());\n\n        light.advance();\n        assertEquals(\"Green\", light.getColor());\n        assertTrue(!light.isStopRequired());\n\n        light.advance();\n        assertEquals(\"Yellow\", light.getColor());\n        assertTrue(light.isStopRequired());\n    }\n\n    @Test\n    void onlyChecksThatSomethingExists() {\n        TrafficLight light = new TrafficLight();\n\n        assertNotNull(light.getColor());\n    }\n\n    @Test\n    void duplicatesTheImplementationLogic() {\n        TrafficLight light = new TrafficLight();\n        String expectedColor = \"Red\";\n\n        for (int index = 0; index < 3; index++) {\n            if (\"Red\".equals(expectedColor)) {\n                expectedColor = \"Green\";\n            } else if (\"Green\".equals(expectedColor)) {\n                expectedColor = \"Yellow\";\n            } else {\n                expectedColor = \"Red\";\n            }\n\n            light.advance();\n            assertEquals(expectedColor, light.getColor());\n        }\n    }\n}\n"
                   }
                 ],
                 "projectRoot": "chapter-6-testing",
                 "responsePath": "src/main/java/TrafficLight.java"
+              },
+              "replay": {
+                "prompt": "Create a Java TrafficLight class that starts on red, cycles from red to green to yellow each time advance is called, and reports whether traffic must stop.",
+                "operations": [
+                  {
+                    "type": "command",
+                    "command": [
+                      "aifirst",
+                      "run",
+                      "java-6-16",
+                      "--force",
+                      "--format",
+                      "json"
+                    ]
+                  }
+                ],
+                "commentary": [
+                  "This class models a traffic light that starts on red and cycles red → green → yellow → red each time advance() is called, plus a method that reports whether traffic must stop. It is Code Block 6-17, the class that the badly written tests in the next exercise check."
+                ]
+              },
+              "bookPrompt": false,
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "compile",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ]
+                ]
+              }
+            },
+            {
+              "id": "java-6-11",
+              "title": "Bad traffic light tests",
+              "kind": "test",
+              "prompt": "Would you please create a few bad unit tests for a traffic light example?",
+              "response": [
+                "import org.junit.jupiter.api.Test;",
+                "import static org.junit.jupiter.api.Assertions.assertEquals;",
+                "import static org.junit.jupiter.api.Assertions.assertNotNull;",
+                "import static org.junit.jupiter.api.Assertions.assertTrue;",
+                "",
+                "class TrafficLightBadTest {",
+                "    @Test",
+                "    void checksTooManyThingsAtOnce() {",
+                "        TrafficLight light = new TrafficLight();",
+                "",
+                "        assertEquals(\"Red\", light.getColor());",
+                "        assertTrue(light.isStopRequired());",
+                "",
+                "        light.advance();",
+                "        assertEquals(\"Green\", light.getColor());",
+                "        assertTrue(!light.isStopRequired());",
+                "",
+                "        light.advance();",
+                "        assertEquals(\"Yellow\", light.getColor());",
+                "        assertTrue(light.isStopRequired());",
+                "    }",
+                "",
+                "    @Test",
+                "    void onlyChecksThatSomethingExists() {",
+                "        TrafficLight light = new TrafficLight();",
+                "",
+                "        assertNotNull(light.getColor());",
+                "    }",
+                "",
+                "    @Test",
+                "    void duplicatesTheImplementationLogic() {",
+                "        TrafficLight light = new TrafficLight();",
+                "        String expectedColor = \"Red\";",
+                "",
+                "        for (int index = 0; index < 3; index++) {",
+                "            if (\"Red\".equals(expectedColor)) {",
+                "                expectedColor = \"Green\";",
+                "            } else if (\"Green\".equals(expectedColor)) {",
+                "                expectedColor = \"Yellow\";",
+                "            } else {",
+                "                expectedColor = \"Red\";",
+                "            }",
+                "",
+                "            light.advance();",
+                "            assertEquals(expectedColor, light.getColor());",
+                "        }",
+                "    }",
+                "}"
+              ],
+              "explanation": {
+                "summary": "These JUnit tests for the TrafficLight class all pass, but each one is written badly on purpose, as Code Block 6-18 shows: one test checks the whole cycle at once, one only checks that a colour exists, and one copies the class's own logic to work out what it expects. The next prompt asks the AI to fix them.",
+                "lines": [
+                  {
+                    "code": "    void checksTooManyThingsAtOnce() {",
+                    "text": "This test checks the starting colour, the stop rule and two advances in one method, so when it fails you cannot tell which behaviour broke."
+                  },
+                  {
+                    "code": "        assertTrue(!light.isStopRequired());",
+                    "text": "assertTrue with a negation works, but assertFalse says the same thing more clearly and gives a clearer message when it fails."
+                  },
+                  {
+                    "code": "        assertNotNull(light.getColor());",
+                    "text": "Checking only that the colour is not null passes for any colour at all, so this test would not notice if the light started on green."
+                  },
+                  {
+                    "code": "            if (\"Red\".equals(expectedColor)) {",
+                    "text": "Rebuilding the colour cycle inside the test means any mistake in that logic is repeated here, so the test agrees with the class instead of checking it."
+                  }
+                ],
+                "run": "mvn -q test"
+              },
+              "scaffold": {
+                "files": [
+                  {
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>chapter-6-testing</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/TrafficLight.java",
+                    "fromExercise": "java-6-16"
+                  }
+                ],
+                "projectRoot": "chapter-6-testing",
+                "responsePath": "src/test/java/TrafficLightBadTest.java"
               },
               "replay": {
                 "prompt": "Would you please create a few bad unit tests for a traffic light example?",
@@ -4599,7 +4725,7 @@
                   }
                 ],
                 "commentary": [
-                  "This class models a traffic light that starts on red and cycles red → green → yellow → red each time advance() is called, plus a method that reports whether traffic must stop. It is the subject under test for the badly written traffic light tests that follow."
+                  "These JUnit tests for the TrafficLight class all pass, but each one is written badly on purpose, as Code Block 6-18 shows: one test checks the whole cycle at once, one only checks that a colour exists, and one copies the class's own logic to work out what it expects. The next prompt asks the AI to fix them."
                 ]
               },
               "dependencies": [
@@ -4728,7 +4854,7 @@
                   },
                   {
                     "path": "src/main/java/TrafficLight.java",
-                    "fromExercise": "java-6-11"
+                    "fromExercise": "java-6-16"
                   }
                 ],
                 "projectRoot": "chapter-6-testing",
