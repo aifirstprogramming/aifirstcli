@@ -883,6 +883,8 @@ async function driveExercise(
   const generatedFiles = new GeneratedFileStore();
   const replayState = new ReplayStateGuard(content, step, generatedFiles);
   let scaffoldPrepared = false;
+  const existingFiles = existingProjectFiles(step, replayState);
+  noticeExistingProjectFiles(existingFiles);
 
   for (let turn = 0; turn < 200; turn++) {
     const reply = respond(
@@ -905,12 +907,23 @@ async function driveExercise(
         { type: "tool_use", id, name: reply.toolUse.name, input: reply.toolUse.input },
       ],
     });
-    renderToolCall(reply.toolUse.nativeAction, reply.toolUse.name, reply.toolUse.input);
-    await renderActionCodeBefore(reply.toolUse.nativeAction, content, renderOptions, shownCode);
     if (!scaffoldPrepared && reply.toolUse.nativeAction?.kind === "replay-operation") {
+      // Before the first file is touched, ask about every file of the
+      // project the reader changed, not one at a time mid-build (py 9.16).
+      for (const file of existingFiles.filter((candidate) => candidate.edited)) {
+        const choice = await chooseEditedFile(file.path, step.id, file.canReplace);
+        if (choice === "cancel") {
+          const text = leftAlone(file.path);
+          if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", text, true);
+          else out(dim(`  ${text}`));
+          return { failed: false, readyToRun: false, stopped: true };
+        }
+      }
       writeScaffold(workspaceRoot(), step, content, { binaryOnly: true, generatedFiles });
       scaffoldPrepared = true;
     }
+    renderToolCall(reply.toolUse.nativeAction, reply.toolUse.name, reply.toolUse.input);
+    await renderActionCodeBefore(reply.toolUse.nativeAction, content, renderOptions, shownCode);
     const result = await executeTool(reply.toolUse.nativeAction, reply.toolUse.input, replayState, step);
     if (result.stopped) {
       // The reader called the lesson off at a file choice: say so plainly and
@@ -939,6 +952,72 @@ async function driveExercise(
   }
 
   throw new Error("The built-in learner exceeded its safe turn limit.");
+}
+
+/** A file a replay writes or edits that is already in the workspace. */
+export interface ExistingProjectFile {
+  /** Absolute. */
+  path: string;
+  /** Workspace-relative, as the replay names it. */
+  shown: string;
+  /** The reader changed it: it is no book version this replay builds on or writes. */
+  edited: boolean;
+  /** The replay writes the whole file (so the book's version can replace it), rather than edits it. */
+  canReplace: boolean;
+}
+
+/**
+ * The files a replay writes from scratch that are already in the workspace,
+ * and any it touches that the reader changed, judged by each file's first
+ * write or edit: a reader who tried the project first (or ran it with the
+ * skill) has them already (py 9.16).
+ */
+export function existingProjectFiles(step: ReplayStep, replayState: ReplayStateGuard, root = workspaceRoot()): ExistingProjectFile[] {
+  const replay = step.replay;
+  if (!replay) return [];
+  const operations = replay.events?.length
+    ? replay.events.flatMap((event) => event.type === "operation" ? [event.operation] : [])
+    : replay.operations;
+  const seen = new Set<string>();
+  const files: ExistingProjectFile[] = [];
+  for (const operation of operations) {
+    if (operation.type !== "write" && operation.type !== "edit") continue;
+    if (seen.has(operation.path)) continue;
+    seen.add(operation.path);
+    const path = resolvePath(root, operation.path);
+    if (!existsSync(path)) continue;
+    let edited = false;
+    try {
+      edited = replayState.decide(operation, root).kind === "reject";
+    } catch {
+      continue;
+    }
+    // A file the replay edits is expected to be there (py-9-02 builds on
+    // py-9-01); only one it writes from scratch, or one the reader changed,
+    // is news.
+    if (operation.type === "write" || edited) files.push({ path, shown: operation.path, edited, canReplace: operation.type === "write" });
+  }
+  return files;
+}
+
+/** Say which of the exercise's files are already there, and what happens to them, before the replay starts. */
+function noticeExistingProjectFiles(files: ExistingProjectFile[]): void {
+  if (files.length === 0) return;
+  const plural = files.length === 1 ? "" : "s";
+  const edited = files.filter((file) => file.edited);
+  const lines = [
+    `Your workspace already has ${files.length} file${plural} this exercise writes: ${listFiles(files.map((file) => file.shown), 6)}.`,
+    edited.length === files.length
+      ? "You have changed them, so you will be asked before any of them is replaced."
+      : `Copies that hold the book's code are reused or updated to the book's version for this step${
+          edited.length > 0
+            ? `; you changed ${listFiles(edited.map((file) => file.shown), 6)} and will be asked before ${edited.length === 1 ? "it is" : "they are"} replaced`
+            : ""
+        }.`,
+  ];
+  const tui = currentTuiSession();
+  if (tui) tui.appendToolCard("Existing files", lines.join("\n"));
+  else for (const line of lines) out(`  ${yellow(glyph.todo)} ${line}`);
 }
 
 async function renderReply(reply: Reply, options: TerminalRenderOptions): Promise<void> {
