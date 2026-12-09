@@ -98,7 +98,7 @@ describe("model-free planning workflow", () => {
       preview: appDefault,
     });
     expect(nativeQuestions[0]?.options.slice(1).map((option) => option.label)).toEqual([
-      "Console CLI (Java 17 + Maven, matches book chapters)",
+      "Console CLI (matches book chapters)",
       "Desktop GUI (JavaFx)",
       "Not sure yet — recommend one",
     ]);
@@ -113,7 +113,7 @@ describe("model-free planning workflow", () => {
     const fallback = reply(continuePlanning(pocketCfo, planning, TOOLS, "Use a different GUI design"));
 
     expect(fallback.text).toContain("book default is fixed in replay mode");
-    expect(planning.answers.app_interface).toBeUndefined();
+    expect(planning.answers.interface).toBeUndefined();
     expect(pocketCfo.replay!.workflow!.questions[0]!.bookDefault!.text).toBe(original);
   });
 
@@ -121,14 +121,14 @@ describe("model-free planning workflow", () => {
     const planning = state();
     beginPlanning(pocketCfo, planning, TOOLS);
     const approval = reply(continuePlanning(pocketCfo, planning, TOOLS, {
-      app_interface: "Use book default",
+      interface: "Use book default",
       data_storage: "Use book default",
       budget_cycle: "Calendar month",
-      initial_scope: "MVP first (Recommended)",
+      scope: "MVP first (Recommended)",
     }));
 
     expect(planning.answers).toEqual(pocketCfo.replay!.workflow!.canonicalAnswers);
-    expect(approval.text).toContain("App interfac — Book default");
+    expect(approval.text).toContain("Interface — Book default");
     expect(approval.text).toContain(pocketCfo.replay!.workflow!.questions[0]!.bookDefault!.text);
     expect(approval.toolUse?.input).toEqual(expect.objectContaining({ questions: expect.any(Array) }));
   });

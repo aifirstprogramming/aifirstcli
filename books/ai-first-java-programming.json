@@ -689,7 +689,7 @@
                   },
                   {
                     "code": "        int pizzasNeeded = (totalSlicesNeeded + slicesPerPizza - 1) / slicesPerPizza;",
-                    "text": "Dividing two ints in Java throws away any remainder, so 20 slices divided by 8 would give 2 pizzas and leave four people hungry. Adding one less than a full pizza before dividing rounds the answer up, which is how a real order works."
+                    "text": "Dividing two ints in Java throws away any remainder, so 20 slices divided by 8 would give 2 pizzas and leave two people hungry. Adding one less than a full pizza before dividing rounds the answer up, which is how a real order works."
                   },
                   {
                     "code": "        System.out.println(\"People: \" + peopleInParty);",
@@ -787,7 +787,7 @@
                 "lines": [
                   {
                     "code": "        java.util.Scanner scanner = new java.util.Scanner(System.in);",
-                    "text": "A Scanner is the tool Java uses to read input, and passing System.in tells it to read from the console where the user is typing. The full package name java.util.Scanner is spelled out because the class lives in Java's utility package; the next exercise (Code Block 2-17) rewrites this file to use the shorter form with an import."
+                    "text": "A Scanner is the tool Java uses to read input, and passing System.in tells it to read from the console where the user is typing. The full package name java.util.Scanner is spelled out because the class lives in Java's utility package; the next exercise (Code Block 2-16) rewrites this file to use the shorter form with an import."
                   },
                   {
                     "code": "        System.out.print(\"Enter your name: \");",
@@ -1371,7 +1371,8 @@
                     "        for (int lap = 3; lap >= 1; lap--) {",
                     "            System.out.println(\"Lap \" + lap);",
                     "        }",
-                    "        System.out.println(\"All laps complete.\");    }",
+                    "        System.out.println(\"All laps complete.\");",
+                    "    }",
                     "}"
                   ],
                   "explanation": {
@@ -1386,11 +1387,15 @@
                         "text": "The body runs once per iteration with the current value of lap, so the same single line produces three different messages."
                       },
                       {
-                        "code": "        System.out.println(\"All laps complete.\");    }",
+                        "code": "        System.out.println(\"All laps complete.\");",
                         "text": "This sits outside the loop's braces, so it runs once after the condition finally fails rather than on every lap."
                       }
                     ],
                     "run": "java LapsForLoop.java"
+                  },
+                  "bookCode": {
+                    "sha256": "bb3a77fdd8e9a23fc437eee9791b02f743f39e4bb09f1ee4c10f9d61fc5fe1bb",
+                    "reason": "main's closing brace stays on its own line; Code Block 3-23 pulls it onto the println line (author decision, book run 6)"
                   },
                   "replay": {
                     "prompt": "Update the for loop to decrement the lap instead.",
@@ -3213,7 +3218,7 @@
                 "files": [
                   {
                     "path": "Cookie.java",
-                    "content": "public class Cookie {\n    private final String flavor;\n\n    public Cookie(String flavor) {\n        this.flavor = flavor;\n    }\n\n    public String getFlavor() {\n        return flavor;\n    }\n\n    public String describe() {\n        return \"This is a \" + flavor + \" cookie.\";\n    }\n}\n"
+                    "content": "public class Cookie {\n    private final String flavor;\n\n    public Cookie(String flavor) {\n        this.flavor = flavor;\n    }\n\n    public String describe() {\n        return \"This is a \" + flavor + \" cookie.\";\n    }\n\n    public String getFlavor() {\n        return flavor;\n    }\n}\n"
                   }
                 ]
               },
@@ -3266,7 +3271,7 @@
                   },
                   {
                     "code": "        DecoratedCookie decorated = new DecoratedCookie(\"Birthday\");",
-                    "text": "A DecoratedCookie is created exactly the same way, because a subclass is still a full-fledged class you can instantiate; \"Birthday\" here is the decoration theme rather than a flavor."
+                    "text": "A DecoratedCookie is created exactly the same way, because a subclass is still a full-fledged class you can instantiate; \"Birthday\" is passed up to Cookie as the flavor, so the inherited methods describe a Birthday cookie."
                   },
                   {
                     "code": "        System.out.println(regular.describe());",
@@ -3283,7 +3288,7 @@
                 "files": [
                   {
                     "path": "Cookie.java",
-                    "content": "public class Cookie {\n    private final String flavor;\n\n    public Cookie(String flavor) {\n        this.flavor = flavor;\n    }\n\n    public String getFlavor() {\n        return flavor;\n    }\n\n    public String describe() {\n        return \"This is a \" + flavor + \" cookie.\";\n    }\n}\n"
+                    "content": "public class Cookie {\n    private final String flavor;\n\n    public Cookie(String flavor) {\n        this.flavor = flavor;\n    }\n\n    public String describe() {\n        return \"This is a \" + flavor + \" cookie.\";\n    }\n\n    public String getFlavor() {\n        return flavor;\n    }\n}\n"
                   },
                   {
                     "path": "DecoratedCookie.java",
@@ -3379,7 +3384,7 @@
                 "files": [
                   {
                     "path": "Cookie.java",
-                    "content": "public class Cookie {\n    private final String flavor;\n\n    public Cookie(String flavor) {\n        this.flavor = flavor;\n    }\n\n    public String getFlavor() {\n        return flavor;\n    }\n\n    public String describe() {\n        return \"This is a \" + flavor + \" cookie.\";\n    }\n}\n"
+                    "content": "public class Cookie {\n    private final String flavor;\n\n    public Cookie(String flavor) {\n        this.flavor = flavor;\n    }\n\n    public String describe() {\n        return \"This is a \" + flavor + \" cookie.\";\n    }\n\n    public String getFlavor() {\n        return flavor;\n    }\n}\n"
                   }
                 ]
               },
@@ -3462,7 +3467,7 @@
                 "files": [
                   {
                     "path": "Cookie.java",
-                    "content": "public class Cookie {\n    private final String flavor;\n\n    public Cookie(String flavor) {\n        this.flavor = flavor;\n    }\n\n    public String getFlavor() {\n        return flavor;\n    }\n\n    public String describe() {\n        return \"This is a \" + flavor + \" cookie.\";\n    }\n}\n"
+                    "content": "public class Cookie {\n    private final String flavor;\n\n    public Cookie(String flavor) {\n        this.flavor = flavor;\n    }\n\n    public String describe() {\n        return \"This is a \" + flavor + \" cookie.\";\n    }\n\n    public String getFlavor() {\n        return flavor;\n    }\n}\n"
                   },
                   {
                     "path": "DecoratedCookie.java",
@@ -5011,7 +5016,7 @@
                 "    </dependencies>"
               ],
               "explanation": {
-                "summary": "This is a fragment of a Maven build file (pom.xml) that adds the Mockito library to the project so tests can create fake stand-ins for real objects, such as a TemperatureSensor that does not exist yet.",
+                "summary": "This is a fragment of a Maven build file (pom.xml) that adds the Mockito library to the project so tests can create fake stand-ins for real objects, such as a TemperatureSensor whose real reading a test cannot control.",
                 "lines": [
                   {
                     "code": "    <dependencies>",
@@ -5074,7 +5079,7 @@
                   }
                 ],
                 "commentary": [
-                  "This is a fragment of a Maven build file (pom.xml) that adds the Mockito library to the project so tests can create fake stand-ins for real objects, such as a TemperatureSensor that does not exist yet."
+                  "This is a fragment of a Maven build file (pom.xml) that adds the Mockito library to the project so tests can create fake stand-ins for real objects, such as a TemperatureSensor whose real reading a test cannot control."
                 ]
               },
               "dependencies": [
@@ -6744,7 +6749,7 @@
                 "}"
               ],
               "explanation": {
-                "summary": "This defines the Song class, the building block for the playlist we will build throughout the chapter. Each Song object carries a title, artist, genre, and energy level, and knows how to describe itself as a line of text. The exercise also writes the book's PlaylistApp.java (Code Block 8-2), which adds four songs to a List and prints each one; running it gives the playlist output shown in the book.",
+                "summary": "This defines the Song class, the building block for the playlist we will build throughout the chapter. Each Song object carries a title, artist, genre, and energy level, and knows how to describe itself as a line of text. The exercise also writes the book's PlaylistApp.java (Code Block 8-2), which adds four songs to a List and prints each one; running it gives the playlist output shown in the book. As the prompt asks, it sits in a small Maven project in the java-8 folder, whose pom.xml includes JUnit; the later playlist exercises keep working in that same project.",
                 "lines": [
                   {
                     "code": "    private int energyLevel;",
@@ -6771,12 +6776,18 @@
                     "text": "Because toString is overridden, printing a Song or a whole collection of Songs produces readable lines rather than cryptic object addresses."
                   }
                 ],
-                "run": "javac -d out -sourcepath . PlaylistApp.java && java -cp out PlaylistApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes PlaylistApp"
               },
               "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/Song.java",
                 "files": [
                   {
-                    "path": "PlaylistApp.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/PlaylistApp.java",
                     "content": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class PlaylistApp {\n    public static void main(String[] args) {\n        List<Song> playlist = new ArrayList<>();\n        playlist.add(new Song(\"Respect\", \"Aretha Franklin\", \"Soul\", 7));\n        playlist.add(new Song(\"Clair de Lune\", \"Isata Kanneh-Mason\", \"Classical\", 3));\n        playlist.add(new Song(\"One More Time\", \"Daft Punk\", \"Electronic\", 10));\n        playlist.add(new Song(\"Circle of Life\", \"Elton John\", \"Soundtrack\", 8));\n\n        System.out.println(\"Playlist:\");\n        for (Song song : playlist) {\n            System.out.println(song);\n        }\n    }\n}\n"
                   }
                 ]
@@ -6797,12 +6808,32 @@
                   }
                 ],
                 "commentary": [
-                  "This defines the Song class, the building block for the playlist we will build throughout the chapter. Each Song object carries a title, artist, genre, and energy level, and knows how to describe itself as a line of text. The exercise also writes the book's PlaylistApp.java (Code Block 8-2), which adds four songs to a List and prints each one; running it gives the playlist output shown in the book."
+                  "This defines the Song class, the building block for the playlist we will build throughout the chapter. Each Song object carries a title, artist, genre, and energy level, and knows how to describe itself as a line of text. The exercise also writes the book's PlaylistApp.java (Code Block 8-2), which adds four songs to a List and prints each one; running it gives the playlist output shown in the book. As the prompt asks, it sits in a small Maven project in the java-8 folder, whose pom.xml includes JUnit; the later playlist exercises keep working in that same project."
                 ]
               },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
               "execution": {
                 "mode": "run",
-                "entrypoint": "PlaylistApp.java",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "PlaylistApp"
+                  ]
+                ],
                 "launch": {
                   "surface": "terminal"
                 }
@@ -6878,12 +6909,18 @@
                     "text": "Each sort call starts from whatever order the list is in at that moment, so this one takes the energy-sorted list and reorders it by artist; sorting is just a view for display and does not change which songs were added."
                   }
                 ],
-                "run": "javac -d out -sourcepath . PlaylistApp.java && java -cp out PlaylistApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes PlaylistApp"
               },
               "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/PlaylistApp.java",
                 "files": [
                   {
-                    "path": "Song.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/Song.java",
                     "fromExercise": "java-8-01"
                   }
                 ]
@@ -6906,6 +6943,33 @@
                 "commentary": [
                   "This program builds a playlist as a List of Song objects, prints it in the order the songs were added, and then reorders the same list three times with the sort method: alphabetically by title, by energy level from high to low, and alphabetically by artist."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "PlaylistApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -6960,7 +7024,7 @@
                 "lines": [
                   {
                     "code": "        // Sort by title, energy level, artist",
-                    "text": "This placeholder marks where the earlier sorting examples sat; the map comparison output appears after them when you run the full program."
+                    "text": "This placeholder marks where the earlier sorting examples sat in the full app; this listing keeps only the comment, so the run prints the playlist and then goes straight to the map comparison."
                   },
                   {
                     "code": "        Map<String, Song> songMap = new HashMap<>();",
@@ -6979,12 +7043,18 @@
                     "text": "Passing the existing map to the TreeMap constructor copies all four entries across and sorts them by key as they go in, so no extra sorting step is needed."
                   }
                 ],
-                "run": "javac -d out -sourcepath . PlaylistApp.java && java -cp out PlaylistApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes PlaylistApp"
               },
               "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/PlaylistApp.java",
                 "files": [
                   {
-                    "path": "Song.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/Song.java",
                     "fromExercise": "java-8-01"
                   }
                 ]
@@ -7007,6 +7077,33 @@
                 "commentary": [
                   "This program builds a playlist of Song objects in a List, then stores the same songs in a HashMap keyed by title and prints them, and finally copies that map into a TreeMap so the same songs come out sorted alphabetically by title."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "PlaylistApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -7087,7 +7184,17 @@
                     "text": "removeAll strips out everything the friend has, leaving the songs that are yours alone. This operation is one-sided: swapping the two sets would give a different answer."
                   }
                 ],
-                "run": "java PlaylistApp.java"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes PlaylistApp"
+              },
+              "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/PlaylistApp.java",
+                "files": [
+                  {
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  }
+                ]
               },
               "replay": {
                 "prompt": "Could you write an example to compare my playlist and a friend's playlist sets and find the intersection, union, and difference?",
@@ -7107,6 +7214,33 @@
                 "commentary": [
                   "This program builds two sets of song titles — yours and a friend's — and uses Java's Set operations to find which songs you both have, the combined list of all songs, and the ones only you have."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "PlaylistApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -7307,12 +7441,18 @@
                     "text": "Because polling removes items as it processes them, the queue is empty at the end and prints as an empty pair of brackets."
                   }
                 ],
-                "run": "javac -d out -sourcepath . PlaylistApp.java && java -cp out PlaylistApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes PlaylistApp"
               },
               "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/PlaylistApp.java",
                 "files": [
                   {
-                    "path": "Song.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/Song.java",
                     "fromExercise": "java-8-01"
                   }
                 ]
@@ -7335,6 +7475,33 @@
                 "commentary": [
                   "This program stores a playlist in a Queue so songs are played strictly in the order they were added, then drains the queue one song at a time. It shows the three core queue operations: offer to add at the back, peek to look at the front, and poll to remove from the front."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "PlaylistApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -7510,12 +7677,18 @@
                     "text": "Printing the collection itself confirms the loop drained it; an empty deque prints as []."
                   }
                 ],
-                "run": "javac -d out -sourcepath . PlaylistApp.java && java -cp out PlaylistApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes PlaylistApp"
               },
               "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/PlaylistApp.java",
                 "files": [
                   {
-                    "path": "Song.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/Song.java",
                     "fromExercise": "java-8-01"
                   }
                 ]
@@ -7538,6 +7711,33 @@
                 "commentary": [
                   "This program stores a playlist in a Deque (a double-ended queue), adding songs at both the front and the back, peeking at each end, and then playing songs alternately from the front and the back until the playlist is empty."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "PlaylistApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -7694,7 +7894,17 @@
                     "text": "Only poll enforces the ordering: it removes and returns the element that best matches the rule, which here is the title earliest in the alphabet."
                   }
                 ],
-                "run": "java PlaylistApp.java"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes PlaylistApp"
+              },
+              "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/PlaylistApp.java",
+                "files": [
+                  {
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  }
+                ]
               },
               "replay": {
                 "prompt": "In the playlist app, please add code for the playlist as a PriorityQueue with only string titles. Process it with poll and display each one.",
@@ -7714,6 +7924,33 @@
                 "commentary": [
                   "This version of the playlist app stores song titles in a PriorityQueue, which keeps whichever title ranks best by its ordering rule at the front. Iterating over the queue prints the titles in no particular order, but polling them out one at a time plays them alphabetically."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "PlaylistApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -7782,16 +8019,22 @@
                     "text": "Concatenating a Song into a string calls its toString(), which is why the Song class defines one — without it you would see a class name and a hash code."
                   }
                 ],
-                "run": "javac -d out -sourcepath . EnergyPlaylistDemo.java && java -cp out EnergyPlaylistDemo"
+                "run": "javac -d target/classes -sourcepath src/main/java src/main/java/EnergyPlaylistDemo.java && java -cp target/classes EnergyPlaylistDemo"
               },
               "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/PlaylistApp.java",
                 "files": [
                   {
-                    "path": "Song.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/Song.java",
                     "fromExercise": "java-8-01"
                   },
                   {
-                    "path": "EnergyPlaylistDemo.java",
+                    "path": "src/main/java/EnergyPlaylistDemo.java",
                     "content": "import java.util.ArrayList;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.PriorityQueue;\n\n// Runnable harness for this exercise only. The printed PlaylistApp snippet\n// collapses the playlist it uses into a comment, so this class rebuilds the\n// book's playlist (Code Block 8-2) and then runs the printed code unchanged.\npublic class EnergyPlaylistDemo {\n    public static void main(String[] args) {\n        List<Song> playlist = new ArrayList<>();\n        playlist.add(new Song(\"Respect\", \"Aretha Franklin\", \"Soul\", 7));\n        playlist.add(new Song(\"Clair de Lune\", \"Isata Kanneh-Mason\", \"Classical\", 3));\n        playlist.add(new Song(\"One More Time\", \"Daft Punk\", \"Electronic\", 10));\n        playlist.add(new Song(\"Circle of Life\", \"Elton John\", \"Soundtrack\", 8));\n\n        // Example: Playlist as a PriorityQueue of Song objects by energy (High → Low)\n        System.out.println(\"\\n--- Priority Playlist (Songs by Energy, High → Low) ---\");\n        PriorityQueue<Song> energyQueue = new PriorityQueue<>(\n                Comparator.comparingInt(Song::getEnergyLevel).reversed());\n        // Add songs from the existing playlist\n        energyQueue.addAll(playlist);\n\n        System.out.println(\"Processing by energy with poll():\");\n        while (!energyQueue.isEmpty()) {\n            Song nextSong = energyQueue.poll(); // highest energy first\n            System.out.println(\"Playing: \" + nextSong);\n        }\n    }\n}\n"
                   }
                 ]
@@ -7815,9 +8058,31 @@
                   "This snippet swaps the playlist's PriorityQueue from plain strings to Song objects, ordering them by their energyLevel from highest to lowest. Draining the queue with poll() plays the most energetic song first, no matter what order the songs were added in. The printed PlaylistApp collapses the playlist it uses into comments, so it cannot run on its own; the run uses EnergyPlaylistDemo.java, a small harness that rebuilds the book's playlist from Code Block 8-2 and then runs this code unchanged."
                 ]
               },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
               "execution": {
                 "mode": "run",
-                "entrypoint": "EnergyPlaylistDemo.java",
+                "commands": [
+                  [
+                    "javac",
+                    "-d",
+                    "target/classes",
+                    "-sourcepath",
+                    "src/main/java",
+                    "src/main/java/EnergyPlaylistDemo.java"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "EnergyPlaylistDemo"
+                  ]
+                ],
                 "launch": {
                   "surface": "terminal"
                 }
@@ -7827,7 +8092,7 @@
               "id": "java-8-13",
               "title": "Hospital emergency room triage with a PriorityQueue",
               "kind": "class",
-              "prompt": "Please create a new file for a hospital emergency room app and a Patient class with a name (String) and urgency (int, 1 = most urgent, 5 = least urgent). In an EmergencyRoomApp, use a PriorityQueue ordered by urgency and add at least five patients. Process it with poll and display each one.",
+              "prompt": "Create a Patient class with a name (String) and urgency level (int, 1 = most urgent, 5 = least urgent). Create a Java program for an emergency room that adds at least five patients to a PriorityQueue ordered by urgency. Poll and print each.",
               "response": [
                 "public class Patient {",
                 "    private final String name;",
@@ -7887,7 +8152,7 @@
                 ]
               },
               "replay": {
-                "prompt": "Please create a new file for a hospital emergency room app and a Patient class with a name (String) and urgency (int, 1 = most urgent, 5 = least urgent). In an EmergencyRoomApp, use a PriorityQueue ordered by urgency and add at least five patients. Process it with poll and display each one.",
+                "prompt": "Create a Patient class with a name (String) and urgency level (int, 1 = most urgent, 5 = least urgent). Create a Java program for an emergency room that adds at least five patients to a PriorityQueue ordered by urgency. Poll and print each.",
                 "operations": [
                   {
                     "type": "command",
@@ -8005,12 +8270,18 @@
                     "text": "Removing by index returns the song that was taken out, which is why it can be stored and printed; note that the index refers to the list as it stands now, after the insertion."
                   }
                 ],
-                "run": "javac -d out -sourcepath . PlaylistApp.java && java -cp out PlaylistApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes PlaylistApp"
               },
               "scaffold": {
+                "projectRoot": "java-8",
+                "responsePath": "src/main/java/PlaylistApp.java",
                 "files": [
                   {
-                    "path": "Song.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>music-playlist</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/Song.java",
                     "fromExercise": "java-8-01"
                   }
                 ]
@@ -8033,6 +8304,33 @@
                 "commentary": [
                   "This version of the playlist app copies the sorted playlist into a LinkedList, then inserts a new song at a chosen position and removes another one by index, printing the playlist after each change so you can see the chain relink."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "PlaylistApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             }
           ]
@@ -8102,7 +8400,7 @@
                 "}"
               ],
               "explanation": {
-                "summary": "This defines the MarketProduct class, the domain object for the farmers' market application: a single item on a vendor's table, described by its name, vendor, price, category, season, and whether it is organic. Every stream exercise in this chapter processes lists of these objects.",
+                "summary": "This defines the MarketProduct class, the domain object for the farmers' market application: a single item on a vendor's table, described by its name, vendor, price, category, season, and whether it is organic. Every stream exercise in this chapter processes lists of these objects. As the prompt asks, it sits in a small Maven project in the java-9 folder, whose pom.xml includes JUnit; the later farmers' market exercises keep working in that same project.",
                 "lines": [
                   {
                     "code": "    private final String name;",
@@ -8129,12 +8427,18 @@
                     "text": "The odd-looking `'\\''` is a single-quote character, escaped because a bare quote would end the character literal. It wraps the text values in quotes so printed output clearly shows where each String begins and ends."
                   }
                 ],
-                "run": "javac -d out MarketProduct.java"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes FarmersMarketApp"
               },
               "scaffold": {
+                "projectRoot": "java-9",
+                "responsePath": "src/main/java/MarketProduct.java",
                 "files": [
                   {
-                    "path": "FarmersMarketApp.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>farmers-market-app</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/FarmersMarketApp.java",
                     "content": "import java.util.ArrayList;\nimport java.util.List;\n\npublic class FarmersMarketApp {\n    public static void main(String[] args) {\n        List<MarketProduct> products = new ArrayList<>();\n\n        products.add(new MarketProduct(\"Heirloom Tomatoes\", \"Sunny Fields Farm\", 4.50, \"Produce\", \"Summer\", true));\n        products.add(new MarketProduct(\"Blueberry Jam\", \"Sweet Spoon Co.\", 6.99, \"Preserves\", \"Summer\", false));\n        products.add(new MarketProduct(\"Pasture Eggs (dozen)\", \"Happy Hens\", 5.25, \"Dairy/Eggs\", \"All\", true));\n        products.add(new MarketProduct(\"Sourdough Loaf\", \"Baker's Lane\", 7.00, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Wildflower Honey\", \"Bee Kind Apiary\", 12.00, \"Honey\", \"Late Summer\", true));\n\n        System.out.println(\"Farmers Market Inventory (\" + products.size() + \"):\");\n        for (MarketProduct p : products) {\n            System.out.println(\" - \" + p);\n        }\n    }\n}\n"
                   }
                 ]
@@ -8155,12 +8459,32 @@
                   }
                 ],
                 "commentary": [
-                  "This defines the MarketProduct class, the domain object for the farmers' market application: a single item on a vendor's table, described by its name, vendor, price, category, season, and whether it is organic. Every stream exercise in this chapter processes lists of these objects."
+                  "This defines the MarketProduct class, the domain object for the farmers' market application: a single item on a vendor's table, described by its name, vendor, price, category, season, and whether it is organic. Every stream exercise in this chapter processes lists of these objects. As the prompt asks, it sits in a small Maven project in the java-9 folder, whose pom.xml includes JUnit; the later farmers' market exercises keep working in that same project."
                 ]
               },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
               "execution": {
                 "mode": "run",
-                "entrypoint": "FarmersMarketApp.java",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "FarmersMarketApp"
+                  ]
+                ],
                 "launch": {
                   "surface": "terminal"
                 }
@@ -8233,12 +8557,18 @@
                     "text": "collect is the terminal operation, and nothing above it actually ran until this line was reached. It gathers the surviving names into the List<String> the method returns."
                   }
                 ],
-                "run": "javac -d out -sourcepath . FarmersMarketApp.java && java -cp out FarmersMarketApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes FarmersMarketApp"
               },
               "scaffold": {
+                "projectRoot": "java-9",
+                "responsePath": "src/main/java/FarmersMarketApp.java",
                 "files": [
                   {
-                    "path": "MarketProduct.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>farmers-market-app</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/MarketProduct.java",
                     "fromExercise": "java-9-01"
                   }
                 ]
@@ -8261,6 +8591,33 @@
                 "commentary": [
                   "This program builds a small list of farmers' market products, prints the whole inventory, then uses a stream pipeline to pull out the names of the organic summer items in price order. The result is a List<String> of just the names."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "FarmersMarketApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -8366,12 +8723,18 @@
                     "text": "This map calculates a new value from the old one, producing a stream of Double prices; Math.max guards against a negative result if a discount fraction greater than 1 is ever passed in."
                   }
                 ],
-                "run": "javac -d out -sourcepath . FarmersMarketApp.java && java -cp out FarmersMarketApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes FarmersMarketApp"
               },
               "scaffold": {
+                "projectRoot": "java-9",
+                "responsePath": "src/main/java/FarmersMarketApp.java",
                 "files": [
                   {
-                    "path": "MarketProduct.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>farmers-market-app</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/MarketProduct.java",
                     "fromExercise": "java-9-01"
                   }
                 ]
@@ -8394,6 +8757,33 @@
                 "commentary": [
                   "This program builds a larger list of farmers' market products and then runs three separate stream pipelines over it: one that collects the distinct vendor names, one that formats a single vendor's products into a printable menu, and one that computes discounted prices for that vendor. Each pipeline lives in its own helper method so the transformations are easy to read."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "FarmersMarketApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -8465,20 +8855,26 @@
                     "text": "average() returns an OptionalDouble because an empty stream has no average to report, and orElse supplies 0.0 as the fallback so the method always hands back a usable number."
                   }
                 ],
-                "run": "javac -d out -sourcepath . FarmersMarketBookRun.java && java -cp out FarmersMarketBookRun"
+                "run": "javac -d target/classes -sourcepath src/main/java src/main/java/FarmersMarketBookRun.java && java -cp target/classes FarmersMarketBookRun"
               },
               "scaffold": {
+                "projectRoot": "java-9",
+                "responsePath": "src/main/java/FarmersMarketApp.java",
                 "files": [
                   {
-                    "path": "MarketProduct.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>farmers-market-app</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/MarketProduct.java",
                     "fromExercise": "java-9-01"
                   },
                   {
-                    "path": "MarketData.java",
+                    "path": "src/main/java/MarketData.java",
                     "content": "import java.util.ArrayList;\nimport java.util.List;\n\n// The farmers' market product list from Code Block 9-9. Later listings in\n// Chapter 9 trim it to a comment (\"// Add products to list\"), so the runner\n// for each of those exercises takes the book's products from here.\npublic class MarketData {\n    public static List<MarketProduct> products() {\n        List<MarketProduct> products = new ArrayList<>();\n\n        products.add(new MarketProduct(\"Heirloom Tomatoes\", \"Sunny Fields Farm\", 4.50, \"Produce\", \"Summer\", true));\n        products.add(new MarketProduct(\"Blueberry Jam\", \"Sweet Spoon Co.\", 6.99, \"Preserves\", \"Summer\", false));\n        products.add(new MarketProduct(\"Pasture Eggs (dozen)\", \"Happy Hens\", 5.25, \"Dairy/Eggs\", \"All\", true));\n        products.add(new MarketProduct(\"Sourdough Loaf\", \"Baker's Lane\", 7.00, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Wildflower Honey\", \"Bee Kind Apiary\", 12.00, \"Honey\", \"Late Summer\", true));\n\n        products.add(new MarketProduct(\"Country Baguette\", \"Baker's Lane\", 4.25, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Pumpkin Pie\", \"Baker's Lane\", 14.00, \"Bakery\", \"Fall\", false));\n        products.add(new MarketProduct(\"Strawberries\", \"Sunny Fields Farm\", 5.50, \"Produce\", \"Spring\", true));\n        products.add(new MarketProduct(\"Spinach Bunch\", \"Green Leaf Co.\", 2.50, \"Produce\", \"Spring\", true));\n        products.add(new MarketProduct(\"Goat Cheese\", \"Hilltop Dairy\", 8.75, \"Dairy\", \"Spring\", false));\n        products.add(new MarketProduct(\"Sweet Corn\", \"Sunny Fields Farm\", 3.00, \"Produce\", \"Summer\", true));\n        return products;\n    }\n}\n"
                   },
                   {
-                    "path": "FarmersMarketBookRun.java",
+                    "path": "src/main/java/FarmersMarketBookRun.java",
                     "content": "import java.util.List;\n\n// Runs Code Block 9-13 with the book's product list (MarketData, from\n// Code Block 9-9).\n// The printed listing trims the product declaration, so it does not\n// compile on its own; its main lines and two new methods are repeated here\n// verbatim.\npublic class FarmersMarketBookRun {\n    public static void main(String[] args) {\n        List<MarketProduct> products = MarketData.products();\n\n        // Extra streams: total sum of all prices and average organic price\n        double totalSum = getTotalPriceSum(products);\n        System.out.println(\"\\nTotal inventory value: $\" + String.format(\"%.2f\", totalSum));\n\n        double avgOrganic = getAverageOrganicPrice(products);\n        System.out.println(\"Average price (organic items): $\" + String.format(\"%.2f\", avgOrganic));\n    }\n\n    // 4) Sum all prices using mapToDouble\n    public static double getTotalPriceSum(List<MarketProduct> products) {\n        return products.stream()\n                .mapToDouble(MarketProduct::getPrice)\n                .sum();\n    }\n\n    // 5) Average price of organic items\n    public static double getAverageOrganicPrice(List<MarketProduct> products) {\n        return products.stream()\n                .filter(MarketProduct::isOrganic)\n                .mapToDouble(MarketProduct::getPrice)\n                .average()\n                .orElse(0.0);\n    }\n}\n"
                   }
                 ]
@@ -8502,9 +8898,31 @@
                   "This snippet adds two more stream calculations to the farmers' market app: one totals the price of every product, and one averages the price of only the organic ones. Both work by turning the stream of products into a stream of numbers so Java's built-in math operations can finish the job."
                 ]
               },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
               "execution": {
                 "mode": "run",
-                "entrypoint": "FarmersMarketBookRun.java",
+                "commands": [
+                  [
+                    "javac",
+                    "-d",
+                    "target/classes",
+                    "-sourcepath",
+                    "src/main/java",
+                    "src/main/java/FarmersMarketBookRun.java"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "FarmersMarketBookRun"
+                  ]
+                ],
                 "launch": {
                   "surface": "terminal"
                 }
@@ -8558,7 +8976,7 @@
                   },
                   {
                     "code": "    private final String condition; // e.g., Sunny, Rainy, Cloudy",
-                    "text": "The condition is a plain String, so the filter that finds rainy days will compare text. Be consistent about spelling and capitalization when you create entries, because \"Rainy\" and \"rainy\" are different values to a String comparison."
+                    "text": "The condition is a plain String, so the filter that finds rainy days compares text. It uses equalsIgnoreCase, so \"Rainy\" and \"rainy\" both match; the spelling still has to be right."
                   },
                   {
                     "code": "    public WeatherEntry(String date, double celsius, String condition) {",
@@ -8566,7 +8984,7 @@
                   },
                   {
                     "code": "    public double getCelsius() {",
-                    "text": "The stream pipelines reach the data through getters like this one, which is what lets a lambda such as w -> w.getCelsius() feed a mapToDouble for the weekly average."
+                    "text": "The stream pipelines reach the data through getters like this one, which is what lets a method reference such as WeatherEntry::getCelsius feed a mapToDouble for the weekly average."
                   },
                   {
                     "code": "    public String toString() {",
@@ -8614,7 +9032,7 @@
               "id": "java-9-06",
               "title": "Update farmers’ market app to sort, limit, and deduplicate results",
               "kind": "snippet",
-              "prompt": "Could you please make the following changes to the FarmersMarketApp streams? 1. getVendorSet should be a list that is sorted alphabetically. 2. getVendorMenu needs to limit to 3 results.",
+              "prompt": "Could you please make the following changes to the FarmersMarketApp streams? 1. getVendorSet should be a list that is sorted alphabetically. 2. getVendorMenu should sort by name and limit to 2 results.",
               "response": [
                 "import java.util.ArrayList;",
                 "import java.util.List;",
@@ -8670,9 +9088,9 @@
                 "    public static List<String> getVendorMenu(List<MarketProduct> products, String vendor) {",
                 "        return products.stream()",
                 "                .filter(p -> p.getVendor() != null && vendor != null && p.getVendor().equalsIgnoreCase(vendor))",
-                "                // .sorted(Comparator.comparing(MarketProduct::getName))",
+                "                .sorted(Comparator.comparing(MarketProduct::getName))",
                 "                .map(p -> p.getName() + \" - $\" + String.format(\"%.2f\", p.getPrice()))",
-                "                .limit(3)",
+                "                .limit(2)",
                 "                .collect(Collectors.toList());",
                 "    }",
                 "",
@@ -8682,53 +9100,59 @@
                 "}"
               ],
               "explanation": {
-                "summary": "This is the farmers' market app with two stream pipelines upgraded: the vendor list is now deduplicated and sorted alphabetically, and a vendor's menu is capped at three entries. Running it with the book's product data prints the organic summer items, the seven unique vendors in order, the first three Baker's Lane items with prices, and those prices with 10% off.",
+                "summary": "This version of the farmers' market app adds sorting, deduplication, and limiting steps to its stream pipelines: the vendor list comes back unique and alphabetical, and the vendor menu is sorted by product name and cut to the first two items.",
                 "lines": [
                   {
-                    "code": "    public static List<String> getVendorSet(List<MarketProduct> products) {",
-                    "text": "The method keeps its old name but now returns a List rather than a Set, because a plain Set has no guaranteed order and the request was for alphabetical results."
-                  },
-                  {
-                    "code": "                .filter(v -> v != null && !v.isBlank())",
-                    "text": "Because map has already turned products into vendor names, this filter guards the strings themselves, dropping missing or empty vendor entries before they reach the printed list."
+                    "code": "        menu.forEach(System.out::println);",
+                    "text": "The menu comes back as a plain list, so forEach walks it and prints each entry on its own line instead of showing the bracketed list form."
                   },
                   {
                     "code": "                .distinct()",
-                    "text": "This does the job a Set used to do, removing repeated vendor names by comparing them with equals, so Sunny Fields Farm appears once even though three products come from it."
+                    "text": "This step drops repeated vendor names, so Baker's Lane and Sunny Fields Farm each appear once even though they sell several products."
                   },
                   {
                     "code": "                .sorted()",
-                    "text": "With no comparator supplied, sorted uses the natural ordering of the elements, which for String is alphabetical — exactly what the prompt asked for."
+                    "text": "With no comparator supplied, strings sort in their natural alphabetical order, which is all the vendor names need. The original product list is untouched; only the stream's results are ordered."
                   },
                   {
-                    "code": "                // .sorted(Comparator.comparing(MarketProduct::getName))",
-                    "text": "The AI left this sort commented out, so the menu stays in the order the products were added; uncomment it and the three items shown would change, since you would be limiting a different sequence."
+                    "code": "                .sorted(Comparator.comparing(MarketProduct::getName))",
+                    "text": "Here the items being sorted are MarketProduct objects, not strings, so the pipeline has to say what to compare on — the same Comparator.comparing you used for collections in Chapter 8."
                   },
                   {
-                    "code": "                .limit(3)",
-                    "text": "limit is a short-circuiting operation: it stops the pipeline once three elements have passed, which is why Baker's Lane shows three of its items and no more."
+                    "code": "                .map(p -> p.getName() + \" - $\" + String.format(\"%.2f\", p.getPrice()))",
+                    "text": "Sorting happens before this map so the comparison runs on the product's real name, and only then is each product turned into a display line with its price formatted to two decimals."
+                  },
+                  {
+                    "code": "                .limit(2)",
+                    "text": "Limiting last means you get the first two items of the already sorted menu rather than two arbitrary ones, which is why Baker's Lane shows Country Baguette and Pumpkin Pie but not Sourdough Loaf."
                   }
                 ],
-                "run": "javac -d out -sourcepath . FarmersMarketBookRun.java && java -cp out FarmersMarketBookRun"
+                "run": "javac -d target/classes -sourcepath src/main/java src/main/java/FarmersMarketBookRun.java && java -cp target/classes FarmersMarketBookRun"
               },
               "scaffold": {
+                "projectRoot": "java-9",
+                "responsePath": "src/main/java/FarmersMarketApp.java",
                 "files": [
                   {
-                    "path": "MarketProduct.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>farmers-market-app</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/MarketProduct.java",
                     "fromExercise": "java-9-01"
                   },
                   {
-                    "path": "MarketData.java",
+                    "path": "src/main/java/MarketData.java",
                     "content": "import java.util.ArrayList;\nimport java.util.List;\n\n// The farmers' market product list from Code Block 9-9. Later listings in\n// Chapter 9 trim it to a comment (\"// Add products to list\"), so the runner\n// for each of those exercises takes the book's products from here.\npublic class MarketData {\n    public static List<MarketProduct> products() {\n        List<MarketProduct> products = new ArrayList<>();\n\n        products.add(new MarketProduct(\"Heirloom Tomatoes\", \"Sunny Fields Farm\", 4.50, \"Produce\", \"Summer\", true));\n        products.add(new MarketProduct(\"Blueberry Jam\", \"Sweet Spoon Co.\", 6.99, \"Preserves\", \"Summer\", false));\n        products.add(new MarketProduct(\"Pasture Eggs (dozen)\", \"Happy Hens\", 5.25, \"Dairy/Eggs\", \"All\", true));\n        products.add(new MarketProduct(\"Sourdough Loaf\", \"Baker's Lane\", 7.00, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Wildflower Honey\", \"Bee Kind Apiary\", 12.00, \"Honey\", \"Late Summer\", true));\n\n        products.add(new MarketProduct(\"Country Baguette\", \"Baker's Lane\", 4.25, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Pumpkin Pie\", \"Baker's Lane\", 14.00, \"Bakery\", \"Fall\", false));\n        products.add(new MarketProduct(\"Strawberries\", \"Sunny Fields Farm\", 5.50, \"Produce\", \"Spring\", true));\n        products.add(new MarketProduct(\"Spinach Bunch\", \"Green Leaf Co.\", 2.50, \"Produce\", \"Spring\", true));\n        products.add(new MarketProduct(\"Goat Cheese\", \"Hilltop Dairy\", 8.75, \"Dairy\", \"Spring\", false));\n        products.add(new MarketProduct(\"Sweet Corn\", \"Sunny Fields Farm\", 3.00, \"Produce\", \"Summer\", true));\n        return products;\n    }\n}\n"
                   },
                   {
-                    "path": "FarmersMarketBookRun.java",
-                    "content": "import java.util.Comparator;\nimport java.util.List;\nimport java.util.stream.Collectors;\n\n// Runs Code Block 9-16 with the book's product list (MarketData, from\n// Code Block 9-9).\n// The printed listing trims getDiscountedPricesForVendor, so it does\n// not compile on its own; its main lines and methods are repeated here\n// verbatim, with that method taken from Code Block 9-9.\npublic class FarmersMarketBookRun {\n    public static void main(String[] args) {\n        List<MarketProduct> products = MarketData.products();\n\n        List<String> organicSummerNames = getOrganicSummerItemNamesSortedByPrice(products);\n        System.out.println(\"\\nOrganic summer items by price: \" + organicSummerNames);\n\n        // 1) Extract vendors to a sorted list\n        List<String> vendors = getVendorSet(products);\n        System.out.println(\"\\nVendors (sorted): \" + vendors);\n\n        // 2) Display one vendor's menu (Baker's Lane) of products and prices\n        String vendor = \"Baker's Lane\";\n        List<String> menu = getVendorMenu(products, vendor);\n        System.out.println(\"\\n\" + vendor + \" menu:\");\n        menu.forEach(System.out::println);\n\n        // 3) Apply 10% discount to Baker's Lane products and collect new prices\n        List<Double> discountedPrices = getDiscountedPricesForVendor(products, vendor, 0.10);\n        System.out.println(\"\\nDiscounted prices for \" + vendor + \": \" + discountedPrices);\n    }\n\n    public static List<String> getOrganicSummerItemNamesSortedByPrice(List<MarketProduct> products) {\n        return products.stream()\n                .filter(p -> p.isOrganic() && p.getSeason() != null && p.getSeason().toLowerCase().contains(\"summer\"))\n                .sorted(Comparator.comparingDouble(MarketProduct::getPrice))\n                .map(MarketProduct::getName)\n                .collect(Collectors.toList());\n    }\n\n    // 1) Extract vendors to a sorted list (unique, alphabetical)\n    public static List<String> getVendorSet(List<MarketProduct> products) {\n        return products.stream()\n                .map(MarketProduct::getVendor)\n                .filter(v -> v != null && !v.isBlank())\n                .distinct()\n                .sorted()\n                .collect(Collectors.toList());\n    }\n\n    // 2) Display one vendor's menu of products and prices\n    public static List<String> getVendorMenu(List<MarketProduct> products, String vendor) {\n        return products.stream()\n                .filter(p -> p.getVendor() != null && vendor != null && p.getVendor().equalsIgnoreCase(vendor))\n                // .sorted(Comparator.comparing(MarketProduct::getName))\n                .map(p -> p.getName() + \" - $\" + String.format(\"%.2f\", p.getPrice()))\n                .limit(3)\n                .collect(Collectors.toList());\n    }\n\n    // 3) Apply 10% discount to Baker's Lane products and collect new prices\n    public static List<Double> getDiscountedPricesForVendor(List<MarketProduct> products, String vendor, double discountFraction) {\n        double factor = 1.0 - discountFraction;\n        return products.stream()\n                .filter(p -> p.getVendor() != null && vendor != null && p.getVendor().equalsIgnoreCase(vendor))\n                .map(p -> Math.max(0.0, p.getPrice() * factor))\n                .collect(Collectors.toList());\n    }\n}\n"
+                    "path": "src/main/java/FarmersMarketBookRun.java",
+                    "content": "import java.util.Comparator;\nimport java.util.List;\nimport java.util.stream.Collectors;\n\n// Runs Code Block 9-16 with the book's product list (MarketData, from\n// Code Block 9-9).\n// The printed listing trims getDiscountedPricesForVendor, so it does\n// not compile on its own; its main lines and methods are repeated here\n// verbatim, with that method taken from Code Block 9-9.\npublic class FarmersMarketBookRun {\n    public static void main(String[] args) {\n        List<MarketProduct> products = MarketData.products();\n\n        List<String> organicSummerNames = getOrganicSummerItemNamesSortedByPrice(products);\n        System.out.println(\"\\nOrganic summer items by price: \" + organicSummerNames);\n\n        // 1) Extract vendors to a sorted list\n        List<String> vendors = getVendorSet(products);\n        System.out.println(\"\\nVendors (sorted): \" + vendors);\n\n        // 2) Display one vendor's menu (Baker's Lane) of products and prices\n        String vendor = \"Baker's Lane\";\n        List<String> menu = getVendorMenu(products, vendor);\n        System.out.println(\"\\n\" + vendor + \" menu:\");\n        menu.forEach(System.out::println);\n\n        // 3) Apply 10% discount to Baker's Lane products and collect new prices\n        List<Double> discountedPrices = getDiscountedPricesForVendor(products, vendor, 0.10);\n        System.out.println(\"\\nDiscounted prices for \" + vendor + \": \" + discountedPrices);\n    }\n\n    public static List<String> getOrganicSummerItemNamesSortedByPrice(List<MarketProduct> products) {\n        return products.stream()\n                .filter(p -> p.isOrganic() && p.getSeason() != null && p.getSeason().toLowerCase().contains(\"summer\"))\n                .sorted(Comparator.comparingDouble(MarketProduct::getPrice))\n                .map(MarketProduct::getName)\n                .collect(Collectors.toList());\n    }\n\n    // 1) Extract vendors to a sorted list (unique, alphabetical)\n    public static List<String> getVendorSet(List<MarketProduct> products) {\n        return products.stream()\n                .map(MarketProduct::getVendor)\n                .filter(v -> v != null && !v.isBlank())\n                .distinct()\n                .sorted()\n                .collect(Collectors.toList());\n    }\n\n    // 2) Display one vendor's menu of products and prices\n    public static List<String> getVendorMenu(List<MarketProduct> products, String vendor) {\n        return products.stream()\n                .filter(p -> p.getVendor() != null && vendor != null && p.getVendor().equalsIgnoreCase(vendor))\n                .sorted(Comparator.comparing(MarketProduct::getName))\n                .map(p -> p.getName() + \" - $\" + String.format(\"%.2f\", p.getPrice()))\n                .limit(2)\n                .collect(Collectors.toList());\n    }\n\n    // 3) Apply 10% discount to Baker's Lane products and collect new prices\n    public static List<Double> getDiscountedPricesForVendor(List<MarketProduct> products, String vendor, double discountFraction) {\n        double factor = 1.0 - discountFraction;\n        return products.stream()\n                .filter(p -> p.getVendor() != null && vendor != null && p.getVendor().equalsIgnoreCase(vendor))\n                .map(p -> Math.max(0.0, p.getPrice() * factor))\n                .collect(Collectors.toList());\n    }\n}\n"
                   }
                 ]
               },
               "replay": {
-                "prompt": "Could you please make the following changes to the FarmersMarketApp streams? 1. getVendorSet should be a list that is sorted alphabetically. 2. getVendorMenu needs to limit to 3 results.",
+                "prompt": "Could you please make the following changes to the FarmersMarketApp streams? 1. getVendorSet should be a list that is sorted alphabetically. 2. getVendorMenu should sort by name and limit to 2 results.",
                 "operations": [
                   {
                     "type": "command",
@@ -8743,12 +9167,34 @@
                   }
                 ],
                 "commentary": [
-                  "This is the farmers' market app with two stream pipelines upgraded: the vendor list is now deduplicated and sorted alphabetically, and a vendor's menu is capped at three entries. Running it with the book's product data prints the organic summer items, the seven unique vendors in order, the first three Baker's Lane items with prices, and those prices with 10% off."
+                  "This version of the farmers' market app adds sorting, deduplication, and limiting steps to its stream pipelines: the vendor list comes back unique and alphabetical, and the vendor menu is sorted by product name and cut to the first two items."
                 ]
               },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
               "execution": {
                 "mode": "run",
-                "entrypoint": "FarmersMarketBookRun.java",
+                "commands": [
+                  [
+                    "javac",
+                    "-d",
+                    "target/classes",
+                    "-sourcepath",
+                    "src/main/java",
+                    "src/main/java/FarmersMarketBookRun.java"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "FarmersMarketBookRun"
+                  ]
+                ],
                 "launch": {
                   "surface": "terminal"
                 }
@@ -8857,12 +9303,18 @@
                     "text": "min needs to know what \"smallest\" means, and Comparator.comparingDouble tells it to compare products by the double each one's getPrice returns."
                   }
                 ],
-                "run": "javac -d out -sourcepath . FarmersMarketApp.java && java -cp out FarmersMarketApp"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes FarmersMarketApp"
               },
               "scaffold": {
+                "projectRoot": "java-9",
+                "responsePath": "src/main/java/FarmersMarketApp.java",
                 "files": [
                   {
-                    "path": "MarketProduct.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>farmers-market-app</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/MarketProduct.java",
                     "fromExercise": "java-9-01"
                   }
                 ]
@@ -8885,6 +9337,33 @@
                 "commentary": [
                   "This version of the farmers' market app finds the cheapest and most expensive product in the Craft category using the stream min and max methods, then shows three different ways to deal with the Optional those methods hand back."
                 ]
+              },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
+              "execution": {
+                "mode": "run",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "FarmersMarketApp"
+                  ]
+                ],
+                "launch": {
+                  "surface": "terminal"
+                }
               }
             },
             {
@@ -9015,20 +9494,26 @@
                     "text": "partitioningBy is grouping with exactly two buckets, keyed by true and false. Unlike groupingBy, it always creates both keys, so get(false) is a safe empty list rather than null when nothing matches."
                   }
                 ],
-                "run": "javac -d out -sourcepath . FarmersMarketBookRun.java && java -cp out FarmersMarketBookRun"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes FarmersMarketBookRun"
               },
               "scaffold": {
+                "projectRoot": "java-9",
+                "responsePath": "src/main/java/FarmersMarketApp.java",
                 "files": [
                   {
-                    "path": "MarketProduct.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>farmers-market-app</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/MarketProduct.java",
                     "fromExercise": "java-9-01"
                   },
                   {
-                    "path": "MarketData.java",
+                    "path": "src/main/java/MarketData.java",
                     "content": "import java.util.ArrayList;\nimport java.util.List;\n\n// The farmers' market product list from Code Block 9-9. Later listings in\n// Chapter 9 trim it to a comment (\"// Add products to list\"), so the runner\n// for each of those exercises takes the book's products from here.\npublic class MarketData {\n    public static List<MarketProduct> products() {\n        List<MarketProduct> products = new ArrayList<>();\n\n        products.add(new MarketProduct(\"Heirloom Tomatoes\", \"Sunny Fields Farm\", 4.50, \"Produce\", \"Summer\", true));\n        products.add(new MarketProduct(\"Blueberry Jam\", \"Sweet Spoon Co.\", 6.99, \"Preserves\", \"Summer\", false));\n        products.add(new MarketProduct(\"Pasture Eggs (dozen)\", \"Happy Hens\", 5.25, \"Dairy/Eggs\", \"All\", true));\n        products.add(new MarketProduct(\"Sourdough Loaf\", \"Baker's Lane\", 7.00, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Wildflower Honey\", \"Bee Kind Apiary\", 12.00, \"Honey\", \"Late Summer\", true));\n\n        products.add(new MarketProduct(\"Country Baguette\", \"Baker's Lane\", 4.25, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Pumpkin Pie\", \"Baker's Lane\", 14.00, \"Bakery\", \"Fall\", false));\n        products.add(new MarketProduct(\"Strawberries\", \"Sunny Fields Farm\", 5.50, \"Produce\", \"Spring\", true));\n        products.add(new MarketProduct(\"Spinach Bunch\", \"Green Leaf Co.\", 2.50, \"Produce\", \"Spring\", true));\n        products.add(new MarketProduct(\"Goat Cheese\", \"Hilltop Dairy\", 8.75, \"Dairy\", \"Spring\", false));\n        products.add(new MarketProduct(\"Sweet Corn\", \"Sunny Fields Farm\", 3.00, \"Produce\", \"Summer\", true));\n        return products;\n    }\n}\n"
                   },
                   {
-                    "path": "FarmersMarketBookRun.java",
+                    "path": "src/main/java/FarmersMarketBookRun.java",
                     "content": "import java.util.List;\nimport java.util.Map;\n\n// Runs Code Block 9-21 with the book's product list (MarketData, from\n// Code Block 9-9).\n// The printed listing leaves the list empty; this runner calls the\n// listing's own methods and prints the results the same way.\npublic class FarmersMarketBookRun {\n    public static void main(String[] args) {\n        List<MarketProduct> products = MarketData.products();\n\n        Map<String, Double> nameToPrice = FarmersMarketApp.getNameToPriceMap(products);\n        System.out.println(\"\\nMap (name -> price): \" + nameToPrice.get(\"Strawberries\"));\n\n        Map<String, List<MarketProduct>> byCategory = FarmersMarketApp.groupByCategory(products);\n        System.out.println(\"\\nProducts by category: \");\n        byCategory.forEach((category, items) -> {\n            System.out.println(category + \":\");\n            items.forEach(item -> System.out.println(\"  \" + item.getName()));\n        });\n\n        String organicCsv = FarmersMarketApp.getCommaSeparatedOrganicNames(products);\n        System.out.println(\"\\nOrganic items: \" + organicCsv);\n\n        Map<String, Long> counts = FarmersMarketApp.countItemsPerCategory(products);\n        System.out.println(\"\\nCounts per category: \" + counts);\n\n        Map<Boolean, List<MarketProduct>> partitioned = FarmersMarketApp.partitionByOrganic(products);\n        System.out.println(\"\\nPartitioned by organic: \");\n        System.out.println(\"Organic: \" + partitioned.get(true).size());\n        System.out.println(\"Non-organic: \" + partitioned.get(false).size());\n    }\n}\n"
                   }
                 ]
@@ -9052,9 +9537,29 @@
                   "This listing adds five collector-based pipelines to the farmers' market app: one builds a name-to-price map, one groups products by category, one joins organic names into a single comma-separated string, one counts products per category, and one splits the list into organic and non-organic halves. Each pipeline ends with a Collectors call that gathers the streamed elements into a finished data structure."
                 ]
               },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
               "execution": {
                 "mode": "run",
-                "entrypoint": "FarmersMarketBookRun.java",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "FarmersMarketBookRun"
+                  ]
+                ],
                 "launch": {
                   "surface": "terminal"
                 }
@@ -9217,20 +9722,26 @@
                     "text": "This is the answer to the thread safety question: `collect` gives each thread its own container and combines them at the end, so nothing is shared. Had the pipeline instead added to an `ArrayList` from inside `forEach`, the parallel version would be a genuine race condition."
                   }
                 ],
-                "run": "javac -d out -sourcepath . FarmersMarketBookRun.java && java -cp out FarmersMarketBookRun"
+                "run": "mvn -q -DskipTests compile && java -cp target/classes FarmersMarketBookRun"
               },
               "scaffold": {
+                "projectRoot": "java-9",
+                "responsePath": "src/main/java/FarmersMarketApp.java",
                 "files": [
                   {
-                    "path": "MarketProduct.java",
+                    "path": "pom.xml",
+                    "content": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <groupId>com.aifirst</groupId>\n    <artifactId>farmers-market-app</artifactId>\n    <version>1.0-SNAPSHOT</version>\n    <properties>\n        <maven.compiler.source>17</maven.compiler.source>\n        <maven.compiler.target>17</maven.compiler.target>\n        <maven.compiler.release>17</maven.compiler.release>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n        <junit.version>5.10.2</junit.version>\n    </properties>\n    <dependencies>\n        <dependency>\n            <groupId>org.junit.jupiter</groupId>\n            <artifactId>junit-jupiter</artifactId>\n            <version>${junit.version}</version>\n            <scope>test</scope>\n        </dependency>\n    </dependencies>\n    <build>\n        <plugins>\n            <plugin>\n                <groupId>org.apache.maven.plugins</groupId>\n                <artifactId>maven-surefire-plugin</artifactId>\n                <version>3.2.5</version>\n            </plugin>\n        </plugins>\n    </build>\n</project>"
+                  },
+                  {
+                    "path": "src/main/java/MarketProduct.java",
                     "fromExercise": "java-9-01"
                   },
                   {
-                    "path": "MarketData.java",
+                    "path": "src/main/java/MarketData.java",
                     "content": "import java.util.ArrayList;\nimport java.util.List;\n\n// The farmers' market product list from Code Block 9-9. Later listings in\n// Chapter 9 trim it to a comment (\"// Add products to list\"), so the runner\n// for each of those exercises takes the book's products from here.\npublic class MarketData {\n    public static List<MarketProduct> products() {\n        List<MarketProduct> products = new ArrayList<>();\n\n        products.add(new MarketProduct(\"Heirloom Tomatoes\", \"Sunny Fields Farm\", 4.50, \"Produce\", \"Summer\", true));\n        products.add(new MarketProduct(\"Blueberry Jam\", \"Sweet Spoon Co.\", 6.99, \"Preserves\", \"Summer\", false));\n        products.add(new MarketProduct(\"Pasture Eggs (dozen)\", \"Happy Hens\", 5.25, \"Dairy/Eggs\", \"All\", true));\n        products.add(new MarketProduct(\"Sourdough Loaf\", \"Baker's Lane\", 7.00, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Wildflower Honey\", \"Bee Kind Apiary\", 12.00, \"Honey\", \"Late Summer\", true));\n\n        products.add(new MarketProduct(\"Country Baguette\", \"Baker's Lane\", 4.25, \"Bakery\", \"All\", false));\n        products.add(new MarketProduct(\"Pumpkin Pie\", \"Baker's Lane\", 14.00, \"Bakery\", \"Fall\", false));\n        products.add(new MarketProduct(\"Strawberries\", \"Sunny Fields Farm\", 5.50, \"Produce\", \"Spring\", true));\n        products.add(new MarketProduct(\"Spinach Bunch\", \"Green Leaf Co.\", 2.50, \"Produce\", \"Spring\", true));\n        products.add(new MarketProduct(\"Goat Cheese\", \"Hilltop Dairy\", 8.75, \"Dairy\", \"Spring\", false));\n        products.add(new MarketProduct(\"Sweet Corn\", \"Sunny Fields Farm\", 3.00, \"Produce\", \"Summer\", true));\n        return products;\n    }\n}\n"
                   },
                   {
-                    "path": "FarmersMarketBookRun.java",
+                    "path": "src/main/java/FarmersMarketBookRun.java",
                     "content": "import java.util.List;\n\n// Runs Code Block 9-29 with the book's product list (MarketData, from\n// Code Block 9-9).\n// The printed listing leaves the list empty; this runner calls the\n// listing's own method and prints the result the same way.\npublic class FarmersMarketBookRun {\n    public static void main(String[] args) {\n        List<MarketProduct> products = MarketData.products();\n\n        List<String> organicSummerNames = FarmersMarketApp.getOrganicSummerItemNamesSortedByPrice(products);\n        System.out.println(\"\\nOrganic summer items by price: \" + organicSummerNames);\n    }\n}\n"
                   }
                 ]
@@ -9254,9 +9765,29 @@
                   "This version of the farmers' market app swaps the sequential stream for a parallel one, so the filtering, sorting, and mapping work can be split across multiple threads. The result is the same ordered list of organic summer item names, priced low to high."
                 ]
               },
+              "dependencies": [
+                {
+                  "kind": "system-command",
+                  "package": "Maven",
+                  "command": "mvn"
+                }
+              ],
               "execution": {
                 "mode": "run",
-                "entrypoint": "FarmersMarketBookRun.java",
+                "commands": [
+                  [
+                    "mvn",
+                    "-q",
+                    "-DskipTests",
+                    "compile"
+                  ],
+                  [
+                    "java",
+                    "-cp",
+                    "target/classes",
+                    "FarmersMarketBookRun"
+                  ]
+                ],
                 "launch": {
                   "surface": "terminal"
                 }
@@ -9674,19 +10205,6 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "echo \"--chapter9--\"; find \"<workspace>\" -maxdepth 3 2>/dev/null; echo \"--chapter8--\"; find \"<workspace>\" -maxdepth 3 2>/dev/null; echo \"--chapter-code-tests(no number)--\"; find \"<workspace>\" -maxdepth 2 2>/dev/null"
-                      ],
-                      "readOnly": true,
-                      "expectedExitCode": 0
-                    }
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
                         "find \"<workspace>\" -type f"
                       ],
                       "readOnly": true,
@@ -9887,7 +10405,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 15 mvn -q javafx:run 2>&1 | tee /tmp/javafx-run.log) ; echo \"EXIT:$?\""
+                        "cd \".\" && (timeout 15 mvn -q javafx:run 2>&1 | tee target/javafx-run.log) ; echo \"EXIT:$?\""
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "WARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release\nEXIT:0",
@@ -10428,14 +10946,14 @@
                 "workflow": {
                   "questions": [
                     {
-                      "id": "app_interface",
-                      "question": "This directory matches your book's pattern (Maven, Java 17, JUnit 5, console-based apps like farmers-market-app). Should the finance app follow that same style?",
-                      "header": "App interfac",
+                      "id": "interface",
+                      "question": "This directory matches your book's pattern (Maven, Java, JUnit, console-based apps). Should the finance app follow that same style?",
+                      "header": "Interface",
                       "options": [
                         {
-                          "id": "console_cli_java_17_maven_matches_book_chapters",
-                          "label": "Console CLI (Java 17 + Maven, matches book chapters)",
-                          "description": "Plain Java console app with a text menu — consistent with chapter8/9's music-playlist and farmers-market-app style. Good fit if this doubles as a book example."
+                          "id": "console_cli_matches_book_chapters",
+                          "label": "Console CLI (matches book chapters)",
+                          "description": "Plain Java console app with a text menu — consistent with the earlier book projects."
                         },
                         {
                           "id": "desktop_gui_javafx",
@@ -10500,9 +11018,9 @@
                       "group": "group_1"
                     },
                     {
-                      "id": "initial_scope",
+                      "id": "scope",
                       "question": "How big should the first version be?",
-                      "header": "Initial scop",
+                      "header": "Scope",
                       "options": [
                         {
                           "id": "mvp_first",
@@ -10519,16 +11037,16 @@
                     }
                   ],
                   "canonicalAnswers": {
-                    "app_interface": "book_default",
+                    "interface": "book_default",
                     "data_storage": "book_default",
                     "budget_cycle": "calendar_month",
-                    "initial_scope": "mvp_first"
+                    "scope": "mvp_first"
                   },
-                  "canonicalPlan": "# Personal Finance App — Chapter 11 (capstone, part 1 of 2)\n\n## Context\n\nExisting zero-based-budgeting tools and spreadsheet templates don't fit how the user wants to manage money. Zero-based tools force every dollar into a category but hide the simple \"income − expenses = leftover\" number and don't make it easy to redirect leftover funds between categories. Spreadsheet templates are transaction-heavy with weak category-level and high-level analysis. The user wants **awareness budgeting**: always see where money is going, decide where leftovers should go, and proactively realign spending to priorities — not a reactive, alert-only tool.\n\nThis build is the running capstone project for chapters 11 and 12, built via AI-paired development in this workspace. The earlier book projects establish the house style: one Maven module per chapter, Java 17, JUnit 5.10.2 as the only dependency, a flat `com.example.<pkg>` package, plain Java classes (no config-file indirection), and a README with a one-line \"Quick start.\"\n\nChapter 11 scope (confirmed with user) is intentionally an MVP slice of the full capstone:\n1. Record and display transactions\n2. Group transactions by category and compare against targets\n3. Flag over-budget categories and surface warnings\n4. Savings goals + allocate what's left over\n5. A full month summary view\n6. Track spread expenses (annual subscriptions) and long-term contract dates/payments\n\nChapter 12 (not built now, but design must not block it) will add: moving leftover between categories, multi-month trend/history analysis, and priority/lifestyle alignment insights.\n\nConfirmed decisions:\n- **Desktop GUI**, not console — open to any library but wants nice UX without piling on dependencies.\n- **No database** — simple file-based persistence for a first version.\n- **Calendar month** budget cycle.\n\n## Approach\n\n**GUI: JavaFX, hand-built scenes (no FXML).** JavaFX ships `PieChart`/`BarChart` for free, which directly serves the \"high-level analysis\" goal without a third-party charting library (the Swing alternative would need JFreeChart to match that). Current JDKs don't bundle JavaFX, so it arrives via Maven either way — `org.openjfx:javafx-controls` + the `javafx-maven-plugin` (so `README.md`'s quick start stays `mvn javafx:run`, avoiding module-path hand-holding). Skip `javafx-fxml`/FXML entirely — one more file type and syntax per screen isn't worth it against the existing \"plain Java, one class one responsibility\" house style; screens are built directly in Java (`VBox`, `TableView`, etc.).\n\n**Persistence: hand-rolled pipe-delimited text files, no library.** One file per entity, stored under `~/.personal-finance-app/data/` (not inside the project folder, since this is meant for real personal use across sessions and the project dir could get rebuilt). Pipe (`|`) delimiter avoids collisions with commas in descriptions without needing quoting/escaping logic. Each file starts with a `#` header-comment line documenting its columns. Load: skip and log malformed lines rather than failing the whole file. Save: write to a temp file and atomically rename over the original, so a crash mid-write can't corrupt data. Write-through on every mutating action (no explicit Save button).\n\n**Money as `BigDecimal`, never `double`** — this app's entire premise is trustworthy totals (leftover, over-budget flags); floating-point drift would undermine that immediately.\n\n**Design for Chapter 12 up front (cheap now, expensive later):** thread a `YearMonth` parameter through every service method (`BudgetService`, `MonthSummaryService`, `RecurringObligationService`) instead of having them silently assume \"current month.\" Chapter 11's UI just always passes `YearMonth.now()`. This means Chapter 12's multi-month history view only needs a month-picker + loop over existing calls — no service rework. Similarly, leftover-allocation for savings goals is recorded in its own log (`GoalContribution`), not mixed into the transaction ledger — Chapter 12's cross-category reallocation follows the same \"separate adjustment log\" pattern.\n\n**`Category` stays flat — no `List<Transaction>`.** `Transaction` already links to its category by name (a plain string, not an object reference) specifically so reloading from separate files never requires re-wiring a stale object graph. Caching a transaction list on `Category` would create a second source of truth that can drift (add/delete a transaction and forget to update the cached list; reload the two files in a different order and the list is stale) and it's ambiguous in scope anyway (all-time vs. current-month). `BudgetService` already filters transactions by `categoryName` + `YearMonth` on demand — that's where this association belongs.\n\n**Components are added when the layer that needs them is built, not up front.** Model/repository/service/view classes are scaffolded layer by layer (see Build order below) rather than all at once — e.g. `SavingsGoal` and its repository don't exist until the savings-goals layer.\n\n### Package/class list — `com.example.finance`\n\n**Model**\n- `TransactionType` — enum `INCOME`, `EXPENSE` (on `Transaction` only)\n- `Category` — name, monthlyTarget (`BigDecimal`)\n- `Transaction` — id, `LocalDate` date, `TransactionType`, categoryName, `BigDecimal` amount, description\n- `SavingsGoal` — name, targetAmount, currentAmount (derived, updated via contributions), optional targetDate\n- `GoalContribution` — date, goalName, amount — the leftover-allocation log\n- `RecurringObligation` — name, categoryName, amount (`BigDecimal`), intervalMonths (`int`, 1–12), startDate, optional endDate, optional description/notes\n\n**Persistence** (identical shape per entity: load/save/add; hand-rolled pipe-delimited I/O)\n- `DataPaths` — single source of truth for `~/.personal-finance-app/data/` and per-entity filenames\n- `CategoryRepository`, `TransactionRepository`, `SavingsGoalRepository`, `GoalContributionRepository`, `RecurringObligationRepository`\n\n**Service/logic layer** (unit-testable, no JavaFX dependency; each takes a `YearMonth`)\n- `BudgetService` — per-category totals, leftover = income − expenses, over-budget flags\n- `RecurringObligationService` — monthly-equivalent per obligation/category (`amount ÷ intervalMonths`), upcoming payments (project occurrences forward from `startDate` in `intervalMonths` steps, bounded by optional `endDate`, within a configurable lookahead window)\n- `SavingsGoalService` — goal progress, \"allocate leftover to goal\" action (records a `GoalContribution`, validates against available leftover)\n- `MonthSummaryService` — thin facade assembling the above for the dashboard\n\n**JavaFX UI** (one `*View` per screen, constructed from services only — never touches repositories or does arithmetic itself)\n- `MainApp` — `Application` entry point; builds repositories/services once, hosts a `TabPane` of the views below\n- `TransactionEntryView` — entry form + table of the month's transactions (scope item 1)\n- `CategorySummaryView` — category vs. target vs. actual table, over-budget rows highlighted, warning banner (scope items 2–3)\n- `SavingsGoalsView` — goals with progress, leftover readout, \"allocate to goal\" action (scope item 4)\n- `MonthSummaryView` — leftover figure + `PieChart` (spend by category) + `BarChart` (target vs. actual), over-budget/upcoming callouts (scope item 5)\n- `RecurringObligationsView` — obligations table + upcoming-payments list (scope item 6)\n\n### File layout\n\n```\npom.xml\nREADME.md\nsrc/main/java/com/example/finance/\n  TransactionType.java\n  Category.java  Transaction.java\n  DataPaths.java\n  CategoryRepository.java  TransactionRepository.java\n  MainApp.java  TransactionEntryView.java\n  BudgetService.java  CategorySummaryView.java\n  SavingsGoal.java  GoalContribution.java\n  SavingsGoalRepository.java  GoalContributionRepository.java\n  SavingsGoalService.java  SavingsGoalsView.java\n  RecurringObligation.java  RecurringObligationRepository.java\n  RecurringObligationService.java  RecurringObligationsView.java\n  MonthSummaryService.java  MonthSummaryView.java\nsrc/test/java/com/example/finance/\n  TransactionRepositoryTest.java  BudgetServiceTest.java\n  SavingsGoalServiceTest.java\n  RecurringObligationServiceTest.java  MonthSummaryServiceTest.java\n```\n\n(Grouped here by the layer that introduces each file — see Build order. Files are added incrementally, not scaffolded all at once.)\n\nDivergences from the earlier book projects: `pom.xml` adds the JavaFX deps + `javafx-maven-plugin` (mainClass `com.example.finance.MainApp`); README's quick start becomes `mvn javafx:run` (plain `java -cp` won't work against JavaFX without module-path flags) and should note that data lives in `~/.personal-finance-app/data/`, outside the project folder. No `src/main/resources/` for now (no FXML/CSS).\n\n### Build order — layered, each layer runnable before the next starts\n\n1. **Basic GUI + data entry.** `TransactionType`, `Category`, `Transaction`, `DataPaths`, `CategoryRepository`, `TransactionRepository`, `MainApp`, `TransactionEntryView`. Demo: launch the app, enter income/expense transactions against categories, see them listed, close and reopen to confirm they reload from `~/.personal-finance-app/data/`. Covers scope item 1.\n2. **Category allocation.** `BudgetService`, `CategorySummaryView`. Demo: category table shows target vs. actual per category for the current month, over-budget rows are flagged with a warning. Covers scope items 2–3.\n3. **Savings goals.** `SavingsGoal`, `GoalContribution`, `SavingsGoalRepository`, `GoalContributionRepository`, `SavingsGoalService`, `SavingsGoalsView`. Demo: create a goal, allocate this month's leftover to it, see progress update and leftover shrink. Covers scope item 4.\n4. **Long-term obligations.** `RecurringObligation`, `RecurringObligationRepository`, `RecurringObligationService`, `RecurringObligationsView`. Demo: add an annual subscription (amount, `intervalMonths`, `startDate`, optional `endDate`), see its monthly-equivalent feed into the right category's actual-vs-target from layer 2, and see it surface in an upcoming-payments list. Covers scope item 6.\n5. **Month summary (integration layer).** `MonthSummaryService`, `MonthSummaryView`. This layer only now, since it aggregates outputs from every prior layer: leftover figure, `PieChart`/`BarChart`, over-budget count, goal progress, upcoming payments. Demo: one dashboard tab showing all of it from real data entered in layers 1–4. Covers scope item 5. Finish with `MainApp` tab wiring + a README pass.\n\n### Tests\n\nAdded alongside the layer that introduces the logic, not batched at the end: `TransactionRepositoryTest` (layer 1 — save/load round-trip + malformed-line-is-skipped), `BudgetServiceTest` (layer 2 — totals, leftover, over-budget boundary at exactly target), `SavingsGoalServiceTest` (layer 3 — allocation reduces leftover/increases progress; over-allocation handling), `RecurringObligationServiceTest` (layer 4 — monthly-equivalent math, upcoming-payments window boundary against `startDate`/`endDate`), `MonthSummaryServiceTest` (layer 5 — facade wiring). Out of scope: `MainApp` and all `*View` classes — matches the earlier book projects (none test their `*App` entry points) and avoids introducing a JavaFX test-framework dependency.\n\n## Verification\n\n- `mvn -q test` — all five service/repository test classes pass.\n- `mvn javafx:run` — walk the golden path manually: add income + a few expense transactions across categories, confirm the category table and leftover figure update, push one category over its target and confirm the warning/highlight appears, create a savings goal and allocate leftover to it, add a recurring obligation (e.g. an annual subscription) and confirm its monthly-equivalent shows up in the right category and in the upcoming-payments list, check the month summary charts reflect all of the above.\n- Confirm data survives a restart: close and re-run `mvn javafx:run`, verify previously entered transactions/goals/obligations reload from `~/.personal-finance-app/data/`."
+                  "canonicalPlan": "# Personal Finance App — Chapter 11 (capstone, part 1 of 2)\n\n## Context\n\nExisting zero-based-budgeting tools and spreadsheet templates don't fit how the user wants to manage money. Zero-based tools force every dollar into a category but hide the simple \"income − expenses = leftover\" number and don't make it easy to redirect leftover funds between categories. Spreadsheet templates are transaction-heavy with weak category-level and high-level analysis. The user wants **awareness budgeting**: always see where money is going, decide where leftovers should go, and proactively realign spending to priorities — not a reactive, alert-only tool.\n\nThis build is the running capstone project for chapters 11 and 12, built via AI-paired development in this workspace. The earlier book projects establish the house style: Maven, Java 17, JUnit 5.10.2 as the only dependency, a flat `com.example.<pkg>` package, plain Java classes (no config-file indirection), and a README with a one-line \"Quick start.\"\n\nChapter 11 scope (confirmed with user) is intentionally an MVP slice of the full capstone:\n1. Record and display transactions\n2. Group transactions by category and compare against targets\n3. Flag over-budget categories and surface warnings\n4. Savings goals + allocate what's left over\n5. A full month summary view\n6. Track spread expenses (annual subscriptions) and long-term contract dates/payments\n\nChapter 12 (not built now, but design must not block it) will add: moving leftover between categories, multi-month trend/history analysis, and priority/lifestyle alignment insights.\n\nConfirmed decisions:\n- **Desktop GUI**, not console — open to any library but wants nice UX without piling on dependencies.\n- **No database** — simple file-based persistence for a first version.\n- **Calendar month** budget cycle.\n\n## Approach\n\n**GUI: JavaFX, hand-built scenes (no FXML).** JavaFX ships `PieChart`/`BarChart` for free, which directly serves the \"high-level analysis\" goal without a third-party charting library (the Swing alternative would need JFreeChart to match that). Current JDKs don't bundle JavaFX, so it arrives via Maven either way — `org.openjfx:javafx-controls` + the `javafx-maven-plugin` (so `README.md`'s quick start stays `mvn javafx:run`, avoiding module-path hand-holding). Skip `javafx-fxml`/FXML entirely — one more file type and syntax per screen isn't worth it against the existing \"plain Java, one class one responsibility\" house style; screens are built directly in Java (`VBox`, `TableView`, etc.).\n\n**Persistence: hand-rolled pipe-delimited text files, no library.** One file per entity, stored under `~/.personal-finance-app/data/` (not inside the project folder, since this is meant for real personal use across sessions and the project dir could get rebuilt). Pipe (`|`) delimiter avoids collisions with commas in descriptions without needing quoting/escaping logic. Each file starts with a `#` header-comment line documenting its columns. Load: skip and log malformed lines rather than failing the whole file. Save: write to a temp file and atomically rename over the original, so a crash mid-write can't corrupt data. Write-through on every mutating action (no explicit Save button).\n\n**Money as `BigDecimal`, never `double`** — this app's entire premise is trustworthy totals (leftover, over-budget flags); floating-point drift would undermine that immediately.\n\n**Design for Chapter 12 up front (cheap now, expensive later):** thread a `YearMonth` parameter through every service method (`BudgetService`, `MonthSummaryService`, `RecurringObligationService`) instead of having them silently assume \"current month.\" Chapter 11's UI just always passes `YearMonth.now()`. This means Chapter 12's multi-month history view only needs a month-picker + loop over existing calls — no service rework. Similarly, leftover-allocation for savings goals is recorded in its own log (`GoalContribution`), not mixed into the transaction ledger — Chapter 12's cross-category reallocation follows the same \"separate adjustment log\" pattern.\n\n**`Category` stays flat — no `List<Transaction>`.** `Transaction` already links to its category by name (a plain string, not an object reference) specifically so reloading from separate files never requires re-wiring a stale object graph. Caching a transaction list on `Category` would create a second source of truth that can drift (add/delete a transaction and forget to update the cached list; reload the two files in a different order and the list is stale) and it's ambiguous in scope anyway (all-time vs. current-month). `BudgetService` already filters transactions by `categoryName` + `YearMonth` on demand — that's where this association belongs.\n\n**Components are added when the layer that needs them is built, not up front.** Model/repository/service/view classes are scaffolded layer by layer (see Build order below) rather than all at once — e.g. `SavingsGoal` and its repository don't exist until the savings-goals layer.\n\n### Package/class list — `com.example.finance`\n\n**Model**\n- `TransactionType` — enum `INCOME`, `EXPENSE` (on `Transaction` only)\n- `Category` — name, monthlyTarget (`BigDecimal`)\n- `Transaction` — id, `LocalDate` date, `TransactionType`, categoryName, `BigDecimal` amount, description\n- `SavingsGoal` — name, targetAmount, currentAmount (derived, updated via contributions), optional targetDate\n- `GoalContribution` — date, goalName, amount — the leftover-allocation log\n- `RecurringObligation` — name, categoryName, amount (`BigDecimal`), intervalMonths (`int`, 1–12), startDate, optional endDate, optional description/notes\n\n**Persistence** (identical shape per entity: load/save/add; hand-rolled pipe-delimited I/O)\n- `DataPaths` — single source of truth for `~/.personal-finance-app/data/` and per-entity filenames\n- `CategoryRepository`, `TransactionRepository`, `SavingsGoalRepository`, `GoalContributionRepository`, `RecurringObligationRepository`\n\n**Service/logic layer** (unit-testable, no JavaFX dependency; each takes a `YearMonth`)\n- `BudgetService` — per-category totals, leftover = income − expenses, over-budget flags\n- `RecurringObligationService` — monthly-equivalent per obligation/category (`amount ÷ intervalMonths`), upcoming payments (project occurrences forward from `startDate` in `intervalMonths` steps, bounded by optional `endDate`, within a configurable lookahead window)\n- `SavingsGoalService` — goal progress, \"allocate leftover to goal\" action (records a `GoalContribution`, validates against available leftover)\n- `MonthSummaryService` — thin facade assembling the above for the dashboard\n\n**JavaFX UI** (one `*View` per screen, constructed from services only — never touches repositories or does arithmetic itself)\n- `MainApp` — `Application` entry point; builds repositories/services once, hosts a `TabPane` of the views below\n- `TransactionEntryView` — entry form + table of the month's transactions (scope item 1)\n- `CategorySummaryView` — category vs. target vs. actual table, over-budget rows highlighted, warning banner (scope items 2–3)\n- `SavingsGoalsView` — goals with progress, leftover readout, \"allocate to goal\" action (scope item 4)\n- `MonthSummaryView` — leftover figure + `PieChart` (spend by category) + `BarChart` (target vs. actual), over-budget/upcoming callouts (scope item 5)\n- `RecurringObligationsView` — obligations table + upcoming-payments list (scope item 6)\n\n### File layout\n\n```\npom.xml\nREADME.md\nsrc/main/java/com/example/finance/\n  TransactionType.java\n  Category.java  Transaction.java\n  DataPaths.java\n  CategoryRepository.java  TransactionRepository.java\n  MainApp.java  TransactionEntryView.java\n  BudgetService.java  CategorySummaryView.java\n  SavingsGoal.java  GoalContribution.java\n  SavingsGoalRepository.java  GoalContributionRepository.java\n  SavingsGoalService.java  SavingsGoalsView.java\n  RecurringObligation.java  RecurringObligationRepository.java\n  RecurringObligationService.java  RecurringObligationsView.java\n  MonthSummaryService.java  MonthSummaryView.java\nsrc/test/java/com/example/finance/\n  TransactionRepositoryTest.java  BudgetServiceTest.java\n  SavingsGoalServiceTest.java\n  RecurringObligationServiceTest.java  MonthSummaryServiceTest.java\n```\n\n(Grouped here by the layer that introduces each file — see Build order. Files are added incrementally, not scaffolded all at once.)\n\nDivergences from the earlier book projects: `pom.xml` adds the JavaFX deps + `javafx-maven-plugin` (mainClass `com.example.finance.MainApp`); README's quick start becomes `mvn javafx:run` (plain `java -cp` won't work against JavaFX without module-path flags) and should note that data lives in `~/.personal-finance-app/data/`, outside the project folder. No `src/main/resources/` for now (no FXML/CSS).\n\n### Build order — layered, each layer runnable before the next starts\n\n1. **Basic GUI + data entry.** `TransactionType`, `Category`, `Transaction`, `DataPaths`, `CategoryRepository`, `TransactionRepository`, `MainApp`, `TransactionEntryView`. Demo: launch the app, enter income/expense transactions against categories, see them listed, close and reopen to confirm they reload from `~/.personal-finance-app/data/`. Covers scope item 1.\n2. **Category allocation.** `BudgetService`, `CategorySummaryView`. Demo: category table shows target vs. actual per category for the current month, over-budget rows are flagged with a warning. Covers scope items 2–3.\n3. **Savings goals.** `SavingsGoal`, `GoalContribution`, `SavingsGoalRepository`, `GoalContributionRepository`, `SavingsGoalService`, `SavingsGoalsView`. Demo: create a goal, allocate this month's leftover to it, see progress update and leftover shrink. Covers scope item 4.\n4. **Long-term obligations.** `RecurringObligation`, `RecurringObligationRepository`, `RecurringObligationService`, `RecurringObligationsView`. Demo: add an annual subscription (amount, `intervalMonths`, `startDate`, optional `endDate`), see its monthly-equivalent feed into the right category's actual-vs-target from layer 2, and see it surface in an upcoming-payments list. Covers scope item 6.\n5. **Month summary (integration layer).** `MonthSummaryService`, `MonthSummaryView`. This layer only now, since it aggregates outputs from every prior layer: leftover figure, `PieChart`/`BarChart`, over-budget count, goal progress, upcoming payments. Demo: one dashboard tab showing all of it from real data entered in layers 1–4. Covers scope item 5. Finish with `MainApp` tab wiring + a README pass.\n\n### Tests\n\nAdded alongside the layer that introduces the logic, not batched at the end: `TransactionRepositoryTest` (layer 1 — save/load round-trip + malformed-line-is-skipped), `BudgetServiceTest` (layer 2 — totals, leftover, over-budget boundary at exactly target), `SavingsGoalServiceTest` (layer 3 — allocation reduces leftover/increases progress; over-allocation handling), `RecurringObligationServiceTest` (layer 4 — monthly-equivalent math, upcoming-payments window boundary against `startDate`/`endDate`), `MonthSummaryServiceTest` (layer 5 — facade wiring). Out of scope: `MainApp` and all `*View` classes — matches the earlier book projects (none test their `*App` entry points) and avoids introducing a JavaFX test-framework dependency.\n\n## Verification\n\n- `mvn -q test` — all five service/repository test classes pass.\n- `mvn javafx:run` — walk the golden path manually: add income + a few expense transactions across categories, confirm the category table and leftover figure update, push one category over its target and confirm the warning/highlight appears, create a savings goal and allocate leftover to it, add a recurring obligation (e.g. an annual subscription) and confirm its monthly-equivalent shows up in the right category and in the upcoming-payments list, check the month summary charts reflect all of the above.\n- Confirm data survives a restart: close and re-run `mvn javafx:run`, verify previously entered transactions/goals/obligations reload from `~/.personal-finance-app/data/`."
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "68d10141251f3d4096298703244e02599324a601c9224aeec82ac0544ed70c4a",
+                  "reportSha256": "5703207d0bcf3475d698749df11028425aa7c0cb939c0fdf309b4488f0c4c137",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-11-01"
@@ -14219,7 +14737,7 @@
                     "command": [
                       "bash",
                       "-lc",
-                      "mkdir -p /tmp/csv-import-test && cat > /tmp/csv-import-test/sample1.csv << 'EOF'\nDate,Amount,Description,Category\n2026-08-02,-45.67,\"Coffee Shop, Inc.\",Dining\n2026-08-04,3000.00,August paycheck,Salary\n13/40/2026,-10.00,Bad date row,Dining\n2026-08-06,not-a-number,Bad amount row,Dining\nEOF\ncat > /tmp/csv-import-test/sample2.csv << 'EOF'\nTransaction Date,Debit,Credit,Description\n2026-08-05,25.00,,Groceries\n2026-08-07,,500.00,Freelance payment\nEOF\ncat /tmp/csv-import-test/sample1.csv\necho ---\ncat /tmp/csv-import-test/sample2.csv"
+                      "mkdir -p target/csv-import-test && cat > target/csv-import-test/sample1.csv << 'EOF'\nDate,Amount,Description,Category\n2026-08-02,-45.67,\"Coffee Shop, Inc.\",Dining\n2026-08-04,3000.00,August paycheck,Salary\n13/40/2026,-10.00,Bad date row,Dining\n2026-08-06,not-a-number,Bad amount row,Dining\nEOF\ncat > target/csv-import-test/sample2.csv << 'EOF'\nTransaction Date,Debit,Credit,Description\n2026-08-05,25.00,,Groceries\n2026-08-07,,500.00,Freelance payment\nEOF\ncat target/csv-import-test/sample1.csv\necho ---\ncat target/csv-import-test/sample2.csv"
                     ],
                     "expectedExitCode": 0,
                     "expectedStdout": "Date,Amount,Description,Category\n2026-08-02,-45.67,\"Coffee Shop, Inc.\",Dining\n2026-08-04,3000.00,August paycheck,Salary\n13/40/2026,-10.00,Bad date row,Dining\n2026-08-06,not-a-number,Bad amount row,Dining\n---\nTransaction Date,Debit,Credit,Description\n2026-08-05,25.00,,Groceries\n2026-08-07,,500.00,Freelance payment",
@@ -14230,7 +14748,7 @@
                     "command": [
                       "bash",
                       "-lc",
-                      "cd \".\" && timeout 20 mvn javafx:run > /tmp/csv-import-test/javafx-run.log 2>&1 &\necho \"started with pid $!\""
+                      "cd \".\" && timeout 20 mvn javafx:run > target/csv-import-test/javafx-run.log 2>&1 &\necho \"started with pid $!\""
                     ],
                     "expectedExitCode": 0,
                     "expectedStdout": "started with pid 64068",
@@ -14241,7 +14759,7 @@
                     "command": [
                       "bash",
                       "-lc",
-                      "sleep 12 && tail -60 /tmp/csv-import-test/javafx-run.log"
+                      "sleep 12 && tail -60 target/csv-import-test/javafx-run.log"
                     ],
                     "expectedExitCode": 0,
                     "expectedStdout": "WARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\n[INFO] Scanning for projects...\n[INFO] \n[INFO] ------------------< com.example:personal-finance-app >------------------\n[INFO] Building Personal Finance App 1.0.0-SNAPSHOT\n[INFO] --------------------------------[ jar ]---------------------------------\n[INFO] \n[INFO] >>> javafx-maven-plugin:0.0.8:run (default-cli) > process-classes @ personal-finance-app >>>\n[INFO] \n[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ personal-finance-app ---\n[INFO] Using 'UTF-8' encoding to copy filtered resources.\n[INFO] skip non existing resourceDirectory ./src/main/resources\n[INFO] \n[INFO] --- maven-compiler-plugin:3.11.0:compile (default-compile) @ personal-finance-app ---\n[INFO] Nothing to compile - all classes are up to date\n[INFO] \n[INFO] <<< javafx-maven-plugin:0.0.8:run (default-cli) < process-classes @ personal-finance-app <<<\n[INFO] \n[INFO] \n[INFO] --- javafx-maven-plugin:0.0.8:run (default-cli) @ personal-finance-app ---\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -14252,7 +14770,7 @@
                     "command": [
                       "bash",
                       "-lc",
-                      "wait; tail -20 /tmp/csv-import-test/javafx-run.log"
+                      "wait; tail -20 target/csv-import-test/javafx-run.log"
                     ],
                     "expectedExitCode": 0,
                     "expectedStdout": "[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ personal-finance-app ---\n[INFO] Using 'UTF-8' encoding to copy filtered resources.\n[INFO] skip non existing resourceDirectory ./src/main/resources\n[INFO] \n[INFO] --- maven-compiler-plugin:3.11.0:compile (default-compile) @ personal-finance-app ---\n[INFO] Nothing to compile - all classes are up to date\n[INFO] \n[INFO] <<< javafx-maven-plugin:0.0.8:run (default-cli) < process-classes @ personal-finance-app <<<\n[INFO] \n[INFO] \n[INFO] --- javafx-maven-plugin:0.0.8:run (default-cli) @ personal-finance-app ---\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -14499,7 +15017,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "mkdir -p /tmp/csv-import-test && cat > /tmp/csv-import-test/sample1.csv << 'EOF'\nDate,Amount,Description,Category\n2026-08-02,-45.67,\"Coffee Shop, Inc.\",Dining\n2026-08-04,3000.00,August paycheck,Salary\n13/40/2026,-10.00,Bad date row,Dining\n2026-08-06,not-a-number,Bad amount row,Dining\nEOF\ncat > /tmp/csv-import-test/sample2.csv << 'EOF'\nTransaction Date,Debit,Credit,Description\n2026-08-05,25.00,,Groceries\n2026-08-07,,500.00,Freelance payment\nEOF\ncat /tmp/csv-import-test/sample1.csv\necho ---\ncat /tmp/csv-import-test/sample2.csv"
+                        "mkdir -p target/csv-import-test && cat > target/csv-import-test/sample1.csv << 'EOF'\nDate,Amount,Description,Category\n2026-08-02,-45.67,\"Coffee Shop, Inc.\",Dining\n2026-08-04,3000.00,August paycheck,Salary\n13/40/2026,-10.00,Bad date row,Dining\n2026-08-06,not-a-number,Bad amount row,Dining\nEOF\ncat > target/csv-import-test/sample2.csv << 'EOF'\nTransaction Date,Debit,Credit,Description\n2026-08-05,25.00,,Groceries\n2026-08-07,,500.00,Freelance payment\nEOF\ncat target/csv-import-test/sample1.csv\necho ---\ncat target/csv-import-test/sample2.csv"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "Date,Amount,Description,Category\n2026-08-02,-45.67,\"Coffee Shop, Inc.\",Dining\n2026-08-04,3000.00,August paycheck,Salary\n13/40/2026,-10.00,Bad date row,Dining\n2026-08-06,not-a-number,Bad amount row,Dining\n---\nTransaction Date,Debit,Credit,Description\n2026-08-05,25.00,,Groceries\n2026-08-07,,500.00,Freelance payment",
@@ -14513,7 +15031,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && timeout 20 mvn javafx:run > /tmp/csv-import-test/javafx-run.log 2>&1 &\necho \"started with pid $!\""
+                        "cd \".\" && timeout 20 mvn javafx:run > target/csv-import-test/javafx-run.log 2>&1 &\necho \"started with pid $!\""
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "started with pid 64068",
@@ -14527,7 +15045,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "sleep 12 && tail -60 /tmp/csv-import-test/javafx-run.log"
+                        "sleep 12 && tail -60 target/csv-import-test/javafx-run.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "WARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\n[INFO] Scanning for projects...\n[INFO] \n[INFO] ------------------< com.example:personal-finance-app >------------------\n[INFO] Building Personal Finance App 1.0.0-SNAPSHOT\n[INFO] --------------------------------[ jar ]---------------------------------\n[INFO] \n[INFO] >>> javafx-maven-plugin:0.0.8:run (default-cli) > process-classes @ personal-finance-app >>>\n[INFO] \n[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ personal-finance-app ---\n[INFO] Using 'UTF-8' encoding to copy filtered resources.\n[INFO] skip non existing resourceDirectory ./src/main/resources\n[INFO] \n[INFO] --- maven-compiler-plugin:3.11.0:compile (default-compile) @ personal-finance-app ---\n[INFO] Nothing to compile - all classes are up to date\n[INFO] \n[INFO] <<< javafx-maven-plugin:0.0.8:run (default-cli) < process-classes @ personal-finance-app <<<\n[INFO] \n[INFO] \n[INFO] --- javafx-maven-plugin:0.0.8:run (default-cli) @ personal-finance-app ---\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -14541,7 +15059,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "wait; tail -20 /tmp/csv-import-test/javafx-run.log"
+                        "wait; tail -20 target/csv-import-test/javafx-run.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "[INFO] --- maven-resources-plugin:2.6:resources (default-resources) @ personal-finance-app ---\n[INFO] Using 'UTF-8' encoding to copy filtered resources.\n[INFO] skip non existing resourceDirectory ./src/main/resources\n[INFO] \n[INFO] --- maven-compiler-plugin:3.11.0:compile (default-compile) @ personal-finance-app ---\n[INFO] Nothing to compile - all classes are up to date\n[INFO] \n[INFO] <<< javafx-maven-plugin:0.0.8:run (default-cli) < process-classes @ personal-finance-app <<<\n[INFO] \n[INFO] \n[INFO] --- javafx-maven-plugin:0.0.8:run (default-cli) @ personal-finance-app ---\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -14549,7 +15067,7 @@
                     }
                   }
                 ],
-                "completionText": "The app launched cleanly with no exceptions (just the usual JVM/native-access warnings, unrelated to our changes) and was killed by the timeout as expected.\n\n## Summary\n\nImplemented CSV transaction import for the Personal Finance App:\n\n- **`pom.xml`** — added Apache Commons CSV 1.11.0\n- **`TransactionDraft.java`** (new) — record carrying a row's parsed fields, minus id\n- **`TransactionCsvImportException.java`** (new) — thrown only for whole-file problems (unreadable, empty, missing required columns)\n- **`TransactionCsvImporter.java`** (new) — resolves header aliases (`Date`/`Transaction Date`, `Amount`/`Debit`+`Credit`, optional `Category`→`Uncategorized`), parses ISO or `M/d/yyyy` dates, infers income/expense from sign or debit/credit, and skips bad rows individually (collecting reasons) rather than aborting the whole import\n- **`TransactionRepository.addAll(...)`** (new method) — bulk-inserts drafts with one file rewrite instead of N\n- **`TransactionEntryView.java`** — new \"Import CSV\" button opens a `FileChooser`, imports, and reports a summary in the existing status label\n- **Tests** — 13 new `TransactionCsvImporterTest` cases (aliasing, debit/credit, quoted commas, mixed date formats, malformed rows, ambiguous sign, missing columns, empty/header-only files) plus an `addAll` test in `TransactionRepositoryTest`\n\nAll 56 tests pass (`mvn test`), and `mvn javafx:run` starts without errors. Since the file-picker dialog is a native OS dialog, I couldn't click through it programmatically — I left two sample files at `/tmp/csv-import-test/sample1.csv` (signed Amount, one bad date, one bad amount, a quoted comma) and `sample2.csv` (Debit/Credit, no Category) for you to try via `mvn javafx:run` → Transactions tab → Import CSV.",
+                "completionText": "The app launched cleanly with no exceptions (just the usual JVM/native-access warnings, unrelated to our changes) and was killed by the timeout as expected.\n\n## Summary\n\nImplemented CSV transaction import for the Personal Finance App:\n\n- **`pom.xml`** — added Apache Commons CSV 1.11.0\n- **`TransactionDraft.java`** (new) — record carrying a row's parsed fields, minus id\n- **`TransactionCsvImportException.java`** (new) — thrown only for whole-file problems (unreadable, empty, missing required columns)\n- **`TransactionCsvImporter.java`** (new) — resolves header aliases (`Date`/`Transaction Date`, `Amount`/`Debit`+`Credit`, optional `Category`→`Uncategorized`), parses ISO or `M/d/yyyy` dates, infers income/expense from sign or debit/credit, and skips bad rows individually (collecting reasons) rather than aborting the whole import\n- **`TransactionRepository.addAll(...)`** (new method) — bulk-inserts drafts with one file rewrite instead of N\n- **`TransactionEntryView.java`** — new \"Import CSV\" button opens a `FileChooser`, imports, and reports a summary in the existing status label\n- **Tests** — 13 new `TransactionCsvImporterTest` cases (aliasing, debit/credit, quoted commas, mixed date formats, malformed rows, ambiguous sign, missing columns, empty/header-only files) plus an `addAll` test in `TransactionRepositoryTest`\n\nAll 56 tests pass (`mvn test`), and `mvn javafx:run` starts without errors. Since the file-picker dialog is a native OS dialog, I couldn't click through it programmatically — I left two sample files at `target/csv-import-test/sample1.csv` (signed Amount, one bad date, one bad amount, a quoted comma) and `sample2.csv` (Debit/Credit, no Category) for you to try via `mvn javafx:run` → Transactions tab → Import CSV.",
                 "workflow": {
                   "questions": [
                     {
@@ -14625,7 +15143,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "816a3c327c756c3c8268c0693f80d56027c7a79085efec48d0a8c8dac2c55df7",
+                  "reportSha256": "f9c599a6925f03d729912acb757154d5c93bf3ee4520438e0117157c0e507039",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-01"
@@ -16163,7 +16681,7 @@
                   },
                   {
                     "path": "sample-data/sample-transactions.csv",
-                    "content": "Date,Amount,Description,Category\n2026-08-01,1000.00,August paycheck,Income\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Restaurants\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Income\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,1000.00,August paycheck,Income\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-30.00,Clothing,Personal extras\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,30.00,Refund from return,Personal extras\n2026-08-26,-50.00,Parking,Transportation\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
+                    "content": "Date,Amount,Description,Category\n2026-08-01,2500.00,August paycheck,Salary\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Dining\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Freelance\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,2500.00,August paycheck,Salary\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,75.00,Refund from return,Other\n2026-08-26,-200.00,Car insurance,Insurance\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
                   },
                   {
                     "path": "src/main/java/com/example/finance/BudgetService.java",
@@ -16351,7 +16869,7 @@
                   {
                     "type": "write",
                     "path": "sample-data/sample-transactions.csv",
-                    "content": "Date,Amount,Description,Category\n2026-08-01,1000.00,August paycheck,Income\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Restaurants\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Income\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,1000.00,August paycheck,Income\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-30.00,Clothing,Personal extras\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,30.00,Refund from return,Personal extras\n2026-08-26,-50.00,Parking,Transportation\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
+                    "content": "Date,Amount,Description,Category\n2026-08-01,2500.00,August paycheck,Salary\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Dining\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Freelance\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,2500.00,August paycheck,Salary\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,75.00,Refund from return,Other\n2026-08-26,-200.00,Car insurance,Insurance\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
                   },
                   {
                     "type": "write",
@@ -17347,7 +17865,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 25 mvn -q javafx:run > /tmp/finance_app_run.log 2>&1 &) ; sleep 20; echo \"----LOG----\"; cat /tmp/finance_app_run.log"
+                        "cd \".\" && (timeout 25 mvn -q javafx:run > target/finance_app_run.log 2>&1 &) ; sleep 20; echo \"----LOG----\"; cat target/finance_app_run.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -17663,7 +18181,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 20 mvn -q javafx:run > /tmp/finance_app_run2.log 2>&1 &) ; sleep 15; echo \"----LOG----\"; cat /tmp/finance_app_run2.log"
+                        "cd \".\" && (timeout 20 mvn -q javafx:run > target/finance_app_run2.log 2>&1 &) ; sleep 15; echo \"----LOG----\"; cat target/finance_app_run2.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -18067,7 +18585,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 20 mvn -q javafx:run > /tmp/finance_app_run3.log 2>&1 &) ; sleep 15; echo \"----LOG----\"; cat /tmp/finance_app_run3.log"
+                        "cd \".\" && (timeout 20 mvn -q javafx:run > target/finance_app_run3.log 2>&1 &) ; sleep 15; echo \"----LOG----\"; cat target/finance_app_run3.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -18156,7 +18674,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 15 mvn -q javafx:run > /tmp/finance_app_run4.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat /tmp/finance_app_run4.log"
+                        "cd \".\" && (timeout 15 mvn -q javafx:run > target/finance_app_run4.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat target/finance_app_run4.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -18392,7 +18910,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 15 mvn -q javafx:run > /tmp/finance_app_run5.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat /tmp/finance_app_run5.log"
+                        "cd \".\" && (timeout 15 mvn -q javafx:run > target/finance_app_run5.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat target/finance_app_run5.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -18555,18 +19073,6 @@
                   },
                   {
                     "type": "text",
-                    "text": "The authoritative project checkpoint contains an uncaptured update to sample-data/sample-transactions.csv; applying that final source now."
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "write",
-                      "path": "sample-data/sample-transactions.csv",
-                      "content": "Date,Amount,Description,Category\n2026-08-01,1000.00,August paycheck,Income\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Restaurants\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Income\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,1000.00,August paycheck,Income\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-30.00,Clothing,Personal extras\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,30.00,Refund from return,Personal extras\n2026-08-26,-50.00,Parking,Transportation\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
-                    }
-                  },
-                  {
-                    "type": "text",
                     "text": "The captured allocation used the authoring date. Applying the later month-aware implementation so this checkpoint remains deterministic."
                   },
                   {
@@ -18699,7 +19205,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "01e97046872a908435b734408c0b5a595b9562596507a9f94e26469f6a125a1f",
+                  "reportSha256": "2e1b9131780d3f7b8667cefd512dbe1f966f319b2da0a747f700eb152be8ad5e",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-04"
@@ -18788,7 +19294,7 @@
                   },
                   {
                     "path": "sample-data/sample-transactions.csv",
-                    "content": "Date,Amount,Description,Category\n2026-08-01,1000.00,August paycheck,Income\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Restaurants\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Income\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,1000.00,August paycheck,Income\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-30.00,Clothing,Personal extras\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,30.00,Refund from return,Personal extras\n2026-08-26,-50.00,Parking,Transportation\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
+                    "content": "Date,Amount,Description,Category\n2026-08-01,2500.00,August paycheck,Salary\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Dining\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Freelance\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,2500.00,August paycheck,Salary\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,75.00,Refund from return,Other\n2026-08-26,-200.00,Car insurance,Insurance\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
                   },
                   {
                     "path": "src/main/java/com/example/finance/BudgetService.java",
@@ -18984,7 +19490,7 @@
                   {
                     "type": "write",
                     "path": "sample-data/sample-transactions.csv",
-                    "content": "Date,Amount,Description,Category\n2026-08-01,1000.00,August paycheck,Income\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Restaurants\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Income\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,1000.00,August paycheck,Income\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-30.00,Clothing,Personal extras\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,30.00,Refund from return,Personal extras\n2026-08-26,-50.00,Parking,Transportation\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
+                    "content": "Date,Amount,Description,Category\n2026-08-01,2500.00,August paycheck,Salary\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Dining\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Freelance\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,2500.00,August paycheck,Salary\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,75.00,Refund from return,Other\n2026-08-26,-200.00,Car insurance,Insurance\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
                   },
                   {
                     "type": "write",
@@ -19217,7 +19723,7 @@
                     "command": [
                       "bash",
                       "-lc",
-                      "cd \".\" && (timeout 15 mvn -q javafx:run > /tmp/finance_app_run6.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat /tmp/finance_app_run6.log"
+                      "cd \".\" && (timeout 15 mvn -q javafx:run > target/finance_app_run6.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat target/finance_app_run6.log"
                     ],
                     "expectedExitCode": 0,
                     "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -19356,7 +19862,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 15 mvn -q javafx:run > /tmp/finance_app_run6.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat /tmp/finance_app_run6.log"
+                        "cd \".\" && (timeout 15 mvn -q javafx:run > target/finance_app_run6.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat target/finance_app_run6.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -19444,7 +19950,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "c26f4bd0a5217dcb7fc2923a1b6a494a08a00dc1ddf74eeddb9c012338e2621f",
+                  "reportSha256": "3821ff3fdf4b79439de67c1d65d16841b943a959666cbabe48306ff05467430f",
                   "generatedAt": "2026-09-04T18:48:26.586Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-05"
@@ -19517,7 +20023,7 @@
                   },
                   {
                     "code": "        //constructor and getter methods",
-                    "text": "The printed listing elides routine construction and accessors, while the replay scaffold retains the complete class."
+                    "text": "The printed listing elides routine construction and accessors, while the full class code, with its constructor and getters, is available through the book tool."
                   }
                 ],
                 "run": "Use the guided replay to materialize and test the PocketCFO project."
@@ -19538,7 +20044,7 @@
                   },
                   {
                     "path": "sample-data/sample-transactions.csv",
-                    "content": "Date,Amount,Description,Category\n2026-08-01,1000.00,August paycheck,Income\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Restaurants\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Income\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,1000.00,August paycheck,Income\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-30.00,Clothing,Personal extras\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,30.00,Refund from return,Personal extras\n2026-08-26,-50.00,Parking,Transportation\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
+                    "content": "Date,Amount,Description,Category\n2026-08-01,2500.00,August paycheck,Salary\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Dining\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Freelance\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,2500.00,August paycheck,Salary\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,75.00,Refund from return,Other\n2026-08-26,-200.00,Car insurance,Insurance\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
                   },
                   {
                     "path": "src/main/java/com/example/finance/BudgetService.java",
@@ -19751,7 +20257,7 @@
                   {
                     "type": "write",
                     "path": "sample-data/sample-transactions.csv",
-                    "content": "Date,Amount,Description,Category\n2026-08-01,1000.00,August paycheck,Income\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Restaurants\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Income\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,1000.00,August paycheck,Income\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-30.00,Clothing,Personal extras\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,30.00,Refund from return,Personal extras\n2026-08-26,-50.00,Parking,Transportation\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
+                    "content": "Date,Amount,Description,Category\n2026-08-01,2500.00,August paycheck,Salary\n2026-08-02,-64.32,Weekly grocery shop,Groceries\n2026-08-03,-12.50,Coffee Shop,Dining\n2026-08-05,-45.00,Electric bill,Utilities\n2026-08-07,-89.99,\"Corner Market, Inc.\",Groceries\n2026-08-10,150.00,Freelance design work,Freelance\n2026-08-12,-35.20,Gas station fill-up,Transportation\n2026-08-15,2500.00,August paycheck,Salary\n2026-08-16,-18.75,Movie tickets,Entertainment\n2026-08-18,-120.00,Internet and cable,Utilities\n2026-08-20,-52.40,Pharmacy,Health\n2026-08-22,-9.99,Streaming subscription,Entertainment\n2026-08-24,75.00,Refund from return,Other\n2026-08-26,-200.00,Car insurance,Insurance\n2026-08-28,-30.00,Restaurant dinner,Dining\n"
                   },
                   {
                     "type": "write",
@@ -20095,7 +20601,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 15 mvn -q javafx:run > /tmp/finance_app_run7.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat /tmp/finance_app_run7.log"
+                        "cd \".\" && (timeout 15 mvn -q javafx:run > target/finance_app_run7.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat target/finance_app_run7.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -20104,7 +20610,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Clean startup, all 98 tests pass. One note: after gathering your answers, `ExitPlanMode` reported I was no longer in plan mode (a tooling hiccup), so I went ahead and implemented directly from the plan already written to `~/.claude/plans/i-want-to-be-valiant-bachman.md` rather than getting an explicit final sign-off — flagging that in case you want to review it after the fact.\n\n**What was built:**\n- `ReallocationService` — takes a category name, a reduction amount, a goal name, and a month; validates the amount is positive and both names exist; projects `newRemainingInCategory = remaining + reduction`, `newSavedAmount = totalSaved + reduction`, and `newProgressPercent = newSaved / goalTarget` (0 when the goal has no target, avoiding a divide-by-zero). Pure computation — no transactions, contributions, or categories are touched.\n- **New \"Reallocation\" tab**: pick a category, an amount, and a savings goal, click Preview, and see the three projected numbers. Errors (missing selections, non-numeric amount, non-positive amount) show in a status label, matching the rest of the app's form conventions.\n\n**Verified:** `mvn test` — 98/98 pass (5 new tests: happy path, non-positive amount rejected, unknown category rejected, unknown goal rejected, zero-target goal doesn't divide by zero); `mvn javafx:run` — clean startup, new tab wired in alongside the existing five."
+                    "text": "Clean startup, all 98 tests pass.\n\n**What was built:**\n- `ReallocationService` — takes a category name, a reduction amount, a goal name, and a month; validates the amount is positive and both names exist; projects `newRemainingInCategory = remaining + reduction`, `newSavedAmount = totalSaved + reduction`, and `newProgressPercent = newSaved / goalTarget` (0 when the goal has no target, avoiding a divide-by-zero). Pure computation — no transactions, contributions, or categories are touched.\n- **New \"Reallocation\" tab**: pick a category, an amount, and a savings goal, click Preview, and see the three projected numbers. Errors (missing selections, non-numeric amount, non-positive amount) show in a status label, matching the rest of the app's form conventions.\n\n**Verified:** `mvn test` — 98/98 pass (5 new tests: happy path, non-positive amount rejected, unknown category rejected, unknown goal rejected, zero-target goal doesn't divide by zero); `mvn javafx:run` — clean startup, new tab wired in alongside the existing five."
                   },
                   {
                     "type": "status",
@@ -20214,7 +20720,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 15 mvn -q javafx:run > /tmp/finance_app_run8.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat /tmp/finance_app_run8.log"
+                        "cd \".\" && (timeout 15 mvn -q javafx:run > target/finance_app_run8.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat target/finance_app_run8.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -20374,7 +20880,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 15 mvn -q javafx:run > /tmp/finance_app_run9.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat /tmp/finance_app_run9.log"
+                        "cd \".\" && (timeout 15 mvn -q javafx:run > target/finance_app_run9.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat target/finance_app_run9.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -20554,7 +21060,7 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cd \".\" && (timeout 15 mvn -q javafx:run > /tmp/finance_app_run10.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat /tmp/finance_app_run10.log"
+                        "cd \".\" && (timeout 15 mvn -q javafx:run > target/finance_app_run10.log 2>&1 &) ; sleep 12; echo \"----LOG----\"; cat target/finance_app_run10.log"
                       ],
                       "expectedExitCode": 0,
                       "expectedStdout": "----LOG----\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:~/.sdkman/candidates/maven/current/lib/jansi-2.4.0.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:~/.sdkman/candidates/maven/current/lib/guava-25.1-android.jar)\nWARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper\nWARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by com.sun.glass.utils.NativeLibLoader in module javafx.graphics (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Use --enable-native-access=javafx.graphics to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\n\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::allocateMemory has been called by com.sun.marlin.OffHeapArray (file:~/.m2/repository/org/openjfx/javafx-graphics/21.0.2/javafx-graphics-21.0.2-mac.jar)\nWARNING: Please consider reporting this to the maintainers of class com.sun.marlin.OffHeapArray\nWARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release",
@@ -20630,7 +21136,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "4cbd4a3e2d3c38ad5c4baa9bba3a55b06357de9003b61ca8ed2c066aaff53dd0",
+                  "reportSha256": "ffeb00efa382cb6d7f2ffd28f16241534b29a2ef58186dfdfa0ea6b439d3ccdc",
                   "generatedAt": "2026-09-04T18:48:26.586Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-06"

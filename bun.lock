@@ -5,7 +5,7 @@
     "": {
       "name": "aifirst",
       "dependencies": {
-        "@aifirst/content": "github:aifirstprogramming/aifirstcontent#v2.1.1",
+        "@aifirst/content": "github:aifirstprogramming/aifirstcontent#v2.2.0",
         "@opentui/core": "0.5.10",
         "diff": "9.0.0",
         "highlight.js": "11.12.0",
@@ -30,7 +30,7 @@
     },
   },
   "packages": {
-    "@aifirst/content": ["@aifirst/content@github:aifirstprogramming/aifirstcontent#1a890a1", {}, "aifirstprogramming-aifirstcontent-1a890a1", "sha512-S6/zcI1kRvC8EV0wqTFfpvQety11E+QS10ngGAoYN4KYNzJnGFNLlxZT7hysdPycgbeKZuyOFIrVh3AToIzcmw=="],
+    "@aifirst/content": ["@aifirst/content@github:aifirstprogramming/aifirstcontent#c8e9134", { "hasInstallScript": true }, "aifirstprogramming-aifirstcontent-c8e9134", "sha512-pRnpbi/h55gLN/ZMgql0vHJK99Yy/SGrdDZmCodEkVr7VzEecU/NSaxqVqeY5t3FylH9QNQcnxGDxWxhLOxrrA=="],
 
     "@opentui/core": ["@opentui/core@0.5.10", "", { "dependencies": { "bun-ffi-structs": "0.3.1", "diff": "9.0.0", "marked": "17.0.1", "string-width": "7.2.0", "strip-ansi": "7.1.2" }, "optionalDependencies": { "@opentui/core-darwin-arm64": "0.5.10", "@opentui/core-darwin-x64": "0.5.10", "@opentui/core-linux-arm64": "0.5.10", "@opentui/core-linux-arm64-musl": "0.5.10", "@opentui/core-linux-x64": "0.5.10", "@opentui/core-linux-x64-musl": "0.5.10", "@opentui/core-win32-arm64": "0.5.10", "@opentui/core-win32-x64": "0.5.10" }, "peerDependencies": { "web-tree-sitter": "0.25.10" } }, "sha512-C3a2UbmefeAjIxAgm4BqjuSxKT4oqutfvYFwVvUgMxmGRHkNbBc/s7sukV0JgwcxFcV3uMFrXxo+E+BQtvuOiw=="],
 
