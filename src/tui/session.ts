@@ -1006,7 +1006,7 @@ export class LearnTuiSession {
         // The book says to reach the next set of planning questions with the
         // right arrow (Claude Code's tabs); here Right takes the highlighted
         // answer and the next question follows (py 9.18).
-        if (options.rightSelects && key.name === "right" && !query) {
+        if (options.rightSelects && (key.name === "right" || key.sequence === "\u001b[C" || key.sequence === "\u001bOC") && !query) {
           key.preventDefault();
           key.stopPropagation();
           finish({ kind: "choice", key: choices[select.getSelectedIndex()]!.key });
