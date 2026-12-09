@@ -53,7 +53,7 @@ ${cliCommand} workspace <exercise-id-or-book-tag> --format json
 
 Use the returned \`path\` as the root for every relative replay path and as the
 working directory for replay commands. Ordinary \`${cliCommand} run\`, \`apply\`,
-\`next\`, and default \`diff\` already use this workspace. An explicit
+\`next --run\`, and default \`diff\` already use this workspace. An explicit
 learner-supplied \`--into\` still wins.
 
 ## The main flow
@@ -93,7 +93,8 @@ Never guess, and never hand them an exercise from a book they may not own.
 
 | Command | Use |
 | --- | --- |
-| \`${cliCommand} next --format json\` | Their next unfinished exercise, within their book. |
+| \`${cliCommand} next --format json\` | Their next unfinished exercise, within their book: prompt and code only. Writes, runs and records nothing. |
+| \`${cliCommand} next --run --format json\` | Write, run and record that next exercise, once the learner is ready. |
 | \`${cliCommand} run <id> --format json\` | Write it, run it, record it. The main one. |
 | \`${cliCommand} dependencies <id> --format json\` | List required packages and whether they are available. |
 | \`${cliCommand} show <id> --format json\` | Canonical prompt(s) and response(s); records nothing. |
@@ -151,9 +152,13 @@ When the hook reports an interactive planning workflow:
 stays there, so asking what is next later continues in that chapter rather than
 jumping back.
 
-**They ask what is next** ("where was I", "what should I do now")
-\`${cliCommand} next --format json\`. Show the prompt and let them try it themselves
-before revealing the book's answer.
+**They ask what is next** ("where was I", "what should I do now", "show me the next example")
+\`${cliCommand} next --format json\`. It only shows the exercise: nothing is written,
+run or recorded. Show the prompt and let them try it themselves before revealing
+the book's answer (the \`response\`). Only when they are ready to run it, run
+\`${cliCommand} run <stepId> --format json\` (the \`run\` field names the command), or
+\`${cliCommand} next --run --format json\`, then present the code, the
+\`Explanation:\` and the real output.
 
 **They name an exercise** ("show me py-2-06", "let's do chapter 2 exercise 6")
 \`${cliCommand} run <id> --format json\`, then present the output and the exercise's
@@ -193,7 +198,8 @@ The leading \`!\` runs it in their own shell and shows you the output.
   instead. The VS Code extension reads the same content library, which is why its
   explanation text matches yours. Answer follow-up questions freely; just do not
   replace the canonical text with a fresh paraphrase.
-- **Only \`run\` records progress.** \`show\` and \`apply\` deliberately do not.
+- **Only \`run\` (and \`next --run\`) records progress.** \`show\`, plain \`next\` and
+  \`apply\` deliberately do not.
   Reading a prompt or writing a file is not completing an exercise, and a ledger
   that claims otherwise is worthless to the learner.
 - **Report what actually happened.** If the program failed, say so and help them
@@ -293,11 +299,12 @@ Run \`${cliCommand} next --format json\`.
 If it reports \`"needsBookChoice": true\`, ask me which book I'm reading and set it
 with \`${cliCommand} book <tag>\` before going further.
 
-Present the exercise title and its first prompt. Let me attempt the prompt myself
-first — do not reveal the book's answer until I ask or I've tried. When I ask for it,
-run \`${cliCommand} run <id> --format json\`, which writes the code, runs it, and records
-the exercise. Present the code, then the exercise's \`Explanation:\`, then the real
-output it produced.
+That only shows the exercise: it writes, runs and records nothing. Present the
+exercise title and its first prompt. Let me attempt the prompt myself first — do not
+reveal the book's answer until I ask or I've tried. When I'm ready to run it, run
+\`${cliCommand} run <id> --format json\` (or \`${cliCommand} next --run --format json\`),
+which writes the code, runs it, and records the exercise. Present the code, then the
+exercise's \`Explanation:\`, then the real output it produced.
 `,
     },
     {

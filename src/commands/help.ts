@@ -19,7 +19,8 @@ export function help(): void {
   out(`    ${cyan("aifirst init")}              refresh optional AI tool integrations`);
   out(`    ${cyan("aifirst book")} ${dim("[py|java]")}      which book you're reading`);
   out(`    ${cyan("aifirst workspace")} ${dim("[id|book]")}  where exercise files are stored`);
-  out(`    ${cyan("aifirst next")}              show your next exercise`);
+  out(`    ${cyan("aifirst next")}              show your next exercise (writes nothing)`);
+  out(`    ${cyan("aifirst next --run")}        write it, run it, record it`);
   out(`    ${cyan("aifirst progress")}          how far you've got`);
   out();
   out(`  ${bold("Exercises")}`);

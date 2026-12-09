@@ -24,6 +24,13 @@ export function ensureWorkspace(content: Content, key: string): WorkspaceResolut
   return { key: normalizedKey, path, ...(book ? { book } : {}) };
 }
 
+/** Where a book's workspace is or would be, without creating it or saving it to config. */
+export function workspacePathFor(content: Content, example: Example): string {
+  const book = content.books.find((candidate) => candidate.id === example.bookId);
+  const key = book?.tag ?? example.bookId;
+  return resolvePath(workspaceFor(key) ?? join(home(), "aifirst", key));
+}
+
 export function workspaceForExample(content: Content, example: Example): WorkspaceResolution {
   const book = content.books.find((candidate) => candidate.id === example.bookId);
   if (!book) throw new CliError(`No book owns ${example.id}`, "unknown_book");

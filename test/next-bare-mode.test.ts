@@ -1,14 +1,15 @@
 /**
- * `aifirst next` in bare-mode learning UX.
+ * `aifirst next` and `aifirst next --run` in bare-mode learning UX.
  *
- * The new behaviour: `next` is the full cycle. It presents the exercise,
- * writes the canonical code, runs it, explains it, records success, and
- * advances to the next exercise. One command does everything.
+ * `next` only shows the next exercise: its prompt, the book's code and where
+ * running it would write. It writes nothing, runs nothing and records nothing
+ * (book run py 8.10, java 10.10). `next --run` is the full cycle: it writes
+ * the canonical code, runs it, explains it, records success, and advances.
  *
  * Rules:
  *  - `show` stays read-only (unchanged).
  *  - `run` stays explicit write/run/record (unchanged).
- *  - `next` writes, runs, explains, records, and advances in one call.
+ *  - `next` shows only; `next --run` writes, runs, records, and advances.
  *  - JSON output preserves truthful failure semantics.
  */
 
@@ -66,13 +67,67 @@ function pythonWorkspaceFile(name: string): string {
   return join(directory, name);
 }
 
+describe("next: show only", () => {
+  beforeEach(async () => {
+    await aifirst(["book", "py"]);
+  });
+
+  it("shows the prompt, the code and where it would write, without writing", async () => {
+    const r = await aifirst(["next"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain("py-1-01");
+    expect(r.stdout).toContain("Prompt");
+    expect(r.stdout).toContain('print("Hello, World!")');
+    expect(r.stdout).toContain("HelloWorld.py");
+    expect(r.stdout).toContain("Nothing has been written, run or recorded yet.");
+    expect(r.stdout).toContain("aifirst run py-1-01");
+    expect(r.stdout).toContain("aifirst next --run");
+    expect(r.stdout).not.toContain("Output");
+    expect(existsSync(join(sandbox, "home", "aifirst", "py", "HelloWorld.py"))).toBe(false);
+  });
+
+  it("records nothing and offers the same exercise again", async () => {
+    await aifirst(["next"]);
+    const again = JSON.parse((await aifirst(["next", "--format", "json"])).stdout);
+    expect(again.exerciseId).toBe("py-1-01");
+    const progress = JSON.parse((await aifirst(["progress", "--all", "--format", "json"])).stdout);
+    expect(progress.overall.done).toBe(0);
+  });
+
+  it("returns the exercise, its code and the files it would write in JSON", async () => {
+    const out = JSON.parse((await aifirst(["next", "--format", "json"])).stdout);
+    expect(out.next.id).toBe("py-1-01");
+    expect(out.next.steps[0].response).toBe('print("Hello, World!")');
+    expect(out.prompt).toContain("Hello World");
+    expect(out.response).toBe('print("Hello, World!")');
+    expect(out.wrote).toBe(false);
+    expect(out.ran).toBeNull();
+    expect(out.recorded).toBe(false);
+    expect(out.run).toBe("aifirst run py-1-01");
+    expect(out.path.endsWith("HelloWorld.py")).toBe(true);
+    expect(out.files).toEqual([out.path]);
+    expect(existsSync(out.path)).toBe(false);
+  });
+
+  it("names the companion files a multi-file exercise writes", async () => {
+    await aifirst(["book", "java"]);
+    await aifirst(["at", "java-8-01"]);
+    const out = JSON.parse((await aifirst(["next", "--format", "json"])).stdout);
+    expect(out.exerciseId).toBe("java-8-01");
+    expect(out.files.map((file: string) => file.split(/[\\/]/).at(-1))).toEqual(["Song.java", "PlaylistApp.java"]);
+    expect(out.companions[0].response).toContain("public class PlaylistApp");
+    const text = await aifirst(["next"]);
+    expect(text.stdout).toContain("public class PlaylistApp");
+  });
+});
+
 describe("next bare-mode: text output", () => {
   beforeEach(async () => {
     await aifirst(["book", "py"]);
   });
 
   it("shows the exercise title, code, and explanation in one go", async () => {
-    const r = await aifirst(["next", "--format", "text"]);
+    const r = await aifirst(["next", "--run", "--format", "text"]);
     expect(r.code).toBe(0);
     const out = r.stdout;
     expect(out).toContain("Hello, World!");
@@ -82,22 +137,22 @@ describe("next bare-mode: text output", () => {
   });
 
   it("writes the file automatically", async () => {
-    await aifirst(["next"]);
+    await aifirst(["next", "--run"]);
     const path = pythonWorkspaceFile("HelloWorld.py");
     expect(existsSync(path)).toBe(true);
     expect(readFileSync(path, "utf8")).toBe('print("Hello, World!")\n');
   });
 
   it("records the exercise as done after a successful run", async () => {
-    await aifirst(["next"]);
+    await aifirst(["next", "--run"]);
     const progress = JSON.parse((await aifirst(["progress", "--all", "--format", "json"])).stdout);
     expect(progress.overall.done).toBe(1);
   });
 
   it("advances to the next exercise on the next call", async () => {
-    await aifirst(["next"]);
+    await aifirst(["next", "--run"]);
     // First exercise done, now ask for next again
-    const r = await aifirst(["next", "--format", "json"]);
+    const r = await aifirst(["next", "--run", "--format", "json"]);
     const next = JSON.parse(r.stdout);
     expect(next.next.id).not.toBe("py-1-01");
   });
@@ -109,7 +164,7 @@ describe("next bare-mode: JSON output", () => {
   });
 
   it("reports success with the correct shape", async () => {
-    const r = await aifirst(["next", "--format", "json"]);
+    const r = await aifirst(["next", "--run", "--format", "json"]);
     const out = JSON.parse(r.stdout);
     expect(out.completed).toBe(true);
     expect(out.exerciseId).toBe("py-1-01");
@@ -119,14 +174,14 @@ describe("next bare-mode: JSON output", () => {
   });
 
   it("includes the path where the file was written", async () => {
-    const r = await aifirst(["next", "--format", "json"]);
+    const r = await aifirst(["next", "--run", "--format", "json"]);
     const out = JSON.parse(r.stdout);
     expect(out.path).toBeDefined();
     expect(typeof out.path).toBe("string");
   });
 
   it("reports the next exercise id after completion", async () => {
-    const r = await aifirst(["next", "--format", "json"]);
+    const r = await aifirst(["next", "--run", "--format", "json"]);
     const out = JSON.parse(r.stdout);
     expect(out.next).toBeDefined();
     expect(out.next.id).not.toBe("py-1-01");
@@ -135,14 +190,14 @@ describe("next bare-mode: JSON output", () => {
 
 describe("next bare-mode: book choice", () => {
   it("asks for a book choice when none is set (JSON)", async () => {
-    const r = await aifirst(["next", "--format", "json"]);
+    const r = await aifirst(["next", "--run", "--format", "json"]);
     const out = JSON.parse(r.stdout);
     expect(out.needsBookChoice).toBe(true);
     expect(out.next).toBeNull();
   });
 
   it("asks for a book choice when none is set (text)", async () => {
-    const r = await aifirst(["next"]);
+    const r = await aifirst(["next", "--run"]);
     expect(r.code).toBe(1);
     expect(r.stdout).toContain("Which book are you reading?");
   });
@@ -178,7 +233,7 @@ describe("next bare-mode: failure semantics", () => {
       }),
     );
 
-    const r = await aifirst(["next", "--format", "json"], {
+    const r = await aifirst(["next", "--run", "--format", "json"], {
       AIFIRST_CONTENT_DIR: join(sandbox, "broken"),
     });
     const out = JSON.parse(r.stdout);
@@ -212,9 +267,9 @@ describe("next bare-mode: failure semantics", () => {
       }),
     );
 
-    await aifirst(["next"], { AIFIRST_CONTENT_DIR: join(sandbox, "broken2") });
+    await aifirst(["next", "--run"], { AIFIRST_CONTENT_DIR: join(sandbox, "broken2") });
     // Next call should still return py-1-01
-    const r = await aifirst(["next", "--format", "json"], {
+    const r = await aifirst(["next", "--run", "--format", "json"], {
       AIFIRST_CONTENT_DIR: join(sandbox, "broken2"),
     });
     const out = JSON.parse(r.stdout);
@@ -248,7 +303,7 @@ describe("next bare-mode: failure semantics", () => {
 
     // Select the book first, then run next
     await aifirst(["book", "py"], { AIFIRST_CONTENT_DIR: join(sandbox, "broken3") });
-    await aifirst(["next"], { AIFIRST_CONTENT_DIR: join(sandbox, "broken3") });
+    await aifirst(["next", "--run"], { AIFIRST_CONTENT_DIR: join(sandbox, "broken3") });
     // The exercise title is "Boom" so the filename is boom.py
     const path = pythonWorkspaceFile("boom.py");
     expect(existsSync(path)).toBe(true);
@@ -262,7 +317,7 @@ describe("next bare-mode: already-written file", () => {
 
   it("uses the existing file if it already matches", async () => {
     writeFileSync(pythonWorkspaceFile("HelloWorld.py"), 'print("Hello, World!")\n');
-    const r = await aifirst(["next", "--format", "json"]);
+    const r = await aifirst(["next", "--run", "--format", "json"]);
     const out = JSON.parse(r.stdout);
     expect(out.wrote).toBe(false);
     expect(out.ran.ok).toBe(true);
@@ -271,7 +326,7 @@ describe("next bare-mode: already-written file", () => {
 
   it("refuses to replace a different existing file", async () => {
     writeFileSync(pythonWorkspaceFile("HelloWorld.py"), "# my own attempt\n");
-    const r = await aifirst(["next"]);
+    const r = await aifirst(["next", "--run"]);
     expect(r.code).toBe(1);
     expect(r.stdout).toContain("already exists with different contents");
   });
@@ -308,7 +363,7 @@ describe("next bare-mode: scaffold entrypoints", () => {
     const env = { AIFIRST_CONTENT_DIR: join(sandbox, "scaffold-pack") };
     await aifirst(["book", "py"], env);
 
-    const result = await aifirst(["next", "--format", "json"], env);
+    const result = await aifirst(["next", "--run", "--format", "json"], env);
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout).ran.stdout.replace(/\r\n/g, "\n")).toBe("scaffold ran\n");
     expect(readFileSync(pythonWorkspaceFile("runner.py"), "utf8")).toBe("print('scaffold ran')\n");
@@ -336,11 +391,11 @@ describe("next bare-mode: scaffold entrypoints", () => {
     const env = { AIFIRST_CONTENT_DIR: pack };
     writePack('print("old")');
     await aifirst(["book", "py"], env);
-    expect((await aifirst(["next", "--format", "json"], env)).code).toBe(0);
+    expect((await aifirst(["next", "--run", "--format", "json"], env)).code).toBe(0);
 
     await aifirst(["reset", "py-1-01"], env);
     writePack('print("new")');
-    const corrected = await aifirst(["next", "--format", "json"], env);
+    const corrected = await aifirst(["next", "--run", "--format", "json"], env);
     expect(corrected.code).toBe(0);
     expect(JSON.parse(corrected.stdout).wrote).toBe(true);
     const target = pythonWorkspaceFile("versioned.py");
@@ -349,7 +404,7 @@ describe("next bare-mode: scaffold entrypoints", () => {
     writeFileSync(target, "# learner change\n");
     await aifirst(["reset", "py-1-01"], env);
     writePack('print("latest")');
-    const protectedNext = await aifirst(["next"], env);
+    const protectedNext = await aifirst(["next", "--run"], env);
     expect(protectedNext.code).toBe(1);
     expect(readFileSync(target, "utf8")).toBe("# learner change\n");
   });

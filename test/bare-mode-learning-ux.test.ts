@@ -1,13 +1,14 @@
 /**
  * Bare-Mode Learning UX: test-first coverage for all reference scenarios.
  *
- * The key change: `next` is now the FULL CYCLE. It writes the canonical code,
- * runs it, explains it, records success, and advances to the next exercise.
- * `show` stays read-only. `run` stays explicit write/run/record.
+ * `next --run` is the FULL CYCLE: it writes the canonical code, runs it,
+ * explains it, records success, and advances to the next exercise. Plain
+ * `next` only shows the exercise (see next-bare-mode.test.ts). `show` stays
+ * read-only. `run` stays explicit write/run/record.
  *
  * Scenarios:
- *  1. Python: next → auto-write/run/record/advance
- *  2. Java:   next → write → run failure (no JDK) → no advance
+ *  1. Python: next --run → auto-write/run/record/advance
+ *  2. Java:   next --run → write → run failure (no JDK) → no advance
  *  3. Failure: existing different file → refusal → --force
  *  4. Show-only: read-only, no file write, no advancement
  *  5. Multi-step: multi-step exercise handling
@@ -84,12 +85,12 @@ function pythonWorkspaceFile(name: string): string {
 }
 
 // ===========================================================================
-// 1. Python Scenario: next does full write/run/record/advance cycle
+// 1. Python Scenario: next --run does full write/run/record/advance cycle
 // ===========================================================================
 
 describe("1. Python scenario: next full cycle", () => {
   it("next py (text) writes, runs, records, and shows code/output/explanation/next", async () => {
-    const r = await aifirst(["next", "py"]);
+    const r = await aifirst(["next", "py", "--run"]);
     expect(r.code).toBe(0);
     expect(r.stdout).toContain("Hello World");
     expect(r.stdout).toContain("py-1-01");
@@ -109,7 +110,7 @@ describe("1. Python scenario: next full cycle", () => {
   });
 
   it("next py --format json returns the bare-mode cycle result", async () => {
-    const r = await aifirst(["next", "py", "--format", "json"]);
+    const r = await aifirst(["next", "py", "--run", "--format", "json"]);
     expect(r.code).toBe(0);
     const data = JSON.parse(r.stdout);
     expect(data.completed).toBe(true);
@@ -127,8 +128,8 @@ describe("1. Python scenario: next full cycle", () => {
   });
 
   it("second next py advances to the next exercise", async () => {
-    await aifirst(["next", "py"]);
-    const r = await aifirst(["next", "py", "--format", "json"]);
+    await aifirst(["next", "py", "--run"]);
+    const r = await aifirst(["next", "py", "--run", "--format", "json"]);
     const data = JSON.parse(r.stdout);
     expect(data.exerciseId).toBe("py-2-01");
     expect(data.next.id).toBe("py-2-11");
@@ -137,7 +138,7 @@ describe("1. Python scenario: next full cycle", () => {
   it("next py runs each exercise and advances automatically", async () => {
     // Run 3 exercises in a row
     for (let i = 0; i < 3; i++) {
-      const r = await aifirst(["next", "py", "--format", "json"]);
+      const r = await aifirst(["next", "py", "--run", "--format", "json"]);
       expect(r.code).toBe(0);
       const data = JSON.parse(r.stdout);
       expect(data.completed).toBe(true);
@@ -157,14 +158,14 @@ describe("2. Java scenario: next with missing JDK", () => {
   // since a real Java install (as in this devcontainer) would silently run the
   // exercise instead of exercising the "not installed" branch.
   it("next java (text) shows error when Java is not installed", async () => {
-    const r = await aifirst(["next", "java"], { PATH: "/nonexistent" });
+    const r = await aifirst(["next", "java", "--run"], { PATH: "/nonexistent" });
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("java");
     expect(r.stderr).toMatch(/not installed|not found/);
   });
 
   it("next java --format json shows error when Java is not installed", async () => {
-    const r = await aifirst(["next", "java", "--format", "json"], { PATH: "/nonexistent" });
+    const r = await aifirst(["next", "java", "--run", "--format", "json"], { PATH: "/nonexistent" });
     expect(r.code).toBe(1);
     // Error goes to stderr (CliError), stdout may be empty or contain JSON
     const stdoutData = r.stdout.trim() ? JSON.parse(r.stdout) : null;
@@ -194,7 +195,7 @@ describe("3. Failure scenario: existing file with different contents", () => {
   it("next refuses to replace file with different contents (no --force)", async () => {
     const path = pythonWorkspaceFile("HelloWorld.py");
     writeFileSync(path, "# my own attempt\n");
-    const r = await aifirst(["next", "py"]);
+    const r = await aifirst(["next", "py", "--run"]);
     expect(r.code).toBe(1);
     expect(r.stdout).toContain("already exists with different contents");
     // File NOT replaced
@@ -203,7 +204,7 @@ describe("3. Failure scenario: existing file with different contents", () => {
 
   it("next --force replaces learner's file with canonical code", async () => {
     writeFileSync(pythonWorkspaceFile("HelloWorld.py"), "# my own attempt\n");
-    const r = await aifirst(["next", "py", "--force", "--format", "json"]);
+    const r = await aifirst(["next", "py", "--run", "--force", "--format", "json"]);
     expect(r.code).toBe(0);
     const data = JSON.parse(r.stdout);
     expect(data.wrote).toBe(true);
@@ -213,8 +214,8 @@ describe("3. Failure scenario: existing file with different contents", () => {
 
   it("next with already-correct file is idempotent (no re-record)", async () => {
     // Run next twice. Each run advances, so the second time the file already has right code.
-    await aifirst(["next", "py"]); // py-1-01, recorded
-    const second = JSON.parse((await aifirst(["next", "py", "--format", "json"])).stdout);
+    await aifirst(["next", "py", "--run"]); // py-1-01, recorded
+    const second = JSON.parse((await aifirst(["next", "py", "--run", "--format", "json"])).stdout);
     expect(second.exerciseId).toBe("py-2-01");
     // The file py-1-01 already has the right code; running it again should show wrote: false
     // because the file path matches the exercise
@@ -234,22 +235,22 @@ describe("4. Show-only scenario: read-only, no advancement", () => {
 
   it("show does NOT advance next", async () => {
     await aifirst(["show", "py-1-01"]);
-    const r = await aifirst(["next", "py", "--format", "json"]);
+    const r = await aifirst(["next", "py", "--run", "--format", "json"]);
     const data = JSON.parse(r.stdout);
     expect(data.exerciseId).toBe("py-1-01"); // still the first exercise
   });
 
   it("show after run shows 'recorded done' with timestamp", async () => {
-    await aifirst(["next", "py"]); // writes and records py-1-01
+    await aifirst(["next", "py", "--run"]); // writes and records py-1-01
     const r = await aifirst(["show", "py-1-01"]);
     expect(r.stdout).toContain("recorded");
     expect(r.stdout).toContain("done");
   });
 
   it("show still does NOT write file or advance", async () => {
-    await aifirst(["next", "py"]); // advances to py-2-01
+    await aifirst(["next", "py", "--run"]); // advances to py-2-01
     await aifirst(["show", "py-1-01"]);
-    const nextR = await aifirst(["next", "py", "--format", "json"]);
+    const nextR = await aifirst(["next", "py", "--run", "--format", "json"]);
     const data = JSON.parse(nextR.stdout);
     // Still at py-2-01 (show didn't advance)
     expect(data.exerciseId).toBe("py-2-01");
@@ -333,7 +334,7 @@ describe("6. Book choice scenario", () => {
   });
 
   it("next py returns the first uncompleted exercise in the Python book", async () => {
-    const r = await aifirst(["next", "py", "--format", "json"]);
+    const r = await aifirst(["next", "py", "--run", "--format", "json"]);
     const data = JSON.parse(r.stdout);
     expect(data.exerciseId).toBe("py-1-01");
     expect(data.next.language).toBe("python");
@@ -341,7 +342,7 @@ describe("6. Book choice scenario", () => {
 
   it("next never crosses book boundaries", async () => {
     for (let i = 0; i < 5; i++) {
-      const r = await aifirst(["next", "py", "--format", "json"]);
+      const r = await aifirst(["next", "py", "--run", "--format", "json"]);
       const data = JSON.parse(r.stdout);
       if (data.next) {
         expect(data.next.language).toBe("python");
@@ -373,7 +374,7 @@ describe("6. Book choice scenario", () => {
 
 describe("7. Progress scenarios", () => {
   it("progress --format json shows hierarchical structure: overall → books → chapters", async () => {
-    await aifirst(["next", "py"]); // records py-1-01
+    await aifirst(["next", "py", "--run"]); // records py-1-01
     const r = await aifirst(["progress", "--format", "json"]);
     const data = JSON.parse(r.stdout);
     expect(data.overall).toBeDefined();
@@ -412,13 +413,13 @@ describe("7. Progress scenarios", () => {
     expect(data.overall.done).toBe(0);
     expect(data.overall.skipped).toBe(1);
     // Skipped exercises are not offered again by next
-    const nextR = await aifirst(["next", "py", "--format", "json"]);
+    const nextR = await aifirst(["next", "py", "--run", "--format", "json"]);
     const nextData = JSON.parse(nextR.stdout);
     expect(nextData.exerciseId).not.toBe("py-1-01");
   });
 
   it("reset <id> clears a single exercise", async () => {
-    await aifirst(["next", "py"]);
+    await aifirst(["next", "py", "--run"]);
     await aifirst(["reset", "py-1-01"]);
     const r = await aifirst(["progress", "--format", "json"]);
     const data = JSON.parse(r.stdout);
@@ -426,11 +427,11 @@ describe("7. Progress scenarios", () => {
   });
 
   it("reset --all clears everything including the bookmark", async () => {
-    await aifirst(["next", "py"]);
-    await aifirst(["next", "py"]);
+    await aifirst(["next", "py", "--run"]);
+    await aifirst(["next", "py", "--run"]);
     await aifirst(["reset", "--all"]);
     // After reset, next goes back to the first exercise and runs it (bare-mode cycle)
-    const r = await aifirst(["next", "py", "--format", "json"]);
+    const r = await aifirst(["next", "py", "--run", "--format", "json"]);
     const data = JSON.parse(r.stdout);
     expect(data.exerciseId).toBe("py-1-01"); // back to first
     expect(data.completed).toBe(true);
@@ -444,7 +445,7 @@ describe("7. Progress scenarios", () => {
 
 describe("8. JSON contract stability", () => {
   it("next --format json has correct top-level keys for bare-mode cycle", async () => {
-    const r = await aifirst(["next", "py", "--format", "json"]);
+    const r = await aifirst(["next", "py", "--run", "--format", "json"]);
     const data = JSON.parse(r.stdout);
     expect(data).toHaveProperty("completed");
     expect(data).toHaveProperty("exerciseId");
@@ -470,7 +471,7 @@ describe("8. JSON contract stability", () => {
 
   it("all JSON output is valid and parseable", async () => {
     const jsonArgs = [
-      ["next", "py", "--format", "json"],
+      ["next", "py", "--run", "--format", "json"],
       ["show", "py-1-01", "--format", "json"],
       ["run", "py-1-01", "--yes", "--format", "json"],
       ["progress", "--format", "json"],
@@ -490,7 +491,7 @@ describe("8. JSON contract stability", () => {
 describe("9. Key invariants", () => {
   it("next writes files and records progress (unlike old behavior)", async () => {
     const before = new Set(listFiles(sandbox));
-    await aifirst(["next", "py"]);
+    await aifirst(["next", "py", "--run"]);
     const after = new Set(listFiles(sandbox));
     // next NOW writes files (bare-mode learning UX)
     expect(after.size).toBeGreaterThan(before.size);
@@ -552,7 +553,7 @@ describe("10. Text output format details", () => {
   });
 
   it("show text output includes 'recorded done' after run", async () => {
-    await aifirst(["next", "py"]);
+    await aifirst(["next", "py", "--run"]);
     const r = await aifirst(["show", "py-1-01"]);
     expect(r.stdout).toContain("recorded");
     expect(r.stdout).toContain("done");
@@ -564,24 +565,24 @@ describe("10. Text output format details", () => {
   });
 
   it("next text output shows Code block with copyable code", async () => {
-    const r = await aifirst(["next", "py"]);
+    const r = await aifirst(["next", "py", "--run"]);
     expect(r.stdout).toContain("Code");
     expect(r.stdout).toContain('print("Hello, World!")');
   });
 
   it("next text output shows Output section", async () => {
-    const r = await aifirst(["next", "py"]);
+    const r = await aifirst(["next", "py", "--run"]);
     expect(r.stdout).toContain("Output");
     expect(r.stdout).toContain("Hello, World!");
   });
 
   it("next text output shows Explanation section", async () => {
-    const r = await aifirst(["next", "py"]);
+    const r = await aifirst(["next", "py", "--run"]);
     expect(r.stdout).toContain("Explanation");
   });
 
   it("next text output uses a copyable language fence and reader order", async () => {
-    const r = await aifirst(["next", "py"]);
+    const r = await aifirst(["next", "py", "--run"]);
     const code = r.stdout.indexOf("```python");
     const explanation = r.stdout.indexOf("Explanation");
     const output = r.stdout.indexOf("Output");
@@ -592,7 +593,7 @@ describe("10. Text output format details", () => {
   });
 
   it("next text output shows 'Next' with next exercise id", async () => {
-    const r = await aifirst(["next", "py"]);
+    const r = await aifirst(["next", "py", "--run"]);
     expect(r.stdout).toContain("Next");
     expect(r.stdout).toContain("py-2-01");
   });
@@ -637,7 +638,7 @@ describe("11. Edge cases and boundary conditions", () => {
   });
 
   it("next with --into writes to custom path", async () => {
-    const r = await aifirst(["next", "py", "--into", "my_hello.py", "--format", "json"]);
+    const r = await aifirst(["next", "py", "--run", "--into", "my_hello.py", "--format", "json"]);
     expect(r.code).toBe(0);
     const data = JSON.parse(r.stdout);
     expect(data.path).toContain("my_hello.py");

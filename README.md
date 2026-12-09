@@ -83,7 +83,8 @@ aifirst home                         readiness checklist and guided menu
 aifirst init [--yes] [--no-permissions] [--claude|--codex|--antigravity|--vscode]
 aifirst book [py|java|all]          which book you're reading
 aifirst workspace [id|book]         where that book's files are stored
-aifirst next                        your next unfinished exercise, in your book
+aifirst next                        your next unfinished exercise, in your book (shows only)
+aifirst next --run                  write that exercise, run it, record it
 aifirst run <id> [--into <file>]    write the code, run it, record it
 aifirst dependencies <id>           list and check required packages
 aifirst dependencies install <id>   install them after confirmation
@@ -115,8 +116,8 @@ installed AI assistant skills: `~/aifirst/py` or `~/aifirst/java` by default.
 Run `aifirst workspace <id-or-book> --format json` to resolve the authoritative
 absolute path. Explicit `--into` and `--file` destinations still override it.
 
-Exercises can declare Python packages separately from their source code. Before `run`, bare-mode
-`next`, or a local `learn` replay changes files, aifirst imports those modules with the same Python
+Exercises can declare Python packages separately from their source code. Before `run`, `next --run`,
+or a local `learn` replay changes files, aifirst imports those modules with the same Python
 interpreter that will run the exercise. Missing packages are listed and require confirmation before
 installation. In an active virtual environment they install there; otherwise they install into that
 interpreter's user package site, so a later command such as `python3 level_editor.py` works without
@@ -134,7 +135,7 @@ Unambiguous prefixes work: `aifirst show py-1`.
 aifirst run py-2-06 --format json                        # write, run, record — the main one
 aifirst show py-2-06 --format json                       # canonical prompt + response
 aifirst search "Write a Hello World app" --format json   # resolve prompt text to an exercise
-aifirst next --format json                               # may return needsBookChoice
+aifirst next --format json                               # show only; may return needsBookChoice
 ```
 
 Errors also render as JSON (on stderr) when `--format json` is set, and every command exits non-zero

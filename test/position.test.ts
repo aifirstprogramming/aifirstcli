@@ -78,11 +78,12 @@ describe("the bookmark", () => {
 
   it("says how many earlier exercises it passed over", async () => {
     await aifirst(["done", "py-7-01"]);
-    // next auto-runs the first available exercise (py-7-02), so out.next points past it
+    // next only shows the exercise after the bookmark, and counts the gaps behind it.
     const r = await aifirst(["next", "--format", "json"]);
     const out = JSON.parse(r.stdout);
-    // The exercise after the one that was auto-run is py-7-03
-    expect(out.next.id).toBe("py-7-03");
+    expect(out.next.id).toBe("py-7-02");
+    expect(out.earlierUnfinished).toBeGreaterThan(0);
+    expect(out.recorded).toBe(false);
   });
 
   it("still offers the gaps when asked", async () => {
