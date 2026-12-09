@@ -3,7 +3,7 @@ import { basename, extname, relative, resolve as resolvePath } from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import type { Args } from "../cli";
 import { boolFlag } from "../cli";
-import { resolveScope, type Scope } from "../books";
+import { bookMenu, resolveScope, type Scope } from "../books";
 import { ALL_BOOKS, setBook } from "../config";
 import { resolveContent } from "../content";
 import { declaredDependencies, type Content, type Example, type ReplayOperation, type ReplayStep, type Step } from "../content/types";
@@ -188,7 +188,10 @@ export async function nativeLearn(args: Args): Promise<void> {
   // The progress block is printed once per arrival at the menu. Coming back to
   // it with Esc, from a list, or after a search miss leaves the copy already
   // above it; reprinting stacked two to four identical blocks in the scrollback.
+  // After a lesson or Read it is printed again only when it changed (py 1.1).
   let showDashboard = true;
+  let changedDashboard = false;
+  const dashboard: { shown?: string } = {};
   const activateSelection = (next: BookSelection): void => {
     selection = next;
     if (next.key === ALL_BOOKS) setBook(ALL_BOOKS);
@@ -214,8 +217,9 @@ export async function nativeLearn(args: Args): Promise<void> {
     queuedBrowsing = false;
 
     if (!example) {
-      const nextExample = renderDashboard(content, scope, selection, workspace, showDashboard);
+      const nextExample = renderDashboard(content, scope, selection, workspace, showDashboard ? "always" : changedDashboard ? "if-changed" : "never", dashboard);
       showDashboard = false;
+      changedDashboard = false;
       const choices = [
         ...(nextExample ? [{ key: "continue", label: `Continue with ${nextExample.id}: ${nextExample.title}` }] : []),
         { key: "browse", label: "Browse chapters and run an exercise" },
@@ -265,7 +269,7 @@ export async function nativeLearn(args: Args): Promise<void> {
         // Reading is not progress: the bookmark moves only when an exercise is
         // completed, so Continue keeps offering the reader's place in the book.
         await readExercise(toRead, renderOptions);
-        showDashboard = true;
+        changedDashboard = true;
         continue;
       } else if (action.key === "book") {
         const changed = await chooseBook(content, "Choose a book");
@@ -278,8 +282,9 @@ export async function nativeLearn(args: Args): Promise<void> {
     if (!example) continue;
     const owner = selectionForExample(example, content);
     if (owner.key !== selection.key) activateSelection(owner);
-    // The lesson's output now sits above the menu, so it gets a fresh block.
-    showDashboard = true;
+    // The lesson's output now sits above the menu, so it gets a fresh block
+    // if the lesson changed it.
+    changedDashboard = true;
     const walked = await driveExerciseSteps(example, content, confirmation, planning, dependencies, renderOptions);
     if (walked === "exit") return;
     if (walked === "back" && browsing) {
@@ -349,10 +354,8 @@ async function ensureBook(content: Content): Promise<BookSelection | undefined> 
 }
 
 async function chooseBook(content: Content, question: string): Promise<BookSelection | undefined> {
-  const picked = await choose(question, [
-    ...content.books.map((book) => ({ key: book.tag, label: book.title })),
-    { key: ALL_BOOKS, label: "All books" },
-  ]);
+  const menu = bookMenu(content);
+  const picked = await choose(question, menu.choices, menu.current);
   if (!picked) return undefined;
   if (picked === ALL_BOOKS) {
     setBook(ALL_BOOKS);
@@ -387,13 +390,17 @@ function renderDashboard(
   scope: Scope,
   selection: BookSelection,
   workspace: string,
-  print = true,
+  /** "if-changed" prints only when the block differs from the one last shown. */
+  print: "always" | "if-changed" | "never" = "always",
+  memo: { shown?: string } = {},
 ): Example | null {
   const log = readLog();
   const progress = report(content, log, scope);
   const resumed = resume(content, log, scope);
   const next = resumed.example;
-  if (!print) return next;
+  const signature = [selection.key, workspace, progress.overall.done, progress.overall.skipped, next?.id ?? ""].join("|");
+  if (print === "never" || (print === "if-changed" && memo.shown === signature)) return next;
+  memo.shown = signature;
 
   out();
   out(`  ${bold(selection.title)}`);
@@ -452,8 +459,10 @@ async function browseExercise(
     const bookProgress = report(content, readLog(), browseScope).books[0];
     if (bookProgress) renderProgressOverview(bookProgress.bookTitle, bookProgress.counts);
   }
-  // The list reopens on the chapter the reader last chose, not chapter 1.
-  let cursor: string | undefined = openChapter;
+  // The list reopens on the chapter the reader last chose, and first opens on
+  // the chapter they are reading, not chapter 1 (java ch4 Browse).
+  const reading = resume(content, readLog(), browseScope).example;
+  let cursor: string | undefined = openChapter ?? (reading ? String(reading.chapterNumber) : undefined);
   let reopen = openChapter;
 
   while (true) {
@@ -1335,7 +1344,7 @@ async function chooseGoingBack(step: Step, newer: NewerFile[], latest: string | 
   const [title, rest] = olderStepSummary(step.id, newer).split(": ");
   out();
   out(`  ${yellow(glyph.todo)} ${bold(title!)}: ${rest}, so the project is as the book has it at ${step.id}.`);
-  for (const file of newer.slice(0, 6)) out(dim(`    ${file.path} (${file.removed ? "added by" : "now from"} ${file.from})`));
+  for (const file of newer.slice(0, 6)) out(dim(`    ${file.path} (${file.removed ? `added by ${file.addedBy ?? file.from}` : `now from ${file.from}`})`));
   if (newer.length > 6) out(dim(`    and ${newer.length - 6} more`));
   const picked = await choose("This is an earlier step", [
     { key: "keep", label: "Keep the latest project and just review this step" },
@@ -1757,7 +1766,11 @@ async function answerQuestions(input: Record<string, unknown>): Promise<ToolExec
   for (const question of questions) {
     const choices = question.options.map((option, index) => questionChoice(option, index));
     // The cursor starts on the book's own answer, not on option 1 (java r3, py 9.7).
-    const picked = await choose(question.question, choices, choices.find((choice) => choice.badge === BOOK_DEFAULT_BADGE)?.key);
+    // Right moves on to the next planning question with that answer (py
+    // 9.18); a consent question (installing packages) has no book answer and
+    // never takes Right.
+    const bookAnswer = choices.find((choice) => choice.badge === BOOK_DEFAULT_BADGE)?.key;
+    const picked = await choose(question.question, choices, bookAnswer, { rightSelects: bookAnswer !== undefined });
     if (!picked) return { failed: true, content: "(no content)" };
     answers[question.question] = question.options[Number(picked) - 1].label;
   }

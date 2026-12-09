@@ -119,10 +119,12 @@ export async function choose(
   choices: Choice[],
   /** The choice the cursor starts on in the TUI, such as the book's default answer. */
   initialKey?: string,
+  /** In the TUI, Right takes the highlighted choice and moves on, as for a planning question (py 9.18). */
+  options: { rightSelects?: boolean } = {},
 ): Promise<string | undefined> {
   const tui = currentTuiSession();
   if (tui) {
-    const picked = await tui.choose(question, choices, undefined, initialKey);
+    const picked = await tui.choose(question, choices, undefined, initialKey, options);
     if (!picked && tui.consumeInterrupt()) promptInterrupted = true;
     return picked?.kind === "choice" ? picked.key : undefined;
   }

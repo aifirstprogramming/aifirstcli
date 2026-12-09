@@ -391,7 +391,10 @@ function askApproval(
   const tool = questionTool(tools);
   const options = [
     { label: "Approve and build", description: "Run the trusted operations for this plan." },
-    { label: "Restart questions", description: "Clear the selections and plan again." },
+    // With no questions there is nothing to restart (py 10.17).
+    ...(workflow.questions.length > 0
+      ? [{ label: "Restart questions", description: "Clear the selections and plan again." }]
+      : []),
     { label: "Cancel", description: "Stop without changing files or progress." },
   ];
   if (!tool) {

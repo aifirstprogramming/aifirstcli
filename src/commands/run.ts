@@ -278,7 +278,7 @@ export function preparedFileNotices(
   options: { learner?: boolean } = {},
 ): { text: string; warning: boolean }[] {
   const rolledBack = new Map((prepared.rolledBackFiles ?? []).filter((file) => !file.removed).map((file) => [file.path, file.from]));
-  const removedNewer = new Map((prepared.rolledBackFiles ?? []).filter((file) => file.removed).map((file) => [file.path, file.from]));
+  const removedNewer = new Map((prepared.rolledBackFiles ?? []).filter((file) => file.removed).map((file) => [file.path, file.addedBy ?? file.from]));
   const restoredPaths = new Set((prepared.restoredFiles ?? []).map((file) => file.path));
   const howToGetTheBook = options.learner
     ? `move your copy aside and run ${stepId} again to get the book's version`
@@ -703,6 +703,8 @@ export interface NewerFile {
   path: string;
   from: string;
   removed?: boolean;
+  /** For a removed file: the exercise that first wrote it, which `from` (its last writer) may not be (java 6.3). */
+  addedBy?: string;
 }
 
 /**
@@ -748,7 +750,10 @@ export function newerBookFiles(
       const shown = display(record.path);
       if (state.files.has(shown) || record.path === path || !state.known.has(shown)) continue;
       if (!existsSync(record.path) || !generatedFiles.matches(record.path)) continue;
-      if (isNewer(record.owner)) newer.push({ path: shown, from: record.owner!, removed: true });
+      if (isNewer(record.owner)) {
+        const addedBy = state.creators.get(shown);
+        newer.push({ path: shown, from: record.owner!, removed: true, ...(addedBy && addedBy !== record.owner ? { addedBy } : {}) });
+      }
     }
     return newer;
   }

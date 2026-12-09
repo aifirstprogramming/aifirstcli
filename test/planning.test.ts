@@ -37,6 +37,15 @@ function reply(outcome: ReturnType<typeof beginPlanning>) {
 }
 
 describe("model-free planning workflow", () => {
+  test("offers Restart questions only when questions were asked (py 10.17)", () => {
+    const undo = content.steps.find((step) => step.id === "py-10-02")! as ReplayStep;
+    expect(undo.replay!.workflow!.questions).toHaveLength(0);
+    const approval = reply(beginPlanning(undo, state(), TOOLS));
+    expect(JSON.stringify(approval.toolUse?.input)).toContain("Approve and build");
+    expect(JSON.stringify(approval.toolUse?.input)).not.toContain("Restart questions");
+    expect(JSON.stringify(reply(beginPlanning(duckling, state(), TOOLS)).toolUse?.input ?? {})).not.toContain("Approve and build");
+  });
+
   test("groups captured questions without rewriting source options", () => {
     const planning = state();
     const first = reply(beginPlanning(duckling, planning, TOOLS));

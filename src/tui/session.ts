@@ -849,6 +849,7 @@ export class LearnTuiSession {
     choices: TuiChoice[],
     inputHint?: string,
     initialKey?: string,
+    options: { rightSelects?: boolean } = {},
   ): Promise<TuiChoiceResult | undefined> {
     this.clearBottom();
     const initialIndex = Math.max(0, initialKey === undefined ? 0 : choices.findIndex((choice) => choice.key === initialKey));
@@ -931,8 +932,8 @@ export class LearnTuiSession {
     this.setFooter(inputHint
       ? "↑/↓ move  number then enter select  type to search/enter  esc back"
       : hasDetails
-        ? "↑/↓ move  PgUp/PgDn scroll details  1-9 then enter select  esc back"
-        : "↑/↓ or j/k move  1-9 then enter select  esc back");
+        ? `↑/↓ move  PgUp/PgDn scroll details  1-9 then enter select${options.rightSelects ? "  → next question" : ""}  esc back`
+        : `↑/↓ or j/k move  1-9 then enter select${options.rightSelects ? "  → next question" : ""}  esc back`);
     select.focus();
     this.renderer.requestRender();
 
@@ -1000,6 +1001,15 @@ export class LearnTuiSession {
           key.preventDefault();
           key.stopPropagation();
           finish(undefined);
+          return;
+        }
+        // The book says to reach the next set of planning questions with the
+        // right arrow (Claude Code's tabs); here Right takes the highlighted
+        // answer and the next question follows (py 9.18).
+        if (options.rightSelects && key.name === "right" && !query) {
+          key.preventDefault();
+          key.stopPropagation();
+          finish({ kind: "choice", key: choices[select.getSelectedIndex()]!.key });
           return;
         }
         // A digit moves to that choice and Enter takes it, in every menu: a
@@ -1321,7 +1331,9 @@ export class LearnTuiSession {
       input?.off(InputRenderableEvents.ENTER, submitInput);
       input?.blur();
       inputSink?.end();
-      if (!receivedOutput && !displayed) {
+      // A program the learner stopped did not complete: "Program stopped by
+      // the learner" follows, and "completed" above it contradicted it (java 9.3).
+      if (!receivedOutput && !displayed && !controller.signal.aborted) {
         displayed = "Program completed with no console output.";
         renderOutput();
       }

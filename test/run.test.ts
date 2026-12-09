@@ -290,7 +290,8 @@ describe("run", () => {
       Object.entries(at603).map(([file, text]) => [file, text.endsWith("\n") ? text : `${text}\n`]),
     ));
     expect(back.stdout).toContain("went back to java-6-03's version of src/main/java/ThermostatApp.java (it held java-6-13's newer version)");
-    expect(back.stdout).toContain("removed src/main/java/TemperatureSensor.java (added by java-6-14, after java-6-03)");
+    // The exercise that created the file, not its last writer (java 6.3).
+    expect(back.stdout).toContain("removed src/main/java/TemperatureSensor.java (added by java-6-13, after java-6-03)");
     expect(back.stdout).toContain("the project is now as the book has it at java-6-03; run java-6-15 again to return to the latest project");
 
     const restored = await aifirst(["run", "java-6-15", "--yes"], {

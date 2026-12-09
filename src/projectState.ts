@@ -36,6 +36,8 @@ export interface ProjectState {
   known: Set<string>;
   /** The project's exercises, in book order. */
   members: string[];
+  /** The exercise that first writes each known path, in book order. */
+  creators: Map<string, string>;
 }
 
 /** A project-relative path that stays inside the project. */
@@ -78,6 +80,7 @@ export function projectStateAt(
     candidate.bookId === example.bookId && candidate.steps.some((candidate) => projectRootOf(candidate) === root));
   const files = new Map<string, ProjectFile>();
   const known = new Set<string>();
+  const creators = new Map<string, string>();
 
   for (const member of memberExamples) {
     const folded = later(member.id, example.id) < 0 || member.id === example.id;
@@ -87,8 +90,12 @@ export function projectStateAt(
       const include = folded && (member.id !== example.id || memberStep.index <= step.index);
       const scaffold = memberStep.scaffold as ProjectScaffold;
       const response = own && responsePath ? normalProjectPath(responsePath) : responsePathOf(member, memberStep);
-      known.add(response);
-      for (const file of scaffold.files ?? []) if (safeProjectPath(file.path)) known.add(normalProjectPath(file.path));
+      const learn = (path: string) => {
+        known.add(path);
+        if (!creators.has(path)) creators.set(path, member.id);
+      };
+      learn(response);
+      for (const file of scaffold.files ?? []) if (safeProjectPath(file.path)) learn(normalProjectPath(file.path));
       if (!include) continue;
       for (const clean of scaffold.clean ?? []) {
         if (safeProjectPath(clean)) files.delete(normalProjectPath(clean));
@@ -104,7 +111,7 @@ export function projectStateAt(
       }
     }
   }
-  return { files, known, members: memberExamples.map((member) => member.id) };
+  return { files, known, members: memberExamples.map((member) => member.id), creators };
 }
 
 /** Trailing-newline differences are not a difference in the code. */
