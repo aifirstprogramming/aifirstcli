@@ -253,7 +253,7 @@ for seen, queued, expected in (
       rows: 30,
       timeoutSeconds: 15,
       actions: [
-        { wait: "nextquestion", text: "\u001b[C" },
+        { wait: "nextquestion", text: "\u001b[C", settleSeconds: 0.75 },
         { wait: "PICKED_KEY" },
       ],
     }));
