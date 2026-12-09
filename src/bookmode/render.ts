@@ -1,5 +1,5 @@
-import { exercisePath } from "@aifirst/content";
-import type { Example, ReplayStep, Step } from "../content/types";
+import type { Example, Step } from "../content/types";
+import { companionFiles, exerciseWrites, replayChangedFiles, responseFilePath } from "../exerciseFiles";
 import { escapeMarkdownText, markdownCodeSpan } from "../markdownText";
 
 function fence(language: string): string {
@@ -40,53 +40,95 @@ function explanationLine(line: { code: string; text: string }): string {
 }
 
 /**
- * Render stored learning material in the order a reader uses it. `running` is
- * set only when a run of the exercise follows; a read-only view (Review, Read,
- * `aifirst show`) writes and runs nothing, so it says where a run would write.
+ * A read-only exercise page as blocks, so the learner can show code in its
+ * own Code panel (which keeps every blank line and wraps long lines) while
+ * book mode joins the same blocks into one Markdown reply.
  */
-export function renderStep(example: Example, step: Step, options: { running?: boolean } = {}): string {
-  const parts = [
-    `**${example.title}**  ·  ${example.id}`,
-    `${example.bookTitle} - ${example.chapterTitle}`,
-    "",
-    "## Code",
-    "",
-    `\`\`\`${fence(example.language)}`,
-    step.response,
-    "```",
-    "",
-    "## Explanation",
-  ];
+export type DocumentBlock =
+  | { kind: "markdown"; text: string }
+  | { kind: "code"; language: string; code: string; path?: string; level?: 2 | 3 };
 
-  if (step.explanation) {
-    parts.push("", escapeMarkdownText(step.explanation.summary));
-    for (const line of step.explanation.lines) parts.push("", explanationLine(line));
+/**
+ * Render stored learning material in the order a reader uses it: the prompt,
+ * the code (and any companion files the exercise writes beside it), the
+ * explanation, then the files a run writes. Every step of a multi-step
+ * exercise is shown, in book order (java 3.5). `running` is set only when a
+ * run of the exercise follows; a read-only view (Review, Read, `aifirst
+ * show`) writes and runs nothing, so it says where a run would write.
+ */
+export function exerciseDocument(
+  example: Example,
+  steps: Step[] = example.steps,
+  options: { running?: boolean } = {},
+): DocumentBlock[] {
+  const blocks: DocumentBlock[] = [];
+  const markdown = (text: string) => {
+    const last = blocks.at(-1);
+    if (last?.kind === "markdown") last.text = `${last.text}\n\n${text}`;
+    else blocks.push({ kind: "markdown", text });
+  };
+  const final = steps.at(-1)!;
+  markdown(`**${example.title}**  ·  ${steps.length === 1 ? final.id : example.id}\n${example.bookTitle} - ${example.chapterTitle}`);
+
+  for (const step of steps) {
+    const heading = steps.length > 1 ? `## Step ${step.index} of ${step.total}` : undefined;
+    if (heading) markdown(heading);
+    markdown(`${heading ? "### Prompt" : "## Prompt"}\n\n${escapeMarkdownText(step.prompt.trim())}`);
+    // A replay's response is one of several files it changes, so it gets no file name.
+    const own = replayChangedFiles(step).length > 0 ? undefined : responseFilePath(example, step);
+    const level = heading ? 3 : 2;
+    blocks.push({ kind: "code", language: fence(example.language), code: step.response, level, ...(own ? { path: own } : {}) });
+    for (const companion of companionFiles(example, step)) {
+      blocks.push({ kind: "code", language: companion.language, code: companion.code, path: companion.path, level });
+    }
+    const parts = [heading ? "### Explanation" : "## Explanation"];
+    if (step.explanation) {
+      parts.push("", escapeMarkdownText(step.explanation.summary));
+      for (const line of step.explanation.lines) parts.push("", explanationLine(line));
+    }
+    markdown(parts.join("\n"));
   }
 
-  const path = exercisePath(example, step);
-  const written = replayWrittenFiles(step);
-  if (written.length > 0 && !written.includes(path)) {
-    // A project replay writes its own files, not the title-derived name
-    // (py-9-01 named save_the_duckling.py, which is never written).
-    const shown = written.slice(0, 4).map((file) => `\`${file}\``).join(", ");
-    const more = written.length > 4 ? `, and ${written.length - 4} more` : "";
-    parts.push("", options.running
-      ? `Writing ${shown}${more} and running it.`
-      : `Running this exercise writes ${shown}${more}.`);
-    return parts.join("\n");
-  }
-  parts.push("", options.running
-    ? `Writing it to \`${path}\` and running it.`
-    : `Running this exercise writes it to \`${path}\`.`);
-  return parts.join("\n");
+  markdown(writesSentence(example, steps, options.running === true));
+  return blocks;
 }
 
-/** The files a step's captured replay writes, in the order it writes them. */
-function replayWrittenFiles(step: Step): string[] {
-  const replay = (step as ReplayStep).replay;
-  if (!replay) return [];
-  const operations = replay.events?.length
-    ? replay.events.flatMap((event) => event.type === "operation" ? [event.operation] : [])
-    : replay.operations;
-  return [...new Set(operations.flatMap((operation) => operation.type === "write" ? [operation.path] : []))];
+/**
+ * "Running this exercise writes …": every file running `steps` writes or
+ * changes. Learn walks every step of a multi-step exercise, so their files
+ * are all named.
+ */
+export function writesSentence(example: Example, steps: Step[], running = false): string {
+  const written = [...new Set(steps.flatMap((step) => exerciseWrites(example, step)))];
+  const path = responseFilePath(example, steps.at(-1)!);
+  if (written.length === 1 && written[0] === path) {
+    return running
+      ? `Writing it to \`${path}\` and running it.`
+      : `Running this exercise writes it to \`${path}\`.`;
+  }
+  const limit = 6;
+  const shown = written.slice(0, limit).map((file) => `\`${file}\``).join(", ");
+  const more = written.length > limit ? `, and ${written.length - limit} more` : "";
+  return running ? `Writing ${shown}${more} and running it.` : `Running this exercise writes ${shown}${more}.`;
+}
+
+/** Join document blocks into one Markdown reply. */
+export function documentMarkdown(blocks: DocumentBlock[]): string {
+  return blocks.map((block) => {
+    if (block.kind === "markdown") return block.text;
+    const ticks = block.code.includes("```") ? "````" : "```";
+    const hashes = "#".repeat(block.level ?? 2);
+    const title = block.path ? `${hashes} Code - \`${block.path}\`` : `${hashes} Code`;
+    return `${title}\n\n${ticks}${block.language}\n${block.code.replace(/\n+$/, "")}\n${ticks}`;
+  }).join("\n\n");
+}
+
+/** One step (or, with `steps`, a whole exercise) as Markdown; see exerciseDocument. */
+export function renderStep(example: Example, step: Step, options: { running?: boolean } = {}): string {
+  return documentMarkdown(exerciseDocument(example, [step], options));
+}
+
+/** Every step of an exercise as Markdown, for Read and Review. */
+export function renderExample(example: Example): string {
+  return documentMarkdown(exerciseDocument(example));
 }

@@ -179,6 +179,16 @@ describe("command files", () => {
     assertNoForbiddenProvenancePhrases(body);
   });
 
+  it("shows the next exercise first and runs it only when the learner is ready (book run py 8.10)", () => {
+    const body = commandFiles().find((c) => c.name === "aifirst-next")!.body;
+    expect(body).toContain("writes, runs and records nothing");
+    expect(body.indexOf("next --format json")).toBeLessThan(body.indexOf("run <id> --format json"));
+    expect(body).toContain("next --run --format json");
+    const skill = skillMarkdown();
+    expect(skill).toContain("next --run --format json");
+    expect(skill).toContain("Writes, runs and records nothing.");
+  });
+
   it("aifirst-example instructs code, Explanation, then output order, uses the Explanation label, and has no book-provenance claim", () => {
     const cmd = commandFiles().find((c) => c.name === "aifirst-example");
     expect(cmd).toBeDefined();

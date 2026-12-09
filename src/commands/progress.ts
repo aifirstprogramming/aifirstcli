@@ -92,7 +92,8 @@ export function progress(args: Args): void {
     out();
   }
 
-  out(dim(`  ${glyph.arrow} aifirst next    continue where you left off`));
+  out(dim(`  ${glyph.arrow} aifirst next          see the next exercise`));
+  out(dim(`  ${glyph.arrow} aifirst next --run    write it, run it and record it`));
   out();
 }
 

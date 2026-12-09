@@ -3,7 +3,7 @@ import { basename, extname, relative, resolve as resolvePath } from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import type { Args } from "../cli";
 import { boolFlag } from "../cli";
-import { resolveScope, type Scope } from "../books";
+import { bookMenu, resolveScope, type Scope } from "../books";
 import { ALL_BOOKS, setBook } from "../config";
 import { resolveContent } from "../content";
 import { declaredDependencies, type Content, type Example, type ReplayOperation, type ReplayStep, type Step } from "../content/types";
@@ -29,7 +29,7 @@ import {
   type ToolDefinition,
 } from "../bookmode/responder";
 import type { PlanningSession } from "../bookmode/planning";
-import { chapterLabel, exerciseLabel, learnChapters, lookupExercise, shorthandHint } from "./menu";
+import { chapterLabel, exerciseLabel, launchTarget, learnChapters, lookupExercise, shorthandHint, shorthandResolution } from "./menu";
 import { learnTextRate } from "./pacing";
 import { renderExercisePrompt, renderTerminalMarkdown, type TerminalRenderOptions } from "./terminalRenderer";
 import { unifiedPatch } from "../textdiff";
@@ -64,6 +64,8 @@ import { defaultExercisePath, ensureWorkspace as resolveWorkspace } from "../wor
 import { GeneratedFileStore } from "../generatedFiles";
 import { escapeMarkdownText, markdownCodeSpan } from "../markdownText";
 import { writeScaffold } from "../content/scaffold";
+import { exerciseDocument } from "../bookmode/render";
+import { companionFiles, responseFilePath } from "../exerciseFiles";
 
 const TOOLS: ToolDefinition[] = [
   { name: "Bash", input_schema: { properties: { command: { type: "string" } } } },
@@ -97,6 +99,8 @@ interface ExerciseDriveResult {
   preparedInto?: string;
   /** The reader stopped the lesson at a file choice; nothing failed. */
   stopped?: boolean;
+  /** The reader chose Finish without running, so the program has not run yet. */
+  finishedWithoutRun?: boolean;
 }
 
 interface ToolExecutionResult {
@@ -184,7 +188,10 @@ export async function nativeLearn(args: Args): Promise<void> {
   // The progress block is printed once per arrival at the menu. Coming back to
   // it with Esc, from a list, or after a search miss leaves the copy already
   // above it; reprinting stacked two to four identical blocks in the scrollback.
+  // After a lesson or Read it is printed again only when it changed (py 1.1).
   let showDashboard = true;
+  let changedDashboard = false;
+  const dashboard: { shown?: string } = {};
   const activateSelection = (next: BookSelection): void => {
     selection = next;
     if (next.key === ALL_BOOKS) setBook(ALL_BOOKS);
@@ -210,8 +217,9 @@ export async function nativeLearn(args: Args): Promise<void> {
     queuedBrowsing = false;
 
     if (!example) {
-      const nextExample = renderDashboard(content, scope, selection, workspace, showDashboard);
+      const nextExample = renderDashboard(content, scope, selection, workspace, showDashboard ? "always" : changedDashboard ? "if-changed" : "never", dashboard);
       showDashboard = false;
+      changedDashboard = false;
       const choices = [
         ...(nextExample ? [{ key: "continue", label: `Continue with ${nextExample.id}: ${nextExample.title}` }] : []),
         { key: "browse", label: "Browse chapters and run an exercise" },
@@ -235,6 +243,14 @@ export async function nativeLearn(args: Args): Promise<void> {
           activateSelection(requestedBook);
           continue;
         }
+        const launch = launchTarget(action.value, content, readLog());
+        if (launch) {
+          const owner = selectionForExample(launch, content);
+          if (owner.key !== selection.key) activateSelection(owner);
+          await launchProgram(launch, renderOptions);
+          showDashboard = true;
+          continue;
+        }
         example = await chooseLookupResult(action.value, content, scope, readLog());
         if (!example) continue;
       } else if (action.key === "exit") {
@@ -252,8 +268,8 @@ export async function nativeLearn(args: Args): Promise<void> {
         if (owner.key !== selection.key) activateSelection(owner);
         // Reading is not progress: the bookmark moves only when an exercise is
         // completed, so Continue keeps offering the reader's place in the book.
-        await readExercise(toRead, content, confirmation, planning, dependencies, renderOptions);
-        showDashboard = true;
+        await readExercise(toRead, renderOptions);
+        changedDashboard = true;
         continue;
       } else if (action.key === "book") {
         const changed = await chooseBook(content, "Choose a book");
@@ -266,8 +282,9 @@ export async function nativeLearn(args: Args): Promise<void> {
     if (!example) continue;
     const owner = selectionForExample(example, content);
     if (owner.key !== selection.key) activateSelection(owner);
-    // The lesson's output now sits above the menu, so it gets a fresh block.
-    showDashboard = true;
+    // The lesson's output now sits above the menu, so it gets a fresh block
+    // if the lesson changed it.
+    changedDashboard = true;
     const walked = await driveExerciseSteps(example, content, confirmation, planning, dependencies, renderOptions);
     if (walked === "exit") return;
     if (walked === "back" && browsing) {
@@ -301,6 +318,7 @@ export async function nativeLearn(args: Args): Promise<void> {
         queuedExample = example;
         continue;
       }
+      if (completion === "finished") result.finishedWithoutRun = true;
     }
     const post = await postLessonMenu(
       example,
@@ -336,10 +354,8 @@ async function ensureBook(content: Content): Promise<BookSelection | undefined> 
 }
 
 async function chooseBook(content: Content, question: string): Promise<BookSelection | undefined> {
-  const picked = await choose(question, [
-    ...content.books.map((book) => ({ key: book.tag, label: book.title })),
-    { key: ALL_BOOKS, label: "All books" },
-  ]);
+  const menu = bookMenu(content);
+  const picked = await choose(question, menu.choices, menu.current);
   if (!picked) return undefined;
   if (picked === ALL_BOOKS) {
     setBook(ALL_BOOKS);
@@ -374,13 +390,17 @@ function renderDashboard(
   scope: Scope,
   selection: BookSelection,
   workspace: string,
-  print = true,
+  /** "if-changed" prints only when the block differs from the one last shown. */
+  print: "always" | "if-changed" | "never" = "always",
+  memo: { shown?: string } = {},
 ): Example | null {
   const log = readLog();
   const progress = report(content, log, scope);
   const resumed = resume(content, log, scope);
   const next = resumed.example;
-  if (!print) return next;
+  const signature = [selection.key, workspace, progress.overall.done, progress.overall.skipped, next?.id ?? ""].join("|");
+  if (print === "never" || (print === "if-changed" && memo.shown === signature)) return next;
+  memo.shown = signature;
 
   out();
   out(`  ${bold(selection.title)}`);
@@ -439,8 +459,10 @@ async function browseExercise(
     const bookProgress = report(content, readLog(), browseScope).books[0];
     if (bookProgress) renderProgressOverview(bookProgress.bookTitle, bookProgress.counts);
   }
-  // The list reopens on the chapter the reader last chose, not chapter 1.
-  let cursor: string | undefined = openChapter;
+  // The list reopens on the chapter the reader last chose, and first opens on
+  // the chapter they are reading, not chapter 1 (java ch4 Browse).
+  const reading = resume(content, readLog(), browseScope).example;
+  let cursor: string | undefined = openChapter ?? (reading ? String(reading.chapterNumber) : undefined);
   let reopen = openChapter;
 
   while (true) {
@@ -552,7 +574,11 @@ async function chooseLookupResult(
   log: ReturnType<typeof readLog>,
 ): Promise<Example | undefined> {
   const result = lookupExercise(input, content, scope);
-  if (result.kind === "exercise") return result.example;
+  if (result.kind === "exercise") {
+    const resolved = shorthandResolution(input, result.example);
+    if (resolved) out(dim(`  ${resolved}`));
+    return result.example;
+  }
   if (result.kind === "none") {
     out();
     out(`  ${yellow(glyph.todo)} No exercise matches ${bold(input.replace(/[.\s]+$/, ""))}.`);
@@ -586,22 +612,22 @@ function renderProgressOverview(title: string, counts: ReturnType<typeof report>
   )}`);
 }
 
-async function readExercise(
-  example: Example,
-  content: Content,
-  confirmation: ConfirmationSession,
-  planning: PlanningSession,
-  dependencies: DependencySession,
-  renderOptions: TerminalRenderOptions,
-): Promise<void> {
-  const step = finalResponse(example);
-  const reply = respond(
-    { messages: [{ role: "user", content: `aifirst show ${step.id}` }], tools: TOOLS },
-    content,
-    readLog(),
-    { language: example.language, confirmation, planning, dependencies },
-  );
-  await renderReply(reply, renderOptions);
+/**
+ * Read (and Review) an exercise without running it: every step's prompt,
+ * code and explanation, then the files a run writes. Code goes in the same
+ * Code panel a run uses, which keeps the listing's blank lines and wraps
+ * long lines (py 2.11a, java 5.16).
+ */
+async function readExercise(example: Example, renderOptions: TerminalRenderOptions): Promise<void> {
+  for (const block of exerciseDocument(example)) {
+    if (block.kind === "code") {
+      await renderCode(block.code, block.language, renderOptions, block.path, Number.POSITIVE_INFINITY);
+      continue;
+    }
+    if (!currentTuiSession()) process.stdout.write("\n");
+    await renderTerminalMarkdown(block.text, renderOptions);
+    if (!currentTuiSession()) process.stdout.write("\n");
+  }
 }
 
 /**
@@ -636,11 +662,17 @@ async function postLessonMenu(
   while (true) {
     const { heading, retry, skipped } = postLessonState(readLog().exercises[example.id]?.status, result.failed, result.stopped === true);
     if (skipped) out(dim(`  ${example.id} ran, but it remains marked skipped in your progress.`));
+    // After a clean run the program can run again, with different input
+    // (py 3.9), or the project's other program (main.py, py 10.2).
+    const runnable = !retry && result.readyToRun && !result.failed;
+    const targets = runnable ? alternateRunTargets(step) : [];
     const picked = await choose(heading, [
       {
         key: retry ? "retry" : "next",
         label: retry ? "Try this exercise again" : "Continue to the next exercise",
       },
+      ...(runnable ? [{ key: "rerun", label: result.finishedWithoutRun ? "Run the program" : "Run the program again" }] : []),
+      ...targets.map((target) => ({ key: target.key, label: target.label.replace(/ instead$/, "") })),
       { key: "menu", label: "Return to the learning menu" },
       { key: "review", label: "Review this exercise" },
       { key: "exit", label: "Exit learning" },
@@ -649,7 +681,16 @@ async function postLessonMenu(
     if (picked === "exit") return "exit";
     if (picked === "retry") return "retry";
     if (picked === "next") return "next";
-    await readExercise(example, content, confirmation, planning, dependencies, renderOptions);
+    if (picked === "rerun") {
+      await runPreparedStep(example, step, renderOptions, result.preparedInto);
+      continue;
+    }
+    const target = targets.find((candidate) => candidate.key === picked);
+    if (target) {
+      await runPreparedStep(example, step, renderOptions, result.preparedInto, target);
+      continue;
+    }
+    await readExercise(example, renderOptions);
   }
 }
 
@@ -662,11 +703,13 @@ async function runOrFinishExercise(
   dependencies: DependencySession,
   renderOptions: TerminalRenderOptions,
   preparedInto?: string,
-): Promise<"completed" | "retry" | "menu" | "exit"> {
+): Promise<"completed" | "finished" | "retry" | "menu" | "exit"> {
   let failed = false;
   while (true) {
+    const targets = alternateRunTargets(step);
     const picked = await choose(failed ? "The program did not run cleanly" : "Your program is ready", [
       { key: "run", label: failed ? "Try running it again" : "Run the program" },
+      ...targets.map((target) => ({ key: target.key, label: target.label })),
       { key: "finish", label: "Finish without running" },
       { key: "review", label: "Review the exercise and code" },
       { key: "menu", label: "Return to the learning menu" },
@@ -675,17 +718,18 @@ async function runOrFinishExercise(
     if (!picked || picked === "menu") return "menu";
     if (picked === "exit") return "exit";
     if (picked === "review") {
-      await readExercise(example, content, confirmation, planning, dependencies, renderOptions);
+      await readExercise(example, renderOptions);
       continue;
     }
     if (picked === "finish") {
       mark(example.id, { via: "self" });
       out(`  ${green(glyph.done)} Finished ${bold(example.id)} without launching the program.`);
       await renderExerciseExplanation(step, renderOptions, "The final run was skipped.");
-      return "completed";
+      return "finished";
     }
 
-    if (!(await runPreparedStep(example, step, renderOptions, preparedInto))) {
+    const target = targets.find((candidate) => candidate.key === picked);
+    if (!(await runPreparedStep(example, step, renderOptions, preparedInto, target))) {
       failed = true;
       continue;
     }
@@ -703,26 +747,88 @@ export function externalProgramReadsInput(step: Pick<ReplayStep, "execution" | "
   return opensExternalWindow(step as ReplayStep);
 }
 
+/** Another program of the same project the book has the reader launch. */
+export interface AlternateRunTarget {
+  key: string;
+  file: string;
+  label: string;
+  step: ReplayStep;
+}
+
+/**
+ * The project's other program to offer beside the exercise's own: the
+ * chapter 10 level editor exercises run level_editor.py, but the book also
+ * has the reader launch main.py to play the level they made (py 10.2).
+ */
+export function alternateRunTargets(step: ReplayStep): AlternateRunTarget[] {
+  if (step.language !== "python" || !opensExternalWindow(step)) return [];
+  const entry = step.execution.entrypoint ?? step.execution.commands?.at(-1)?.at(-1);
+  const files = (step.scaffold?.files ?? []).map((file) => file.path);
+  if (!entry || basename(entry) === "main.py" || !files.includes("main.py")) return [];
+  return [{
+    key: "run-main",
+    file: "main.py",
+    label: "Run main.py (the game) instead",
+    step: { ...step, execution: { ...step.execution, entrypoint: "main.py", commands: [["python3", "main.py"]] } },
+  }];
+}
+
+/**
+ * Run the program a "Launch …" book prompt asks for (py 9.8, 10.3). The
+ * reader's project runs as it is when its program is in the workspace, and
+ * records nothing; otherwise the exercise is prepared from the book and run.
+ */
+async function launchProgram(example: Example, renderOptions: TerminalRenderOptions): Promise<void> {
+  const step = finalResponse(example) as ReplayStep;
+  const workspace = workspaceRoot();
+  const entry = step.execution.entrypoint ?? step.execution.commands?.at(-1)?.at(-1);
+  const program = entry ? resolvePath(workspace, entry) : undefined;
+  if (!program || !existsSync(program)) {
+    out();
+    out(dim(`  ${example.title} is not in your workspace yet, so ${example.id} is prepared from the book first.`));
+    await runPreparedStep(example, step, renderOptions);
+    return;
+  }
+  out();
+  out(`  ${cyan(glyph.arrow)} ${bold(`Launching ${entry}`)} ${dim(`(${example.id}: ${example.title}), as it is in your workspace`)}`);
+  const run: PreparedRun = {
+    example,
+    step,
+    prepared: { path: program, cwd: workspace, wrote: false, scaffoldFiles: [], updatedFiles: [], removedFiles: [], keptFiles: [] },
+    runtime: resolvePythonRuntime(),
+    record: false,
+  };
+  const tui = currentTuiSession();
+  const result = tui
+    ? await tui.withTerminalProgram(`Running ${example.title}`, readsReaderInput(step), (context) => executeRun(run, true, context.signal, context))
+    : await executeRun(run, true, undefined, undefined, Boolean(process.stdin.isTTY));
+  if (result.failed) renderExecutionFailure("Program failure", result.content);
+  else out(`  ${green(glyph.done)} ${entry} finished.`);
+}
+
 /** Launch a prepared step, then explain it. Returns whether it ran cleanly. */
 async function runPreparedStep(
   example: Example,
   step: ReplayStep,
   renderOptions: TerminalRenderOptions,
   preparedInto?: string,
+  /** Run this program of the exercise instead of its own (main.py beside the level editor, py 10.2). */
+  target?: AlternateRunTarget,
 ): Promise<boolean> {
   out();
-  out(`  ${cyan(glyph.arrow)} ${bold(`Running ${step.id}`)}`);
+  out(`  ${cyan(glyph.arrow)} ${bold(target ? `Running ${target.file} from ${step.id}` : `Running ${step.id}`)}`);
   const tui = currentTuiSession();
   const externalWindow = opensExternalWindow(step);
   // A windowed program always gets the reader's keyboard and the terminal
   // panel: it may read input the content never samples (the py ch10 level
   // editor saves through input()), and /dev/null crashed it with EOFError.
   const externalReadsInput = externalProgramReadsInput(step);
-  const run = await prepareRun(step.id, preparedInto);
-  if ("stopped" in run) {
-    out(dim(`  ${run.content.replace(/ Here is .*$/, "")}`));
+  const prepared = await prepareRun(step.id, preparedInto);
+  if ("stopped" in prepared) {
+    out(dim(`  ${prepared.content.replace(/ Here is .*$/, "")}`));
     return false;
   }
+  const run = "failed" in prepared || !target ? prepared : { ...prepared, step: target.step };
   const result = "failed" in run
     ? run
     : tui
@@ -881,6 +987,8 @@ async function driveExercise(
   const generatedFiles = new GeneratedFileStore();
   const replayState = new ReplayStateGuard(content, step, generatedFiles);
   let scaffoldPrepared = false;
+  const existingFiles = existingProjectFiles(step, replayState);
+  noticeExistingProjectFiles(existingFiles);
 
   for (let turn = 0; turn < 200; turn++) {
     const reply = respond(
@@ -903,12 +1011,23 @@ async function driveExercise(
         { type: "tool_use", id, name: reply.toolUse.name, input: reply.toolUse.input },
       ],
     });
-    renderToolCall(reply.toolUse.nativeAction, reply.toolUse.name, reply.toolUse.input);
-    await renderActionCodeBefore(reply.toolUse.nativeAction, content, renderOptions, shownCode);
     if (!scaffoldPrepared && reply.toolUse.nativeAction?.kind === "replay-operation") {
+      // Before the first file is touched, ask about every file of the
+      // project the reader changed, not one at a time mid-build (py 9.16).
+      for (const file of existingFiles.filter((candidate) => candidate.edited)) {
+        const choice = await chooseEditedFile(file.path, step.id, file.canReplace);
+        if (choice === "cancel") {
+          const text = leftAlone(file.path);
+          if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", text, true);
+          else out(dim(`  ${text}`));
+          return { failed: false, readyToRun: false, stopped: true };
+        }
+      }
       writeScaffold(workspaceRoot(), step, content, { binaryOnly: true, generatedFiles });
       scaffoldPrepared = true;
     }
+    renderToolCall(reply.toolUse.nativeAction, reply.toolUse.name, reply.toolUse.input);
+    await renderActionCodeBefore(reply.toolUse.nativeAction, content, renderOptions, shownCode);
     const result = await executeTool(reply.toolUse.nativeAction, reply.toolUse.input, replayState, step);
     if (result.stopped) {
       // The reader called the lesson off at a file choice: say so plainly and
@@ -916,7 +1035,7 @@ async function driveExercise(
       if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", result.content, true);
       else out(dim(`  ${result.content}`));
       const example = content.examples.find((candidate) => candidate.id === step.exampleId);
-      if (result.review && example) await readExercise(example, content, confirmation, planning, dependencies, renderOptions);
+      if (result.review && example) await readExercise(example, renderOptions);
       return { failed: false, readyToRun: false, stopped: true, ...(preparedInto ? { preparedInto } : {}) };
     }
     preparedWithoutRun ||= result.prepared === true;
@@ -937,6 +1056,72 @@ async function driveExercise(
   }
 
   throw new Error("The built-in learner exceeded its safe turn limit.");
+}
+
+/** A file a replay writes or edits that is already in the workspace. */
+export interface ExistingProjectFile {
+  /** Absolute. */
+  path: string;
+  /** Workspace-relative, as the replay names it. */
+  shown: string;
+  /** The reader changed it: it is no book version this replay builds on or writes. */
+  edited: boolean;
+  /** The replay writes the whole file (so the book's version can replace it), rather than edits it. */
+  canReplace: boolean;
+}
+
+/**
+ * The files a replay writes from scratch that are already in the workspace,
+ * and any it touches that the reader changed, judged by each file's first
+ * write or edit: a reader who tried the project first (or ran it with the
+ * skill) has them already (py 9.16).
+ */
+export function existingProjectFiles(step: ReplayStep, replayState: ReplayStateGuard, root = workspaceRoot()): ExistingProjectFile[] {
+  const replay = step.replay;
+  if (!replay) return [];
+  const operations = replay.events?.length
+    ? replay.events.flatMap((event) => event.type === "operation" ? [event.operation] : [])
+    : replay.operations;
+  const seen = new Set<string>();
+  const files: ExistingProjectFile[] = [];
+  for (const operation of operations) {
+    if (operation.type !== "write" && operation.type !== "edit") continue;
+    if (seen.has(operation.path)) continue;
+    seen.add(operation.path);
+    const path = resolvePath(root, operation.path);
+    if (!existsSync(path)) continue;
+    let edited = false;
+    try {
+      edited = replayState.decide(operation, root).kind === "reject";
+    } catch {
+      continue;
+    }
+    // A file the replay edits is expected to be there (py-9-02 builds on
+    // py-9-01); only one it writes from scratch, or one the reader changed,
+    // is news.
+    if (operation.type === "write" || edited) files.push({ path, shown: operation.path, edited, canReplace: operation.type === "write" });
+  }
+  return files;
+}
+
+/** Say which of the exercise's files are already there, and what happens to them, before the replay starts. */
+function noticeExistingProjectFiles(files: ExistingProjectFile[]): void {
+  if (files.length === 0) return;
+  const plural = files.length === 1 ? "" : "s";
+  const edited = files.filter((file) => file.edited);
+  const lines = [
+    `Your workspace already has ${files.length} file${plural} this exercise writes: ${listFiles(files.map((file) => file.shown), 6)}.`,
+    edited.length === files.length
+      ? "You have changed them, so you will be asked before any of them is replaced."
+      : `Copies that hold the book's code are reused or updated to the book's version for this step${
+          edited.length > 0
+            ? `; you changed ${listFiles(edited.map((file) => file.shown), 6)} and will be asked before ${edited.length === 1 ? "it is" : "they are"} replaced`
+            : ""
+        }.`,
+  ];
+  const tui = currentTuiSession();
+  if (tui) tui.appendToolCard("Existing files", lines.join("\n"));
+  else for (const line of lines) out(`  ${yellow(glyph.todo)} ${line}`);
 }
 
 async function renderReply(reply: Reply, options: TerminalRenderOptions): Promise<void> {
@@ -1159,7 +1344,7 @@ async function chooseGoingBack(step: Step, newer: NewerFile[], latest: string | 
   const [title, rest] = olderStepSummary(step.id, newer).split(": ");
   out();
   out(`  ${yellow(glyph.todo)} ${bold(title!)}: ${rest}, so the project is as the book has it at ${step.id}.`);
-  for (const file of newer.slice(0, 6)) out(dim(`    ${file.path} (${file.removed ? "added by" : "now from"} ${file.from})`));
+  for (const file of newer.slice(0, 6)) out(dim(`    ${file.path} (${file.removed ? `added by ${file.addedBy ?? file.from}` : `now from ${file.from}`})`));
   if (newer.length > 6) out(dim(`    and ${newer.length - 6} more`));
   const picked = await choose("This is an earlier step", [
     { key: "keep", label: "Keep the latest project and just review this step" },
@@ -1301,7 +1486,12 @@ async function renderActionCodeBefore(
     const step = content.steps.find((candidate) => candidate.id === id);
     if (!step) return;
     shown.add(`step:${id}`);
-    await renderCode(step.response, step.language, options);
+    // A multi-file exercise shows the companion files it writes too
+    // (PlaylistApp.java beside Song.java, java 8.13), each under its name.
+    const example = content.examples.find((candidate) => candidate.id === step.exampleId);
+    const companions = example ? companionFiles(example, step) : [];
+    await renderCode(step.response, step.language, options, companions.length > 0 && example ? responseFilePath(example, step) : undefined);
+    for (const companion of companions) await renderCode(companion.code, companion.language, options, companion.path);
     return;
   }
   if (operation.type === "write" && !shown.has(`write:${operation.path}`)) {
@@ -1342,20 +1532,21 @@ async function renderCode(
   language: string,
   options: TerminalRenderOptions,
   path?: string,
+  previewLines = 40,
 ): Promise<void> {
   const tui = currentTuiSession();
+  const lines = code.replace(/\n+$/, "").split("\n");
   if (tui) {
-    tui.appendCode(path, language, code, 40);
+    tui.appendCode(path, language, code, Math.min(previewLines, lines.length));
     return;
   }
   const fence = code.includes("```") ? "````" : "```";
   const title = path ? `## Code - \`${path}\`` : "## Code";
-  const lines = code.replace(/\n+$/, "").split("\n");
-  const shown = lines.slice(0, 40).join("\n");
+  const shown = lines.slice(0, previewLines).join("\n");
   if (!currentTuiSession()) process.stdout.write("\n");
   await renderTerminalMarkdown(`${title}\n\n${fence}${language}\n${shown}\n${fence}`, options);
-  if (lines.length > 40) {
-    const remaining = lines.length - 40;
+  if (lines.length > previewLines) {
+    const remaining = lines.length - previewLines;
     process.stdout.write(`  … ${remaining} more lines — press e to expand, Enter to continue\n`);
     if (await wantsCodeExpansion()) {
       await renderTerminalMarkdown(`${title} (full)\n\n${fence}${language}\n${code.replace(/\n+$/, "")}\n${fence}`, { ...options, noAnimation: true });
@@ -1575,7 +1766,11 @@ async function answerQuestions(input: Record<string, unknown>): Promise<ToolExec
   for (const question of questions) {
     const choices = question.options.map((option, index) => questionChoice(option, index));
     // The cursor starts on the book's own answer, not on option 1 (java r3, py 9.7).
-    const picked = await choose(question.question, choices, choices.find((choice) => choice.badge === BOOK_DEFAULT_BADGE)?.key);
+    // Right moves on to the next planning question with that answer (py
+    // 9.18); a consent question (installing packages) has no book answer and
+    // never takes Right.
+    const bookAnswer = choices.find((choice) => choice.badge === BOOK_DEFAULT_BADGE)?.key;
+    const picked = await choose(question.question, choices, bookAnswer, { rightSelects: bookAnswer !== undefined });
     if (!picked) return { failed: true, content: "(no content)" };
     answers[question.question] = question.options[Number(picked) - 1].label;
   }
@@ -1629,6 +1824,8 @@ interface PreparedRun {
   step: Step;
   prepared: PreparedExerciseFiles;
   runtime?: PythonRuntime;
+  /** False when the run launches the reader's files as they are, which records nothing. */
+  record?: boolean;
 }
 
 /**
@@ -1720,6 +1917,7 @@ async function executeRun(
   try {
     const executed = await executePreparedExercise(example, step, prepared, {
       runtime: run.runtime,
+      record: run.record,
       inputMode: (display || terminalInput) && readsReaderInput(step) ? "reader" : "authored-sample",
       noTimeout,
       signal,

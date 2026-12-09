@@ -261,6 +261,8 @@ export function get(id: string, path?: string): Entry | undefined {
 
 /** Note which content pack was last used, for `aifirst doctor`. */
 export function recordPack(version: string, path?: string): void {
+  // Written only on change: re-running setup rewrote progress.json (java ch10).
+  if (read(path).content?.pack === version) return;
   update((log) => {
     log.content = { ...log.content, pack: version };
   }, path);

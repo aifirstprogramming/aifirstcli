@@ -135,6 +135,37 @@ export function lookupExercise(
   return example ? { kind: "matches", examples: [example] } : { kind: "none" };
 }
 
+/**
+ * Book prompts that launch a program the chapter already built rather than
+ * ask for new code: "Launch savetheduckling" (py ch9) and "Launch the level
+ * editor" (py ch10). Each maps to the project's exercises in book order.
+ */
+const LAUNCH_PROMPTS: { pattern: RegExp; exercises: string[] }[] = [
+  { pattern: /^(?:please )?(?:launch|run|start|play) (?:the )?save ?the ?ducklings?(?: game)?$/, exercises: ["py-9-01", "py-9-02", "py-9-03"] },
+  { pattern: /^(?:please )?(?:launch|run|start|open) (?:the )?level editor$/, exercises: ["py-10-01", "py-10-02", "py-10-03"] },
+];
+
+/**
+ * The exercise whose program a "Launch …" prompt runs: the latest one of
+ * that project the reader has finished, or its first exercise (py 9.8, 10.3).
+ */
+export function launchTarget(input: string, content: Content, log: ProgressLog): Example | undefined {
+  const typed = normalize(input);
+  const entry = LAUNCH_PROMPTS.find((candidate) => candidate.pattern.test(typed));
+  if (!entry) return undefined;
+  const examples = entry.exercises
+    .map((id) => content.examples.find((example) => example.id === id))
+    .filter((example): example is Example => example !== undefined);
+  return examples.filter((example) => log.exercises[example.id]?.status === "done").at(-1) ?? examples[0];
+}
+
+/** "7.13 is exercise 13 of chapter 7: py-7-12 …", when "C.N" shorthand opened an exercise whose id differs (py 7.5). */
+export function shorthandResolution(input: string, example: Example): string | undefined {
+  const match = /^(\d+)[.-](\d+)$/.exec(input.trim());
+  if (!match) return undefined;
+  return `${match[1]}.${match[2]} is exercise ${Number(match[2])} of chapter ${Number(match[1])} in book order: ${example.id} ${example.title}`;
+}
+
 function normalize(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
