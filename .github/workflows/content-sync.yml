@@ -49,11 +49,16 @@ jobs:
           OLD_PIN=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).dependencies['@aifirst/content']")
           echo "pin=$OLD_PIN" >> "$GITHUB_OUTPUT"
 
+      # Pin the exact commit the tag points to, not the tag itself, so every
+      # build of this CLI commit gets the same content even if the tag moves.
       - name: Bump @aifirst/content pin to ${{ steps.tag.outputs.tag }}
+        id: pin
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.dependencies['@aifirst/content']='github:aifirstprogramming/aifirstcontent#'+process.env.TAG;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');"
+          bun scripts/pin-content.ts "$TAG"
+          NEW_PIN=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).dependencies['@aifirst/content']")
+          echo "pin=$NEW_PIN" >> "$GITHUB_OUTPUT"
 
       # Lockfile just changed with the pin, so the frozen flag would refuse.
       - name: Install with updated pin
@@ -99,6 +104,7 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           OLD_COUNT: ${{ steps.before.outputs.count }}
           OLD_PIN: ${{ steps.before.outputs.pin }}
+          NEW_PIN: ${{ steps.pin.outputs.pin }}
           NEW_COUNT: ${{ steps.smoke.outputs.new_count }}
         run: |
           set -euo pipefail
@@ -113,8 +119,9 @@ jobs:
             echo "Sync content to $TAG ($OLD_COUNT -> $NEW_COUNT examples)"
             echo
             echo "Bumped @aifirst/content from $OLD_PIN to"
-            echo "github:aifirstprogramming/aifirstcontent#$TAG and regenerated the"
-            echo "committed books and the embedded content module against the new pack."
+            echo "$NEW_PIN, the commit tag $TAG points to,"
+            echo "and regenerated the committed books and the embedded content module"
+            echo "against the new pack."
             echo
             echo "Non-retired example count went from $OLD_COUNT to $NEW_COUNT."
           } > commit-message.txt
