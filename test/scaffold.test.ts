@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
-import { writeScaffold } from "../src/content/scaffold";
+import { writeScaffold, writeScaffoldFiles } from "../src/content/scaffold";
 import type { Step } from "../src/content/types";
 import { GeneratedFileStore } from "../src/generatedFiles";
 
@@ -54,5 +54,34 @@ describe("binary exercise scaffolds", () => {
     writeFileSync(join(workspace, "runner.py"), "# learner change\n");
     expect(writeScaffold(workspace, latestStep, content, { generatedFiles: store })).toEqual([]);
     expect(readFileSync(join(workspace, "runner.py"), "utf8")).toBe("# learner change\n");
+  });
+
+  test("replaces an unedited earlier file with the version this exercise needs, and reports it", () => {
+    // Book projects build up over a chapter (java ch6): a later listing
+    // replaces an earlier one unless the reader changed it.
+    workspace = mkdtempSync(join(tmpdir(), "aifirst-scaffold-book-"));
+    const store = new GeneratedFileStore(join(workspace, "state"));
+    const book = content.steps.find((step) => step.language === "java" && step.response.length > 40)!;
+    const first = { scaffold: { files: [{ path: "Cookie.java", fromExercise: book.id }] } } as Step;
+    const newer = { scaffold: { files: [{ path: "Cookie.java", content: "class Cookie { String getFlavor() { return \"\"; } }" }] } } as Step;
+
+    expect(writeScaffoldFiles(workspace, first, content, { generatedFiles: store })).toEqual({
+      written: ["Cookie.java"], updated: [], kept: [], keptByChoice: [], saved: [],
+    });
+    expect(writeScaffoldFiles(workspace, newer, content, { generatedFiles: store })).toEqual({
+      written: ["Cookie.java"], updated: ["Cookie.java"], kept: [], keptByChoice: [], saved: [],
+    });
+    expect(readFileSync(join(workspace, "Cookie.java"), "utf8")).toContain("getFlavor");
+
+    // The reader's edits are kept and reported, never written over...
+    writeFileSync(join(workspace, "Cookie.java"), "// mine\nclass Cookie {}\n");
+    expect(writeScaffoldFiles(workspace, first, content, { generatedFiles: store })).toEqual({
+      written: [], updated: [], kept: ["Cookie.java"], keptByChoice: [], saved: [],
+    });
+    expect(readFileSync(join(workspace, "Cookie.java"), "utf8")).toBe("// mine\nclass Cookie {}\n");
+
+    // ...unless the reader asks for the book's version.
+    expect(writeScaffoldFiles(workspace, first, content, { generatedFiles: store, force: true }).updated).toEqual(["Cookie.java"]);
+    expect(readFileSync(join(workspace, "Cookie.java"), "utf8").trimEnd()).toBe(book.response.trimEnd());
   });
 });

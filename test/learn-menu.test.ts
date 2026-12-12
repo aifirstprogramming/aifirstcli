@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { resolveContent } from "../src/content";
-import { chapterLabel, exerciseLabel, learnChapters, lookupExercise } from "../src/learn/menu";
+import { chapterLabel, exerciseLabel, launchTarget, learnChapters, lookupExercise, shorthandHint, shorthandResolution } from "../src/learn/menu";
+import { alternateRunTargets } from "../src/learn/native";
+import type { ReplayStep } from "../src/content/types";
 import type { ProgressLog } from "../src/log/progress";
 
 const content = resolveContent().content;
@@ -21,6 +23,37 @@ describe("learn menu exercise lookup", () => {
       kind: "exercise",
       example: { id: "py-2-01" },
     });
+  });
+
+  test("maps C.N to the N-th exercise of chapter C in book order", () => {
+    const chapterExamples = (book: typeof python, number: number) =>
+      book.sections.flatMap((section) => section.chapters).find((chapter) => chapter.number === number)!.examples;
+    // Pick a chapter whose order differs from its id numbers, so the test is meaningful.
+    const reordered = python.sections.flatMap((section) => section.chapters).find((chapter) =>
+      chapter.examples.some((example, index) => !example.id.endsWith(`-${String(index + 1).padStart(2, "0")}`))
+    )!;
+    expect(reordered).toBeDefined();
+    reordered.examples.forEach((example, index) => {
+      expect(lookupExercise(`${reordered.number}.${index + 1}`, content, pythonScope)).toMatchObject({
+        kind: "exercise",
+        example: { id: example.id },
+      });
+    });
+    // One past the last published exercise matches nothing, even if such an id once existed.
+    const count = chapterExamples(python, reordered.number).length;
+    expect(lookupExercise(`${reordered.number}.${count + 1}`, content, pythonScope)).toEqual({ kind: "none" });
+    expect(lookupExercise(`${reordered.number}.0`, content, pythonScope)).toEqual({ kind: "none" });
+    // Full ids keep working, including ones whose number differs from their position.
+    for (const example of reordered.examples) {
+      expect(lookupExercise(example.id, content, pythonScope)).toMatchObject({ kind: "exercise", example: { id: example.id } });
+    }
+  });
+
+  test("offers a shorthand example that selects a real exercise in the reader's book", () => {
+    for (const book of content.books) {
+      const scope = { kind: "book" as const, book };
+      expect(lookupExercise(shorthandHint(content, scope), content, scope).kind).toBe("exercise");
+    }
   });
 
   test("lets an explicit full id identify its owning book", () => {
@@ -49,6 +82,18 @@ describe("learn menu exercise lookup", () => {
     });
   });
 
+  test("searches hyphenated prompt words instead of reading them as an id (java r3 12.11)", () => {
+    const java = { kind: "book" as const, book: content.books.find((book) => book.tag === "java")! };
+    const ids = (input: string) => {
+      const result = lookupExercise(input, content, java);
+      return result.kind === "exercise" ? [result.example.id] : result.kind === "matches" ? result.examples.map((e) => e.id) : [];
+    };
+    expect(ids("year-to-date")).toContain("java-12-03");
+    expect(ids("text-based trend visualization")).toContain("java-12-05");
+    // An id-shaped input that names no exercise still matches nothing.
+    expect(lookupExercise("java-99-99", content, java).kind).toBe("none");
+  });
+
   test("rejects short fuzzy queries instead of matching language fragments", () => {
     expect(lookupExercise("py", content, pythonScope)).toEqual({ kind: "none" });
     expect(lookupExercise("ai", content, pythonScope)).toEqual({ kind: "none" });
@@ -70,8 +115,37 @@ describe("learn menu progress labels", () => {
 
     expect(chapter2.counts.done).toBe(1);
     expect(chapter2.counts.skipped).toBe(1);
-    expect(chapterLabel(chapter2)).toContain("1/6, 1 skipped");
-    expect(chapterLabel(chapter8)).toContain("no exercises published yet");
+    expect(chapterLabel(chapter2)).toContain("1/7, 1 skipped");
+    expect(chapterLabel(chapter8)).toContain("no exercises in this chapter");
     expect(exerciseLabel(chapter2.view.examples[0], log)).toContain("py-2-01");
+  });
+});
+
+describe("book prompts that launch a program (py 9.8, 10.3)", () => {
+  const log = (done: string[] = []) => ({ version: 1, exercises: Object.fromEntries(done.map((id) => [id, { status: "done" }])) }) as never;
+
+  test("maps Launch savetheduckling and Launch the level editor to their project", () => {
+    expect(launchTarget("Launch savetheduckling", content, log())?.id).toBe("py-9-01");
+    expect(launchTarget("launch savetheduckling.", content, log(["py-9-01", "py-9-02"]))?.id).toBe("py-9-02");
+    expect(launchTarget("Launch the level editor", content, log())?.id).toBe("py-10-01");
+    expect(launchTarget("Launch the level editor", content, log(["py-10-01", "py-10-02", "py-10-03"]))?.id).toBe("py-10-03");
+    expect(launchTarget("Launch a rocket", content, log())).toBeUndefined();
+  });
+
+  test("offers main.py beside the level editor, and nothing else for other exercises (py 10.2)", () => {
+    const step = (id: string) => content.steps.find((candidate) => candidate.id === id) as ReplayStep;
+    const targets = alternateRunTargets(step("py-10-01"));
+    expect(targets.map((target) => target.file)).toEqual(["main.py"]);
+    expect(targets[0]!.step.execution.commands).toEqual([["python3", "main.py"]]);
+    expect(alternateRunTargets(step("py-9-03"))).toEqual([]);
+    expect(alternateRunTargets(step("py-2-01"))).toEqual([]);
+  });
+});
+
+describe("C.N shorthand names the exercise it opened (py 7.5)", () => {
+  test("says which exercise of the chapter it is, with its id", () => {
+    const example = content.examples.find((candidate) => candidate.id === "py-7-12")!;
+    expect(shorthandResolution("7.13", example)).toBe(`7.13 is exercise 13 of chapter 7 in book order: py-7-12 ${example.title}`);
+    expect(shorthandResolution("py-7-12", example)).toBeUndefined();
   });
 });

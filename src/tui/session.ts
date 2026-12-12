@@ -23,7 +23,7 @@ import {
 import { setOutputSink } from "../output";
 import type { ProcessInput } from "../process";
 import { unifiedPatch } from "../textdiff";
-import { markdownStreamBlocks, streamChunks, streamDelayMs } from "./streaming";
+import { markdownStreamBlocks, prewrapMarkdown, streamChunks, streamDelayMs } from "./streaming";
 import { tuiHighlightClient } from "./highlighting";
 
 export interface TuiChoice {
@@ -46,6 +46,43 @@ export function tuiChoiceDetail(choice: TuiChoice | undefined): string {
     choice.description ? `\n${choice.description}` : "",
     choice.preview && choice.preview !== choice.description ? `\n\n${choice.preview}` : "",
   ].join("");
+}
+
+/**
+ * A panel title that fits its border. A title wider than the panel is not drawn
+ * at all, so a long question showed an empty title bar; it is cut to fit with
+ * an ellipsis instead.
+ */
+/** How many rows a line takes when word-wrapped to `width` columns. */
+/** Rows a code listing takes when each line wraps at `width` characters. */
+export function codeRows(lines: string[], width: number): number {
+  const columns = Math.max(10, width);
+  return lines.reduce((total, line) => total + Math.max(1, Math.ceil(Array.from(line).length / columns)), 0);
+}
+
+export function wrappedRows(line: string, width: number): number {
+  const columns = Math.max(10, width);
+  let rows = 1;
+  let used = 0;
+  for (const word of line.split(/\s+/).filter(Boolean)) {
+    let length = Array.from(word).length;
+    if (used > 0 && used + 1 + length > columns) {
+      rows++;
+      used = 0;
+    }
+    while (length > columns) {
+      rows++;
+      length -= columns;
+    }
+    used += (used > 0 ? 1 : 0) + length;
+  }
+  return rows;
+}
+
+export function fitPanelTitle(title: string, width: number): string {
+  const text = Array.from(stripAnsi(title).replace(/\s+/g, " ").trim());
+  const room = Math.max(1, width - 6);
+  return ` ${text.length > room ? `${text.slice(0, Math.max(1, room - 1)).join("").trimEnd()}…` : text.join("")} `;
 }
 
 export interface TuiChoiceLayout {
@@ -286,18 +323,34 @@ export class LearnTuiSession {
     if (this.lastText && this.lastTextValue.length < 8_000) {
       this.lastTextValue += `${this.lastTextValue ? "\n" : ""}${clean}`;
       this.lastText.content = this.lastTextValue;
-      this.lastText.height = Math.min(200, lineCount(this.lastTextValue));
     } else {
       this.lastTextValue = clean;
+      // Auto height counts wrapped rows: a fixed height of one row per line hid
+      // the last lines under the next menu whenever a line wrapped.
       this.lastText = new TextRenderable(this.renderer, {
         width: "100%",
-        height: 1,
+        height: "auto",
         flexShrink: 0,
         content: clean,
         fg: this.palette.text,
       });
       this.transcript.add(this.lastText);
     }
+    this.renderer.requestRender();
+  }
+
+  /** A line in the muted colour, in a block of its own (the ANSI dim code is stripped here). */
+  appendMuted(line: string): void {
+    const clean = stripAnsi(line);
+    this.lastText = undefined;
+    this.lastTextValue = "";
+    this.transcript.add(new TextRenderable(this.renderer, {
+      width: "100%",
+      height: "auto",
+      flexShrink: 0,
+      content: clean,
+      fg: this.palette.muted,
+    }));
     this.renderer.requestRender();
   }
 
@@ -487,9 +540,13 @@ export class LearnTuiSession {
     this.lastTextValue = "";
     const lines = source.replace(/\n+$/, "").split("\n");
     const collapsed = lines.length > previewLines;
+    // Long lines wrap inside the panel rather than run past its right border
+    // (the giraffe's line 9, py 2.10); the panel is sized for the wrapped rows.
+    const rowsFor = (values: string[]) => codeRows(values.map((line, index) => `${String(index + 1).padStart(4)}  ${line}`), this.renderer.width - 4);
+    const visibleRows = rowsFor(collapsed ? lines.slice(0, previewLines) : lines);
     const panel = new BoxRenderable(this.renderer, {
       width: "100%",
-      height: Math.min(lines.length, previewLines) + (collapsed ? 4 : 3),
+      height: visibleRows + (collapsed ? 4 : 3),
       flexShrink: 0,
       border: true,
       borderColor: this.palette.border,
@@ -502,13 +559,13 @@ export class LearnTuiSession {
     const numbered = (values: string[]) => values.map((line, index) => `${String(index + 1).padStart(4)}  ${line}`).join("\n");
     const code = new CodeRenderable(this.renderer, {
       width: "100%",
-      height: visible.length,
+      height: visibleRows,
       flexShrink: 0,
       content: numbered(visible),
       filetype: language,
       syntaxStyle: this.syntaxStyle,
       treeSitterClient: tuiHighlightClient,
-      wrapMode: "none",
+      wrapMode: "char",
       fg: this.palette.text,
       selectionBg: this.palette.selection,
       selectionFg: this.palette.selectionText,
@@ -532,8 +589,9 @@ export class LearnTuiSession {
       const expand = () => {
         if (code.content === numbered(lines)) return;
         code.content = numbered(lines);
-        code.height = lines.length;
-        panel.height = lines.length + 4;
+        const rows = rowsFor(lines);
+        code.height = rows;
+        panel.height = rows + 4;
         footer.content = `Showing all ${lines.length} lines`;
         footer.fg = this.palette.muted;
         if (this.expandLatest === expand) this.expandLatest = undefined;
@@ -549,24 +607,30 @@ export class LearnTuiSession {
   appendToolCard(title: string, detail: string, ok?: boolean): void {
     this.lastText = undefined;
     this.lastTextValue = "";
-    const lines = detail.trim().split("\n");
+    // Tool output can carry colour codes (Maven's ESC[0m) that the panel would
+    // show as fragments such as " [0m [".
+    const lines = stripAnsi(detail).replace(/\r\n?/g, "\n").trim().split("\n");
     const shown = lines.slice(0, 12);
+    // A long line wraps; sizing by line count cut off what followed it, such
+    // as the "→ answer" under a long planning question (java r3 11.15).
+    const rows = shown.reduce((total, line) => total + wrappedRows(line, this.renderer.width - 6), 0);
     const panel = new BoxRenderable(this.renderer, {
       width: "100%",
-      height: shown.length + (lines.length > shown.length ? 3 : 2),
+      height: rows + (lines.length > shown.length ? 3 : 2),
       flexShrink: 0,
       paddingX: 1,
       border: true,
       borderColor: ok === false ? "#ef4444" : ok === true ? "#22c55e" : this.palette.border,
-      title: ` ${title} `,
+      title: ` ${stripAnsi(title)} `,
       titleColor: ok === false ? "#ef4444" : ok === true ? "#22c55e" : this.palette.accent,
       marginY: 1,
     });
     panel.add(new TextRenderable(this.renderer, {
       width: "100%",
-      height: shown.length + (lines.length > shown.length ? 1 : 0),
+      height: rows + (lines.length > shown.length ? 1 : 0),
       content: `${shown.join("\n")}${lines.length > shown.length ? `\n… ${lines.length - shown.length} more lines` : ""}`,
       fg: this.palette.text,
+      wrapMode: "word",
     }));
     this.transcript.add(panel);
     this.renderer.requestRender();
@@ -576,7 +640,9 @@ export class LearnTuiSession {
     this.lastText = undefined;
     this.lastTextValue = "";
     const isPlan = /^## Proposed plan\b/m.test(markdown);
-    const source = isPlan ? markdown.replace(/^## Proposed plan\s*/m, "") : markdown;
+    // Prose is wrapped at spaces here so the transcript never breaks inside a
+    // code token; a plan keeps its own layout inside the plan panel.
+    const source = isPlan ? markdown.replace(/^## Proposed plan\s*/m, "") : prewrapMarkdown(markdown, this.renderer.width - 6);
     const rate = options.noAnimation ? undefined : options.charsPerSecond;
     const animate = rate !== undefined && rate > 0;
     const panel = new BoxRenderable(this.renderer, {
@@ -778,8 +844,15 @@ export class LearnTuiSession {
     this.renderer.requestRender();
   }
 
-  async choose(question: string, choices: TuiChoice[], inputHint?: string): Promise<TuiChoiceResult | undefined> {
+  async choose(
+    question: string,
+    choices: TuiChoice[],
+    inputHint?: string,
+    initialKey?: string,
+    options: { rightSelects?: boolean } = {},
+  ): Promise<TuiChoiceResult | undefined> {
     this.clearBottom();
+    const initialIndex = Math.max(0, initialKey === undefined ? 0 : choices.findIndex((choice) => choice.key === initialKey));
     this.interactionActive = true;
     const hasDetails = choices.some((choice) => Boolean(choice.description || choice.preview));
     const layout = tuiChoiceLayout(this.renderer.height, this.renderer.width, choices, Boolean(inputHint));
@@ -787,7 +860,9 @@ export class LearnTuiSession {
     this.bottom.height = height;
     this.bottom.border = true;
     this.bottom.borderColor = this.palette.border;
-    this.bottom.title = ` ${stripAnsi(question)} `;
+    this.bottom.title = fitPanelTitle(question, this.renderer.width);
+    // The whole question stays readable when the title had to be cut.
+    if (this.bottom.title !== fitPanelTitle(question, Number.POSITIVE_INFINITY)) this.appendText(stripAnsi(question));
     this.bottom.titleColor = this.palette.accent;
     this.bottom.paddingX = 1;
     this.bottom.flexDirection = "column";
@@ -819,7 +894,7 @@ export class LearnTuiSession {
           width: "100%",
           height: "auto",
           flexShrink: 0,
-          content: detailText(0),
+          content: detailText(initialIndex),
           wrapMode: "word",
           fg: this.palette.text,
           selectionBg: this.palette.selection,
@@ -839,6 +914,7 @@ export class LearnTuiSession {
         description: "",
         value: choice.key,
       })),
+      selectedIndex: initialIndex,
       showDescription: false,
       showSelectionIndicator: true,
       showScrollIndicator: true,
@@ -854,10 +930,10 @@ export class LearnTuiSession {
     });
     this.bottom.add(select);
     this.setFooter(inputHint
-      ? "↑/↓ move  enter select or submit text  esc back  type to search/enter"
+      ? "↑/↓ move  number then enter select  type to search/enter  esc back"
       : hasDetails
-        ? "↑/↓ move  PgUp/PgDn scroll details  enter select  1-9 shortcut  esc back"
-        : "↑/↓ or j/k move  enter select  1-9 shortcut  esc back");
+        ? `↑/↓ move  PgUp/PgDn scroll details  1-9 then enter select${options.rightSelects ? "  → next question" : ""}  esc back`
+        : `↑/↓ or j/k move  1-9 then enter select${options.rightSelects ? "  → next question" : ""}  esc back`);
     select.focus();
     this.renderer.requestRender();
 
@@ -927,12 +1003,25 @@ export class LearnTuiSession {
           finish(undefined);
           return;
         }
+        // The book says to reach the next set of planning questions with the
+        // right arrow (Claude Code's tabs); here Right takes the highlighted
+        // answer and the next question follows (py 9.18).
+        if (options.rightSelects && (key.name === "right" || key.sequence === "\u001b[C" || key.sequence === "\u001bOC") && !query) {
+          key.preventDefault();
+          key.stopPropagation();
+          finish({ kind: "choice", key: choices[select.getSelectedIndex()]!.key });
+          return;
+        }
+        // A digit moves to that choice and Enter takes it, in every menu: a
+        // digit that chose at once in plain menus, but not in menus with a
+        // text field, let "2" then Enter act twice (java r3 1.9).
         if (!inputHint && /^[1-9]$/.test(key.sequence) && !query) {
           const index = Number(key.sequence) - 1;
           if (choices[index]) {
             key.preventDefault();
             key.stopPropagation();
-            finish({ kind: "choice", key: choices[index].key });
+            select.setSelectedIndex(index);
+            this.renderer.requestRender();
           }
           return;
         }
@@ -954,6 +1043,9 @@ export class LearnTuiSession {
         } else {
           return;
         }
+        // A typed number highlights its choice, as a digit does in plain menus.
+        const typedIndex = /^\d+$/.test(query.trim()) ? Number(query.trim()) - 1 : -1;
+        if (choices[typedIndex]) select.setSelectedIndex(typedIndex);
         updateQuery();
       };
       select.on(SelectRenderableEvents.ITEM_SELECTED, onSelect);
@@ -989,7 +1081,7 @@ export class LearnTuiSession {
     this.bottom.height = 4;
     this.bottom.border = true;
     this.bottom.borderColor = this.palette.border;
-    this.bottom.title = ` ${stripAnsi(title)} `;
+    this.bottom.title = fitPanelTitle(title, this.renderer.width);
     this.bottom.titleColor = this.palette.accent;
     this.bottom.paddingX = 1;
     const frames = ["◐", "◓", "◑", "◒"];
@@ -1042,7 +1134,7 @@ export class LearnTuiSession {
     this.bottom.height = 4;
     this.bottom.border = true;
     this.bottom.borderColor = this.palette.accent;
-    this.bottom.title = ` ${stripAnsi(title)} `;
+    this.bottom.title = fitPanelTitle(title, this.renderer.width);
     this.bottom.titleColor = this.palette.accent;
     this.bottom.paddingX = 1;
     this.bottom.flexDirection = "column";
@@ -1124,7 +1216,7 @@ export class LearnTuiSession {
     this.bottom.height = interactive ? 5 : 4;
     this.bottom.border = true;
     this.bottom.borderColor = this.palette.accent;
-    this.bottom.title = ` ${stripAnsi(title)} `;
+    this.bottom.title = fitPanelTitle(title, this.renderer.width);
     this.bottom.titleColor = this.palette.accent;
     this.bottom.paddingX = 1;
     this.bottom.flexDirection = "column";
@@ -1144,7 +1236,8 @@ export class LearnTuiSession {
     let displayed = "";
     let receivedOutput = false;
     const renderOutput = () => {
-      const clean = stripAnsi(displayed).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      // The program's last newline ends its last line; it is not an empty row (java r3 1.7).
+      const clean = stripAnsi(displayed).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n$/, "");
       output.content = clean || "Waiting for output...";
       output.fg = clean ? this.palette.text : this.palette.muted;
       this.renderer.requestRender();
@@ -1238,7 +1331,9 @@ export class LearnTuiSession {
       input?.off(InputRenderableEvents.ENTER, submitInput);
       input?.blur();
       inputSink?.end();
-      if (!receivedOutput && !displayed) {
+      // A program the learner stopped did not complete: "Program stopped by
+      // the learner" follows, and "completed" above it contradicted it (java 9.3).
+      if (!receivedOutput && !displayed && !controller.signal.aborted) {
         displayed = "Program completed with no console output.";
         renderOutput();
       }
@@ -1338,6 +1433,8 @@ export class LearnTuiSession {
     for (const child of this.bottom.getChildren()) child.destroyRecursively();
     this.bottom.height = 1;
     this.bottom.border = false;
+    // A panel's title outlived it, so the next question showed the last one's.
+    this.bottom.title = undefined;
     this.bottom.paddingX = 0;
     this.setFooter("");
     this.renderer.requestRender();
@@ -1376,7 +1473,7 @@ export async function withTuiSession<T>(operation: () => Promise<T>, title?: str
     throw new TuiStartupError((error as Error).message, { cause: error });
   }
   activeSession = session;
-  setOutputSink((line) => session.appendText(line));
+  setOutputSink((line, style) => (style === "muted" ? session.appendMuted(line) : session.appendText(line)));
   let result: T;
   try {
     result = await operation();

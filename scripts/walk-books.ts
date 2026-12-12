@@ -300,7 +300,10 @@ if (!selectedBook && !fromStep && steps.every((step) => step.status === "passed"
   progressOutput = `${progress.stdout}\n${progress.stderr}`;
   try {
     const parsed = JSON.parse(progress.stdout) as { overall?: { done?: number; total?: number } };
-    progressOk = progress.exitCode === 0 && parsed.overall?.done === 154 && parsed.overall?.total === 154;
+    // Every authored exercise, counted from the content rather than pinned:
+    // a rescrape that adds exercises (py-6-08, java-9-10) must not fail the walk.
+    const exercises = content.examples.length;
+    progressOk = progress.exitCode === 0 && parsed.overall?.done === exercises && parsed.overall?.total === exercises;
   } catch {
     progressOk = false;
   }

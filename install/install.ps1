@@ -73,6 +73,9 @@ function Invoke-DownloadWithProgress([string]$Url, [string]$Dest) {
   $response = $request.GetResponse()
 
   $total = $response.ContentLength
+  # A tiny or unknown-size download (SHA256SUMS) gets no bar: it drew a stray
+  # "100%  0.0 / 0.0 MB" line after the binary's.
+  $showBar = $total -ge 1MB
   $stream = $response.GetResponseStream()
   $fileStream = [IO.File]::Create($Dest)
   $buffer = New-Object byte[] 65536
@@ -86,7 +89,7 @@ function Invoke-DownloadWithProgress([string]$Url, [string]$Dest) {
       $done += $read
 
       $now = Get-Date
-      if (($now - $lastReport).TotalMilliseconds -ge 150) {
+      if ($showBar -and ($now - $lastReport).TotalMilliseconds -ge 150) {
         $lastReport = $now
         $doneMb = $done / 1MB
         if ($total -gt 0) {
@@ -109,6 +112,7 @@ function Invoke-DownloadWithProgress([string]$Url, [string]$Dest) {
     $response.Close()
   }
 
+  if (-not $showBar) { return }
   $doneMb = $done / 1MB
   if ($total -gt 0) {
     $pct = [Math]::Min(100, [int]($done * 100 / $total))

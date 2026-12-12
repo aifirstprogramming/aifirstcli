@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -95,6 +95,8 @@ describe("a file the learner wrote themselves", () => {
     const r = await aifirst(["run", FIRST, "--into", "mine.py"]);
     expect(r.code).toBe(1);
     expect(`${r.stdout}${r.stderr}`).toContain("your own work");
+    // It says how to get the book's version, and that the reader's copy is kept.
+    expect(`${r.stdout}${r.stderr}`.replace(/\s+/g, " ")).toContain("--force (your copy is saved as mine.py.mine)");
     // Untouched.
     expect(readFileSync(join(sandbox, "mine.py"), "utf8")).toContain("my own attempt");
   });
@@ -116,6 +118,11 @@ describe("a file the learner wrote themselves", () => {
     // The regression: 0.3.0 skipped the refusal without writing, so the learner's
     // file was what ran.
     expect(readFileSync(join(sandbox, "mine.py"), "utf8")).not.toContain("my own attempt");
+    // ...and the learner's version is saved beside it, never lost (java r3 1.8).
+    // The CLI resolves --into against its working directory, which macOS
+    // reports resolved (/private/var/...); the sandbox is the /var/... spelling.
+    expect(realpathSync(out.backup)).toBe(realpathSync(join(sandbox, "mine.py.mine")));
+    expect(readFileSync(join(sandbox, "mine.py.mine"), "utf8")).toContain("my own attempt");
   });
 });
 
@@ -138,5 +145,37 @@ describe("what `recorded` means", () => {
     expect(out.wrote).toBe(false);
     expect(out.ran.ok).toBe(true);
     expect(existsSync(join(pythonWorkspace(), FIRST, "assert.py"))).toBe(true);
+  });
+});
+
+describe("an earlier step of a project a later exercise has moved on", () => {
+  const welcome = () => join(sandbox, "home", "aifirst", "java", "WelcomeNameInput.java");
+  const response = async (id: string) =>
+    JSON.parse((await aifirst(["show", id, "--format", "json"])).stdout).steps.at(-1).response.trimEnd();
+
+  it("is not rolled back without --force (java r3 6.21)", async () => {
+    expect((await aifirst(["apply", "java-2-10"])).code).toBe(0);
+    expect((await aifirst(["apply", "java-2-12"])).code).toBe(0);
+    const r = await aifirst(["apply", "java-2-10"]);
+    expect(r.code).toBe(1);
+    const text = `${r.stdout}${r.stderr}`.replace(/\s+/g, " ");
+    expect(text).toContain("java-2-10 is an earlier step: going back replaces 1 newer file");
+    expect(text).toContain("WelcomeNameInput.java (from java-2-12)");
+    expect(readFileSync(welcome(), "utf8").trimEnd()).toBe(await response("java-2-12"));
+  });
+
+  it("goes back with --force and says which newer file it replaced", async () => {
+    await aifirst(["apply", "java-2-10"]);
+    await aifirst(["apply", "java-2-12"]);
+    const r = await aifirst(["apply", "java-2-10", "--force"]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain("went back to java-2-10's version of WelcomeNameInput.java (it held java-2-12's newer version)");
+    expect(readFileSync(welcome(), "utf8").trimEnd()).toBe(await response("java-2-10"));
+  });
+
+  it("moving forward is never questioned", async () => {
+    await aifirst(["apply", "java-2-12"]);
+    await aifirst(["apply", "java-2-10", "--force"]);
+    expect((await aifirst(["apply", "java-2-12"])).code).toBe(0);
   });
 });

@@ -16,11 +16,11 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { chatCommandError, isLocalCommand, localHelp, parseChatCommand } from "./commands";
 import type { ContentSource, SourceReply, SourceState } from "./contentSource";
-import { renderBookEnvelope, renderStep } from "./render";
+import { renderBookEnvelope, renderExample, renderStep } from "./render";
 import type { Content } from "../content/types";
 import { writeScaffold } from "../content/scaffold";
 import type { ProgressLog } from "../log/progress";
-import { completesExample } from "../exercises";
+import { completesExample, resume } from "../exercises";
 import { markIfNew } from "../log/progress";
 import { executeReplay } from "../replay/executor";
 import { resolveReplay, type ReplayCandidate } from "../replay/resolver";
@@ -1182,13 +1182,16 @@ function chatReply(
     const step = id ? content.steps.find((item) => item.id === id) : undefined;
     const example = step ? content.examples.find((item) => item.id === step.exampleId) : undefined;
     if (step && example) return { text: renderStep(example, step), stopReason: "end_turn", exerciseId: step.id };
+    // A whole exercise by its id: every step, in book order (java 3.5).
+    const whole = id ? content.examples.find((item) => item.id === id) : undefined;
+    if (whole) return { text: renderExample(whole), stopReason: "end_turn", exerciseId: whole.id };
     return { text: "local learning could not find that exercise. Try `aifirst show py-1-01`.", stopReason: "end_turn" };
   }
 
   if (command.command === "next") {
-    const next = content.examples.find(
-      (example) => !log.exercises[example.id] && (!language || example.language === language),
-    );
+    // The same rule as the learner's Continue: book order, from the bookmark.
+    const book = language ? content.books.find((candidate) => candidate.language === language) : undefined;
+    const next = resume(content, log, book ? { kind: "book", book } : { kind: "all" }).example;
     if (!next) return { text: "No next exercise is available.", stopReason: "end_turn" };
     const step = content.steps.find((item) => item.exampleId === next.id);
     if (!step) return { text: "local learning could not find the next exercise content.", stopReason: "end_turn" };
@@ -1330,7 +1333,7 @@ export class BookContentSource implements ContentSource {
     }
 
     return {
-      text: renderStep(example, step),
+      text: renderStep(example, step, { running: true }),
       toolUse: {
         name: tool,
         input: { command, description: `Run ${step.id} and record it` },

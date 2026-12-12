@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Args } from "../src/cli";
-import { commandsFor, runTimeoutMs } from "../src/commands/run";
+import { commandsFor, executePreparedExercise, readsReaderInput, runTimeoutMs } from "../src/commands/run";
 import { resolveContent } from "../src/content";
 import type { ReplayStep } from "../src/content/types";
 import * as learnNative from "../src/learn/native";
@@ -86,7 +86,7 @@ describe("graphical exercise runs", () => {
     const example = content.examples.find((candidate) => candidate.id === pocketCfo.exampleId)!;
 
     expect(mavenJavaFxCommand(pocketCfo)).toEqual(["mvn", "javafx:run"]);
-    expect(commandsFor(example, pocketCfo, "Transaction.java")).toEqual([["mvn", "javafx:run"]]);
+    expect(commandsFor(example, pocketCfo, "Transaction.java")).toEqual([["mvn", "-B", "-Dstyle.color=never", "javafx:run"]]);
     expect(opensExternalWindow(pocketCfo)).toBe(true);
   });
 
@@ -96,14 +96,14 @@ describe("graphical exercise runs", () => {
     const example = content.examples.find((candidate) => candidate.id === thermostat.exampleId)!;
 
     expect(commandsFor(example, thermostat, "Thermostat.java")).toEqual([
-      ["mvn", "-q", "-DskipTests", "compile"],
+      ["mvn", "-B", "-Dstyle.color=never", "-q", "-DskipTests", "compile"],
     ]);
     expect(commandsFor(
       { ...example, scaffold: undefined },
       { ...thermostat, scaffold: undefined, execution: { mode: "compile" } },
       "Thermostat.java",
     )).toEqual([
-      ["javac", "-d", "out", "Thermostat.java"],
+      ["javac", "-encoding", "UTF-8", "-d", "out", "Thermostat.java"],
     ]);
   });
 
@@ -231,4 +231,83 @@ suite("embedded terminal program", () => {
     expect(stdout).toContain("What is your name?");
     expect(stdout).toContain("Hello, Ada!");
   }, 25_000);
+});
+
+suite("a windowed program that reads input", () => {
+  const content = resolveContent().content;
+  const duckling = content.steps.find((step) => step.language === "python" && step.execution.launch?.surface === "external")! as ReplayStep;
+
+  test("is given the reader's terminal rather than the authored sample", () => {
+    expect(learnNative.externalProgramReadsInput({ ...duckling, interactive: true })).toBe(true);
+    // Content does not mark every windowed program that calls input() (py-10-03).
+    expect(learnNative.externalProgramReadsInput({ ...duckling, interactive: false })).toBe(true);
+    const hello = content.steps.find((step) => step.id === "py-1-01")! as ReplayStep;
+    expect(learnNative.externalProgramReadsInput({ ...hello, interactive: true })).toBe(false);
+  });
+
+  test("reads what the reader types, not the canned stdin", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-external-stdin-"));
+    const file = join(root, "editor.py");
+    writeFileSync(file, "name = input('Level name: ')\nprint('saved ' + name)\nname = input('Level name: ')\nprint('saved ' + name)\n");
+    const example = content.examples.find((candidate) => candidate.id === duckling.exampleId)!;
+    const step = {
+      ...duckling,
+      response: "",
+      scaffold: undefined,
+      interactive: true,
+      stdin: "sample\n",
+      execution: { mode: "run", entrypoint: "editor.py", launch: { surface: "external" } },
+      dependencies: undefined,
+    } as unknown as ReplayStep;
+    const run = await executePreparedExercise(
+      { ...example, id: "external-stdin-test" },
+      { ...step, index: 1, total: 2 },
+      { path: file, cwd: root, wrote: false, scaffoldFiles: [], updatedFiles: [], removedFiles: [], keptFiles: [] },
+      {
+        inputMode: "reader",
+        noTimeout: true,
+        onInputReady: (input) => {
+          input.write("first\nsecond\n");
+          input.end();
+        },
+      },
+    );
+    expect(run.ok, run.stderr).toBe(true);
+    expect(run.stdout).toContain("saved first");
+    expect(run.stdout).toContain("saved second");
+    expect(run.stdout).not.toContain("sample");
+  });
+
+  test("reads the reader's keyboard even when the step has no stdin and is not marked interactive", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-external-nostdin-"));
+    const file = join(root, "level_editor.py");
+    writeFileSync(file, "filename = input('Save as [level_8.json]: ')\nprint('saved ' + (filename or 'level_8.json'))\n");
+    const example = content.examples.find((candidate) => candidate.id === duckling.exampleId)!;
+    const step = {
+      ...duckling,
+      response: "",
+      scaffold: undefined,
+      interactive: false,
+      stdin: undefined,
+      execution: { mode: "run", entrypoint: "level_editor.py", launch: { surface: "external" } },
+      dependencies: undefined,
+    } as unknown as ReplayStep;
+    expect(readsReaderInput(step)).toBe(true);
+    const run = await executePreparedExercise(
+      { ...example, id: "external-nostdin-test" },
+      { ...step, index: 1, total: 1 },
+      { path: file, cwd: root, wrote: false, scaffoldFiles: [], updatedFiles: [], removedFiles: [], keptFiles: [] },
+      {
+        inputMode: "reader",
+        noTimeout: true,
+        onInputReady: (input) => {
+          input.write("my_level.json\n");
+          input.end();
+        },
+      },
+    );
+    expect(run.ok, run.stderr).toBe(true);
+    expect(run.stderr).not.toContain("EOFError");
+    expect(run.stdout).toContain("saved my_level.json");
+  });
 });

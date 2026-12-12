@@ -12,6 +12,13 @@ describe("manual learning Docker image", () => {
     expect(dockerfile.match(/\bmaven\b/g)?.length).toBeGreaterThanOrEqual(2);
   });
 
+  test("gives the runtime stage GTK 3 for JavaFX and a UTF-8 locale", () => {
+    const dockerfile = readFileSync(join(root, "Dockerfile"), "utf8");
+    const runtime = dockerfile.slice(dockerfile.lastIndexOf("FROM "));
+    expect(runtime).toContain("libgtk-3-0");
+    expect(runtime).toMatch(/LANG=C\.UTF-8/);
+  });
+
   test("starts manual Docker sessions in the learner home", () => {
     const runner = readFileSync(join(root, "scripts", "docker-test.sh"), "utf8");
     expect(runner).not.toContain("--workdir /workspace");

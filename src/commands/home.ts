@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import type { Args } from "../cli";
 import { detectAll } from "../agents";
-import { resolveScope } from "../books";
+import { bookMenu, resolveScope } from "../books";
 import { ALL_BOOKS, setBook } from "../config";
 import { resolveContent } from "../content";
 import { report } from "../exercises";
@@ -77,10 +77,8 @@ export async function home(args: Args): Promise<void> {
       return;
     }
     if (picked === "book") {
-      const selected = await choose("Choose a book", [
-        ...content.books.map((book) => ({ key: book.tag, label: book.title })),
-        { key: ALL_BOOKS, label: "All books" },
-      ]);
+      const menu = bookMenu(content);
+      const selected = await choose("Choose a book", menu.choices, menu.current);
       if (selected === ALL_BOOKS) setBook(ALL_BOOKS);
       else if (selected) setBook(content.books.find((book) => book.tag === selected)!.id);
       continue;

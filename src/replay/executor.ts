@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { $ } from "bun";
 import type { Replay, ReplayOperation } from "../content/types";
 import { resolvePythonRuntime, withPythonRuntime, type PythonRuntime } from "../dependencies";
+import { isMaven, javaUtf8Command, mavenCommand } from "../maven";
 import { runAsyncProcess } from "../process";
 
 export interface ReplayCommandResult {
@@ -95,6 +96,10 @@ export function materializeReplayCommand(
   if (source[0] === "<python>") {
     return runtime ? [...runtime.command, ...source.slice(1)] : source;
   }
+  // Batch mode, no colour: Maven's ANSI codes showed as fragments in the panel.
+  if (isMaven(source)) return mavenCommand(source, "build");
+  const utf8 = javaUtf8Command(source);
+  if (utf8 !== source) return utf8;
   return runtime ? withPythonRuntime(source, runtime) : source;
 }
 

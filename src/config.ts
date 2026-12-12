@@ -76,6 +76,7 @@ export function write(config: Config, path = configFile()): void {
 /** Record the learner's book. Pass ALL_BOOKS to unscope. */
 export function setBook(book: string, path?: string): void {
   const current = read(path);
+  if (current.book === book) return;
   write({ ...current, book }, path);
 }
 
@@ -88,6 +89,8 @@ export function clearBook(path?: string): void {
 /** Remember that the learner declined pre-approval, so `doctor` stops nagging. */
 export function setPermissionsOptOut(optOut: boolean, path?: string): void {
   const current = read(path);
+  // Re-running setup rewrote config.json although nothing changed (java ch10).
+  if (Boolean(current.permissionsOptOut) === optOut) return;
   if (optOut) current.permissionsOptOut = true;
   else delete current.permissionsOptOut;
   write(current, path);

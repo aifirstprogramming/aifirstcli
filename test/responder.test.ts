@@ -17,7 +17,7 @@ import { emptyLog } from "../src/log/progress";
 
 const { content } = resolveContent();
 const log = emptyLog();
-const PYTHON_HELLO_COMMAND = process.platform === "win32" ? "py -3 hello.py" : "python3 hello.py";
+const PYTHON_HELLO_COMMAND = process.platform === "win32" ? "py -3 HelloWorld.py" : "python3 HelloWorld.py";
 
 /** The shape Claude Code sends: a shell tool among many others. */
 const TOOLS = [
@@ -601,7 +601,7 @@ describe("answering a book prompt", () => {
         { role: "assistant", content: [{ type: "tool_use", tool_use_id: first.toolUse?.id, name: "Write", input: first.toolUse?.input }] },
         { role: "user", content: [{ type: "tool_result", tool_use_id: first.toolUse?.id, content: "" }] },
         { role: "system", content: "Claude session metadata" },
-        { role: "assistant", content: [{ type: "tool_use", tool_use_id: "aifirst_replay_py-1-01_1", name: "Bash", input: { command: "python3 hello.py" } }] },
+        { role: "assistant", content: [{ type: "tool_use", tool_use_id: "aifirst_replay_py-1-01_1", name: "Bash", input: { command: "python3 HelloWorld.py" } }] },
         { role: "user", content: [{ type: "tool_result", tool_use_id: "aifirst_replay_py-1-01_1", content: "Hello, World!\n" }] },
         { role: "system", content: "Claude session metadata" },
       ],

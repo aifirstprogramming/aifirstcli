@@ -31,7 +31,7 @@ suite("bare-mode adversarial verifier", () => {
       expect(data.completed).toBe(true);
       expect(data.ran.ok).toBe(true);
       expect(data.recorded).toBe(true);
-      expect(existsSync(join(root, "hello_world.py"))).toBe(true);
+      expect(existsSync(join(root, "HelloWorld.py"))).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -41,7 +41,7 @@ suite("bare-mode adversarial verifier", () => {
     const root = mkdtempSync(join(tmpdir(), "aifirst-verifier-negative-"));
     try {
       await runCli(root, ["book", "py"]);
-      const path = join(root, "hello_world.py");
+      const path = join(root, "HelloWorld.py");
       writeFileSync(path, "print('learner version')\n");
       const result = await runCli(root, ["next", "--format", "json"]);
       expect(result.code).toBe(1);

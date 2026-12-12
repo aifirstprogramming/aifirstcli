@@ -158,12 +158,14 @@ function targetInside(root: string, path: string): string {
 export class ReplayStateGuard {
   private readonly transitions: Map<string, AuthoredTransition>;
   private readonly authoredStates = new Map<string, Set<string>>();
+  private readonly owner: string | undefined;
 
   constructor(
     content: Content,
     step: ReplayStep,
     private readonly generatedFiles = new GeneratedFileStore(),
   ) {
+    this.owner = step.exampleId;
     this.transitions = buildTransitions(content, step);
     const memo = new Map<string, Map<string, string>[]>();
     const visited = new Set<string>();
@@ -183,7 +185,9 @@ export class ReplayStateGuard {
   }
 
   record(path: string): void {
-    this.generatedFiles.record(path);
+    // Owned by the exercise, so Run can find the file this replay wrote and run
+    // that one instead of writing a second copy under another name.
+    this.generatedFiles.record(path, this.owner);
   }
 
   decide(operation: Extract<ReplayOperation, { type: "write" | "edit" }>, root: string): ReplayFileDecision {

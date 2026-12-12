@@ -14,7 +14,7 @@
 
 import { ALL_BOOKS, read as readConfig } from "./config";
 import type { Book, Content } from "./content/types";
-import { CliError } from "./output";
+import { CliError, dim } from "./output";
 
 export type Scope =
   | { kind: "unset" }
@@ -94,4 +94,21 @@ export function bookChoices(content: Content): { id: string; tag: string; title:
     language: b.language,
     exercises: b.sections.flatMap((s) => s.chapters).flatMap((c) => c.examples).length,
   }));
+}
+
+/**
+ * The "Choose a book" menu, with the book being read marked "(current)" and
+ * the key to start the cursor on (java 1.3a).
+ */
+export function bookMenu(content: Content): { choices: { key: string; label: string }[]; current?: string } {
+  const scope = resolveScope(content);
+  const current = scope.kind === "book" ? scope.book.tag : scope.kind === "all" ? ALL_BOOKS : undefined;
+  const mark = (key: string) => (key === current ? ` ${dim("(current)")}` : "");
+  return {
+    choices: [
+      ...content.books.map((book) => ({ key: book.tag, label: `${book.title}${mark(book.tag)}` })),
+      { key: ALL_BOOKS, label: `All books${mark(ALL_BOOKS)}` },
+    ],
+    ...(current ? { current } : {}),
+  };
 }

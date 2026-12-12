@@ -108,11 +108,31 @@ export function syntaxHighlights(content: string, filetype: string): SimpleHighl
   return highlights;
 }
 
+/**
+ * Hide the backslash of each Markdown backslash escape, so `car\[0\]` reads as car[0].
+ *
+ * OpenTUI's Markdown query marks escapes (`@string.escape`) but conceals only emphasis,
+ * code-span and link markup, so with `conceal: true` the backslashes stayed on screen.
+ * The parser already leaves code spans and code blocks out of these ranges, and a
+ * two-character range whose second character is a newline is a hard line break.
+ */
+export function concealBackslashEscapes(content: string, highlights: SimpleHighlight[]): SimpleHighlight[] {
+  const concealed: SimpleHighlight[] = [];
+  for (const [start, end, group, meta] of highlights) {
+    if (group !== "string.escape" || end - start !== 2 || content[start] !== "\\") continue;
+    if (content[start + 1] === "\n" || content[start + 1] === "\r") continue;
+    concealed.push([start, start + 1, "conceal", { ...meta, conceal: "" }]);
+  }
+  return concealed.length ? [...highlights, ...concealed] : highlights;
+}
+
 /** CodeRenderable only needs highlightOnce; avoiding parser assets keeps binaries portable. */
 export const tuiHighlightClient = {
   async highlightOnce(content: string, filetype: string) {
     const language = LANGUAGE_ALIASES[filetype.toLowerCase()] ?? filetype.toLowerCase();
     if (hljs.getLanguage(language)) return { highlights: syntaxHighlights(content, filetype) };
-    return getTreeSitterClient().highlightOnce(content, filetype);
+    const result = await getTreeSitterClient().highlightOnce(content, filetype);
+    if (filetype !== "markdown" || !result.highlights) return result;
+    return { ...result, highlights: concealBackslashEscapes(content, result.highlights) };
   },
 } as TreeSitterClient;

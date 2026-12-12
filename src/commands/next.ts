@@ -9,25 +9,35 @@
  *  - It never guesses which book that is. Before a choice is made it says so and
  *    lists the options, so the learner (or their assistant) is asked.
  *
- * In bare-mode learning, `next` is the full cycle: it presents the exercise,
- * writes the canonical code, runs it, explains it, records success, and
- * advances to the next exercise, all in one call. `show` stays read-only;
- * `run` stays explicit write/run/record.
+ * `next` only shows: the next exercise's prompt and the book's code, and
+ * where running it would write. It writes no file, runs nothing and records
+ * nothing, in text and in `--format json`. Readers are asked to try the
+ * prompt before they look at the answer, and an assistant asked to "show me
+ * the next example" must not mark it done before the reader has tried it
+ * (book run py 8.10, java 10.10).
+ *
+ * `next --run` is the full cycle the reader asks for when ready: write the
+ * canonical code, run it, explain it, record success and name the exercise
+ * after it. `run <id>` stays the explicit write/run/record command, and
+ * `show` the read-only view of any exercise.
  */
 
 import { existsSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, join, resolve as resolvePath } from "node:path";
 import type { Args } from "../cli";
 import { boolFlag, formatFlag, numberFlag, stringFlag } from "../cli";
 import { bookChoices, resolveScope } from "../books";
 import { resolveContent } from "../content";
-import { finalResponse, report, resume } from "../exercises";
+import { exampleJson, finalResponse, report, resume, type Counts, type Resume } from "../exercises";
+import type { Content, Example } from "../content/types";
+import type { ProgressLog } from "../log/progress";
+import { companionFiles, exerciseWrites, responseFilePath } from "../exerciseFiles";
 import { which } from "../agents/util";
 import { read, markIfNew } from "../log/progress";
 import { CliError, bold, cyan, dim, explanationBlock, glyph, green, json, out, red } from "../output";
 import { preflightDependencies } from "./dependencies";
-import { defaultExercisePath } from "../workspace";
-import { commandsFor, executionMode, executionSuccessText, junitJar, prepareExerciseFiles, runTimeoutMs } from "./run";
+import { defaultExercisePath, workspacePathFor } from "../workspace";
+import { commandsFor, deliberateFailureText, executionMode, isDeliberateFailure, executionSuccessText, junitJar, prepareExerciseFiles, preparedFilesJson, printPreparedFileNotices, runTimeoutMs } from "./run";
 
 export async function next(args: Args): Promise<void> {
   const format = formatFlag(args, ["text", "json"]);
@@ -97,13 +107,19 @@ export async function next(args: Args): Promise<void> {
     return;
   }
 
-  // ── BARE-MODE CYCLE: write → run → record → advance ──
+  if (!boolFlag(args, "run")) {
+    showNext(content, log, ex, picked, counts, format, args);
+    return;
+  }
+
+  // ── `next --run`: write → run → record → advance ──
 
   const step = finalResponse(ex);
   const into = stringFlag(args, "into");
   const retryCommand = [
     "aifirst next",
     ...(args.positionals[0] ? [JSON.stringify(args.positionals[0])] : []),
+    "--run",
     "--yes",
     ...(into ? ["--into", JSON.stringify(into)] : []),
     ...(boolFlag(args, "force") ? ["--force"] : []),
@@ -130,7 +146,7 @@ export async function next(args: Args): Promise<void> {
       });
     } else {
       out(`  ${red(glyph.todo)} ${bold(error.message)}`);
-      out(dim(`  Pass --force to replace, or write this exercise elsewhere with --into <file>.`));
+      out(dim(`  ${error.hint ?? "Pass --force to replace, or write this exercise elsewhere with --into <file>."}`));
       out();
     }
     process.exitCode = 1;
@@ -199,7 +215,7 @@ export async function next(args: Args): Promise<void> {
   const output = `${stdout}${stderr}`.replace(/\n$/, "");
 
   // Some exercises teach error handling by throwing on purpose.
-  const deliberate = step.expectsException === true && exitCode !== 0 && !timedOut && stdout.trim() !== "";
+  const deliberate = isDeliberateFailure(step, { exitCode, timedOut, stdout, stderr });
   const ok = exitCode === 0 || deliberate;
 
   // Record only on success.
@@ -230,6 +246,7 @@ export async function next(args: Args): Promise<void> {
         commands: commands.map((command) => command.join(" ")),
         ...(step.execution.launch ? { launch: step.execution.launch } : {}),
       },
+      ...preparedFilesJson(prepared),
       recorded: recorded !== null,
       dependencies: dependencyReport.dependencies,
       next: nextJson,
@@ -245,6 +262,7 @@ export async function next(args: Args): Promise<void> {
   out();
   out(`  ${bold(ex.title)}  ${dim(ex.id)}`);
   out(`  ${dim(`${ex.bookTitle} ${glyph.bullet} ${ex.chapterTitle}`)}`);
+  printPreparedFileNotices(prepared, step.id);
   if (ex.description) {
     out();
     out(`  ${ex.description}`);
@@ -269,10 +287,11 @@ export async function next(args: Args): Promise<void> {
   out();
 
   if (ok) {
+    const success = deliberate ? deliberateFailureText(step) : executionSuccessText(mode);
     out(
       recorded
-        ? `  ${green(glyph.done)} ${executionSuccessText(mode)}, recorded ${bold(ex.id)} as done`
-        : `  ${green(glyph.done)} ${executionSuccessText(mode)}, ${dim(`${ex.id} was already recorded`)}`,
+        ? `  ${green(glyph.done)} ${success}, recorded ${bold(ex.id)} as done`
+        : `  ${green(glyph.done)} ${success}, ${dim(`${ex.id} was already recorded`)}`,
     );
   } else {
     out(
@@ -294,5 +313,84 @@ export async function next(args: Args): Promise<void> {
       out(`  ${green("🎉")} ${bold("You've finished every exercise available.")}`);
     }
   }
+  out();
+}
+
+/**
+ * Show the next exercise without writing, running or recording it: each
+ * step's prompt and the book's code, the companion files it writes, and
+ * the command that runs it when the reader is ready.
+ */
+function showNext(
+  content: Content,
+  log: ProgressLog,
+  ex: Example,
+  picked: Resume,
+  counts: Counts,
+  format: string,
+  args: Args,
+): void {
+  const step = finalResponse(ex);
+  const into = stringFlag(args, "into");
+  const workspace = workspacePathFor(content, ex);
+  const writes = into ? [resolvePath(into)] : exerciseWrites(ex, step).map((file) => join(workspace, file));
+  const path = into ? resolvePath(into) : join(workspace, responseFilePath(ex, step));
+  const runCommand = `aifirst run ${step.id}`;
+
+  if (format === "json") {
+    json({
+      next: exampleJson(ex, log),
+      exerciseId: ex.id,
+      stepId: step.id,
+      prompt: step.prompt,
+      response: step.response,
+      path,
+      files: writes,
+      companions: companionFiles(ex, step).map((file) => ({ path: join(workspace, file.path), language: file.language, response: file.code })),
+      wrote: false,
+      ran: null,
+      recorded: false,
+      run: runCommand,
+      counts,
+      ...(picked.from ? { resumedFrom: picked.from } : {}),
+      ...(picked.earlierUnfinished > 0 ? { earlierUnfinished: picked.earlierUnfinished } : {}),
+    });
+    return;
+  }
+
+  out();
+  out(`  ${bold(ex.title)}  ${dim(ex.id)}`);
+  out(`  ${dim(`${ex.bookTitle} ${glyph.bullet} ${ex.chapterTitle}`)}`);
+  if (picked.earlierUnfinished > 0) {
+    const count = picked.earlierUnfinished;
+    out(dim(`  ${count} earlier exercise${count === 1 ? "" : "s"} unfinished; aifirst next --earliest goes back.`));
+  }
+  if (ex.description) {
+    out();
+    out(`  ${ex.description}`);
+  }
+  for (const each of ex.steps) {
+    out();
+    out(`  ${cyan(ex.steps.length > 1 ? `Prompt, step ${each.index} of ${each.total}` : "Prompt")}`);
+    for (const line of each.prompt.trim().split("\n")) out(`  ${line}`);
+    out();
+    out(`  ${cyan("Code")} ${dim(`(${into ? basename(path) : responseFilePath(ex, each)})`)}`);
+    out(`\`\`\`${ex.language}`);
+    out(each.response.replace(/\n+$/, ""));
+    out("```");
+  }
+  for (const companion of companionFiles(ex, step)) {
+    out();
+    out(`  ${cyan("Code")} ${dim(`(${companion.path})`)}`);
+    out(`\`\`\`${companion.language}`);
+    out(companion.code.replace(/\n+$/, ""));
+    out("```");
+  }
+  out();
+  out(`  Running it writes ${writes.length === 1 ? writes[0] : writes.slice(0, 6).join(", ") + (writes.length > 6 ? `, and ${writes.length - 6} more` : "")}.`);
+  out(dim("  Nothing has been written, run or recorded yet."));
+  out();
+  out(`  ${cyan(glyph.arrow)} ${bold(runCommand)}    ${dim("write it, run it and record it when you are ready")}`);
+  out(dim(`    aifirst next --run    the same, for whatever exercise is next`));
   out();
 }

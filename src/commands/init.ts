@@ -16,7 +16,7 @@ import { boolFlag, formatFlag } from "../cli";
 import { AGENTS, detectAll, keysFromFlags, selectAgents } from "../agents";
 import type { Agent, PermissionResult } from "../agents";
 import { bookChoices, resolveScope } from "../books";
-import { ALL_BOOKS, setBook, setPermissionsOptOut, setWorkspace } from "../config";
+import { ALL_BOOKS, setBook, setPermissionsOptOut, setWorkspace, workspaceFor } from "../config";
 import { resolveContent } from "../content";
 import { recordPack } from "../log/progress";
 import { WITHHELD_COMMANDS } from "../permissions";
@@ -156,26 +156,49 @@ export async function init(args: Args): Promise<void> {
 
   // --- Which book? ---------------------------------------------------------
 
-  if (resolveScope(content.content).kind === "unset") {
-    const choices = bookChoices(content.content);
+  const scope = resolveScope(content.content);
+  const choices = bookChoices(content.content);
+  const applyBook = (picked: string) => {
+    const book = choices.find((c) => c.tag === picked);
+    setBook(picked === ALL_BOOKS ? ALL_BOOKS : book!.id);
+    const workspaceKey = picked === ALL_BOOKS ? ALL_BOOKS : book!.tag;
+    const workspace = join(homeDir(), "aifirst", workspaceKey);
+    mkdirSync(workspace, { recursive: true });
+    if (workspaceFor(workspaceKey) === undefined) setWorkspace(workspaceKey, workspace);
+    out();
+    out(`  ${green(glyph.done)} ${picked === ALL_BOOKS ? "showing all books" : `reading ${bold(book!.title)}`}`);
+    out(dim(`      workspace: ${shorten(workspaceFor(workspaceKey) ?? workspace)}`));
+  };
+  if (scope.kind === "unset") {
     const picked = await choose("Which book are you reading?", [
       ...choices.map((c) => ({ key: c.tag, label: `${c.title} ${dim(`(${c.exercises} exercises)`)}` })),
       { key: ALL_BOOKS, label: "All of them" },
     ]);
 
     if (picked) {
-      const book = choices.find((c) => c.tag === picked);
-      setBook(picked === ALL_BOOKS ? ALL_BOOKS : book!.id);
-      const workspaceKey = picked === ALL_BOOKS ? ALL_BOOKS : book!.tag;
-      const workspace = join(homeDir(), "aifirst", workspaceKey);
-      mkdirSync(workspace, { recursive: true });
-      setWorkspace(workspaceKey, workspace);
-      out();
-      out(`  ${green(glyph.done)} ${picked === ALL_BOOKS ? "showing all books" : `reading ${bold(book!.title)}`}`);
-      out(dim(`      workspace: ${shorten(workspace)}`));
+      applyBook(picked);
     } else {
       out();
       out(dim(`  No book chosen — set it any time with: aifirst book <tag>`));
+    }
+  } else if (!assumeYes && isInteractive()) {
+    // A re-run still offers the book question the book describes, without
+    // asking it from scratch (py 8.9); nothing is written unless it changes.
+    const current = scope.kind === "all" ? ALL_BOOKS : scope.book.tag;
+    const currentTitle = scope.kind === "all" ? "all books" : scope.book.title;
+    const change = await choose(`You are reading ${currentTitle}. Change book?`, [
+      { key: "keep", label: `Keep ${currentTitle}` },
+      { key: "change", label: "Change book" },
+    ]);
+    if (change === "change") {
+      const picked = await choose("Which book are you reading?", [
+        ...choices.map((c) => ({
+          key: c.tag,
+          label: `${c.title} ${dim(`(${c.exercises} exercises)`)}${c.tag === current ? ` ${dim("(current)")}` : ""}`,
+        })),
+        { key: ALL_BOOKS, label: `All of them${current === ALL_BOOKS ? ` ${dim("(current)")}` : ""}` },
+      ], current);
+      if (picked && picked !== current) applyBook(picked);
     }
   }
 

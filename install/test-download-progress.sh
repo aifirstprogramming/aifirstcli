@@ -184,6 +184,20 @@ else
   fail "corrupted_download_rejected" "download itself failed, could not exercise checksum gate: $(cat "$WORK/t4.err")"
 fi
 
+# --- test 4b: a tiny download (SHA256SUMS) draws no progress bar -----------
+
+printf 'abc  aifirst-linux-x64\n' > "$WORK/SHA256SUMS"
+DEST4B="$WORK/sums.txt"
+if run_download "http://127.0.0.1:$ASSET_PORT/SHA256SUMS" "$DEST4B" 2>"$WORK/t4b.err"; then
+  if [ -s "$DEST4B" ] && ! grep -q 'MB' "$WORK/t4b.err"; then
+    pass "tiny_download_has_no_progress_bar"
+  else
+    fail "tiny_download_has_no_progress_bar" "stderr: $(cat "$WORK/t4b.err")"
+  fi
+else
+  fail "tiny_download_has_no_progress_bar" "download failed: $(cat "$WORK/t4b.err")"
+fi
+
 # --- test 5: a real HTTP 404 still fails clearly ----------------------------
 
 DEST5="$WORK/downloaded_404.bin"

@@ -174,3 +174,38 @@ describe("authored replay file states", () => {
     expect(new ReplayStateGuard(content, step).decide(operation, root).kind).toBe("reject");
   });
 });
+
+describe("existing duckling files before the replay (py 9.16)", () => {
+  test("names the files py-9-01 would write over, and flags the one the reader changed", async () => {
+    const { existingProjectFiles } = await import("../src/learn/native");
+    root = mkdtempSync(join(tmpdir(), "aifirst-replay-existing-"));
+    const content = resolveContent().content;
+    const step = content.steps.find((candidate) => candidate.id === "py-9-01") as ReplayStep;
+    const guard = new ReplayStateGuard(content, step);
+    expect(existingProjectFiles(step, guard, root)).toEqual([]);
+
+    for (const operation of operations(step).filter((candidate) => candidate.type === "write" || candidate.type === "edit")) {
+      expect(executeReplayOperation(operation, root).ok).toBe(true);
+    }
+    const unchanged = existingProjectFiles(step, guard, root);
+    expect(unchanged.map((file) => file.shown)).toEqual(["constants.py", "assets_gen.py", "entities.py", "level.py", "main.py"]);
+    expect(unchanged.every((file) => !file.edited)).toBe(true);
+
+    appendFileSync(join(root, "main.py"), "\n# my change\n");
+    const edited = existingProjectFiles(step, guard, root);
+    expect(edited.filter((file) => file.edited).map((file) => file.shown)).toEqual(["main.py"]);
+    expect(edited.find((file) => file.shown === "main.py")!.canReplace).toBe(true);
+  });
+
+  test("does not flag the files a later step builds on", async () => {
+    const { existingProjectFiles } = await import("../src/learn/native");
+    root = mkdtempSync(join(tmpdir(), "aifirst-replay-existing-"));
+    const content = resolveContent().content;
+    const first = content.steps.find((candidate) => candidate.id === "py-9-01") as ReplayStep;
+    for (const operation of operations(first).filter((candidate) => candidate.type === "write" || candidate.type === "edit")) {
+      expect(executeReplayOperation(operation, root).ok).toBe(true);
+    }
+    const second = content.steps.find((candidate) => candidate.id === "py-9-02") as ReplayStep;
+    expect(existingProjectFiles(second, new ReplayStateGuard(content, second), root)).toEqual([]);
+  });
+});

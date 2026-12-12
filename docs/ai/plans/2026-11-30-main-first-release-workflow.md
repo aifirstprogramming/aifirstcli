@@ -2,7 +2,7 @@
 feature_id: main-first-release-workflow
 date: 2026-11-30
 kind: decision-note
-shipped: false
+shipped: true
 ---
 
 # Decision note: land fixes on main and release from main

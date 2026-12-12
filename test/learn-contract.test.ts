@@ -28,7 +28,8 @@ describe("local learning chat commands", () => {
     expect(reply.text).toContain("## Explanation");
     expect(reply.text.indexOf("## Code")).toBeLessThan(reply.text.indexOf("## Explanation"));
     expect(reply.text).toContain('print("Hello, World!")');
-    expect(reply.text).toContain("content-library walkthrough");
+    // An implementation note, not something a reader needs (java 2.8).
+    expect(reply.text).not.toContain("content-library walkthrough");
     expect(reply.text.toLowerCase()).not.toContain("print book");
     expect(reply.text.toLowerCase()).not.toContain("explanation from the book");
   });

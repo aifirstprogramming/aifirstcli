@@ -7,6 +7,12 @@ interface GeneratedFileRecord {
   version: 1;
   path: string;
   sha256: string;
+  /**
+   * The exercise whose run wrote these bytes, when known. Cleanup is limited to
+   * an exercise's own files: another exercise's output is the reader's earlier
+   * work and is never deleted.
+   */
+  owner?: string;
 }
 
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -67,11 +73,27 @@ export class GeneratedFileStore {
         ) return [];
         const rel = relative(projectRoot, targetPath(parsed.path));
         if (!rel || rel === ".." || rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || isAbsolute(rel)) return [];
-        return [{ version: 1 as const, path: targetPath(parsed.path), sha256: parsed.sha256 }];
+        return [{
+          version: 1 as const,
+          path: targetPath(parsed.path),
+          sha256: parsed.sha256,
+          ...(typeof parsed.owner === "string" ? { owner: parsed.owner } : {}),
+        }];
       } catch {
         return [];
       }
     });
+  }
+
+  /** The exercise recorded as having written this file, if any. */
+  ownerOf(path: string): string | undefined {
+    const target = targetPath(path);
+    try {
+      const parsed = JSON.parse(readFileSync(this.recordPath(target), "utf8")) as Partial<GeneratedFileRecord>;
+      return parsed.path === target && typeof parsed.owner === "string" ? parsed.owner : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   forget(path: string): void {
@@ -79,7 +101,7 @@ export class GeneratedFileStore {
   }
 
   /** Record the actual post-write bytes without retaining any learner source text. */
-  record(path: string): void {
+  record(path: string, owner?: string): void {
     const target = targetPath(path);
     const destination = this.recordPath(target);
     const temporary = `${destination}.${process.pid}.${randomUUID()}.tmp`;
@@ -88,6 +110,7 @@ export class GeneratedFileStore {
         version: 1,
         path: target,
         sha256: digest(readFileSync(target)),
+        ...(owner ? { owner } : {}),
       };
       mkdirSync(this.directory, { recursive: true });
       writeFileSync(temporary, JSON.stringify(record, null, 2) + "\n", { mode: 0o600 });
