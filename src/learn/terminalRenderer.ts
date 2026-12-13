@@ -8,6 +8,7 @@ import json from "highlight.js/lib/languages/json";
 import python from "highlight.js/lib/languages/python";
 import xml from "highlight.js/lib/languages/xml";
 import { currentTuiSession } from "../tui/session";
+import { unbreakableSpaces } from "../markdownText";
 import { DEFAULT_LEARN_CHARS_PER_SECOND } from "./pacing";
 
 hljs.registerLanguage("bash", bash);
@@ -213,9 +214,11 @@ function wrapCells(value: Cell[], width: number): Cell[][] {
       continue;
     }
     while (remaining.length > width) {
+      // Not inside a `{…}` placeholder or a short quoted literal (book run 7, py 2.2, java 4.1).
+      const kept = unbreakableSpaces(remaining.map((cell) => cell.char));
       let end = width;
       for (let index = width; index >= Math.floor(width / 2); index--) {
-        if (/\s/.test(remaining[index - 1]?.char ?? "")) {
+        if (/\s/.test(remaining[index - 1]?.char ?? "") && !kept.has(index - 1)) {
           end = index;
           break;
         }

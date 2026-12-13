@@ -1,4 +1,5 @@
 import { marked } from "marked";
+import { unbreakableSpaces } from "../markdownText";
 
 export interface MarkdownStreamBlock {
   raw: string;
@@ -44,8 +45,17 @@ function visibleLength(token: string): number {
   return Array.from(token.replace(/\\(.)/g, "$1").replace(/`+/g, "").replace(/\*\*/g, "")).length;
 }
 
-/** Split inline Markdown at spaces outside code spans, so a code span is never split. */
+const CODE_SPANS = /(`+)[\s\S]*?[^`]\1(?!`)/g;
+
+/**
+ * Split inline Markdown at spaces outside code spans, so a code span is never
+ * split, and outside short quoted literals and `{…}` groups (see
+ * unbreakableSpaces).
+ */
 function inlineWords(text: string): string[] {
+  // Code spans are kept whole below; their braces and quotes must not pair
+  // with prose outside them.
+  const kept = unbreakableSpaces(text.replace(CODE_SPANS, (span) => "x".repeat(span.length)).split(""));
   const words: string[] = [];
   let current = "";
   let index = 0;
@@ -65,7 +75,7 @@ function inlineWords(text: string): string[] {
         continue;
       }
     }
-    if (char === " ") {
+    if (char === " " && !kept.has(index)) {
       if (current) words.push(current);
       current = "";
       index++;
@@ -79,11 +89,51 @@ function inlineWords(text: string): string[] {
 }
 
 /**
+ * A code span too long for a row, as several code spans to place on
+ * consecutive rows: the first fits in `room`, the rest in `width`. It breaks
+ * only at a space outside `{…}` placeholders and short quoted literals, so a
+ * long f-string line wraps between words instead of the TUI breaking it after
+ * a `{` (book run 7, py 2.2). A span with no such space stays whole.
+ */
+function splitCodeSpan(word: string, room: number, width: number): string[] {
+  const fence = word.match(/^`+/)?.[0];
+  if (!fence || !word.endsWith(fence) || word.length <= fence.length * 2) return [word];
+  const code = word.slice(fence.length, -fence.length);
+  const length = (text: string) => Array.from(text).length;
+  if (code.startsWith(" ") || code.endsWith(" ") || length(code) <= width) return [word];
+  const chars = code.split("");
+  const kept = unbreakableSpaces(chars);
+  const breaks = chars.flatMap((char, index) => char === " " && !kept.has(index) ? [index] : []);
+  if (breaks.length === 0) return [word];
+  // An empty first piece starts the span on the next row.
+  const pieces: string[] = [];
+  let start = 0;
+  let limit = room;
+  while (length(code.slice(start)) > limit) {
+    const fits = breaks.filter((index) => index > start && length(code.slice(start, index)) <= limit).at(-1);
+    if (fits === undefined && limit < width) {
+      pieces.push("");
+      limit = width;
+      continue;
+    }
+    // A stretch with no break that fits runs over; the TUI wraps that row.
+    const end = fits ?? breaks.find((index) => index > start);
+    if (end === undefined) break;
+    pieces.push(code.slice(start, end));
+    start = end + 1;
+    limit = width;
+  }
+  pieces.push(code.slice(start));
+  return pieces.map((piece) => piece ? `${fence}${piece}${fence}` : "");
+}
+
+/**
  * Wrap prose lines of Markdown at spaces with hard line breaks, before the
  * TUI's own word wrap sees them. That wrap also breaks after `[` and `.`,
  * which split code such as `grades["Air"]` and `System.lineSeparator` across
  * lines (py 4.6, java 6.25). Code blocks, headings and tables are left alone;
- * a code span longer than the width is not split here either.
+ * a code span longer than the width is split into spans at its spaces (see
+ * splitCodeSpan).
  */
 export function prewrapMarkdown(markdown: string, width: number): string {
   const columns = Math.max(20, Math.floor(width));
@@ -103,7 +153,7 @@ export function prewrapMarkdown(markdown: string, width: number): string {
     const rows: string[] = [];
     let row = "";
     let used = 0;
-    for (const word of inlineWords(line.slice(prefix.length))) {
+    const place = (word: string) => {
       const length = visibleLength(word);
       if (row && used + 1 + length > available) {
         rows.push(row);
@@ -112,6 +162,23 @@ export function prewrapMarkdown(markdown: string, width: number): string {
       } else {
         row = row ? `${row} ${word}` : word;
         used += (used > 0 ? 1 : 0) + length;
+      }
+    };
+    for (const word of inlineWords(line.slice(prefix.length))) {
+      const pieces = splitCodeSpan(word, row ? available - used - 1 : available, available);
+      for (const [index, piece] of pieces.entries()) {
+        if (index === 0) {
+          if (piece) place(piece);
+          else if (row) {
+            rows.push(row);
+            row = "";
+            used = 0;
+          }
+          continue;
+        }
+        if (row) rows.push(row);
+        row = piece;
+        used = visibleLength(piece);
       }
     }
     if (row) rows.push(row);
