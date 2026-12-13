@@ -13385,7 +13385,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "All 35 tests pass. Now let's verify the migration against the real data file:"
+                    "text": "All 35 tests pass. Now let's verify the migration with the app's data file:"
                   },
                   {
                     "type": "text",
@@ -13407,7 +13407,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Done. Summary of what changed:\n\n- **`RecurringObligation`** no longer has a `categoryName` field — an obligation's own name *is* its category now, so there's nothing left to duplicate.\n- **Obligations tab** dropped the \"Category\" picker and column entirely — just name, amount, interval, dates, notes, and paid-to-date.\n- **Monthly-equivalent rollup** (the smoothed \"you're effectively spending $X/month on this\" number that feeds over-budget warnings) still works — it now keys off the obligation's own name instead of a separately-assigned category.\n- **Category delete guard** now correctly blocks deleting a category that's backing an obligation (checking the obligation's own name instead of the old field).\n- **Data migration**: your existing file still has the old 8-column format with `categoryName` — the loader now handles both the old and new formats, so nothing was lost. It'll get rewritten to the clean 7-column format automatically next time you touch either obligation.\n\n35/35 tests pass, and I verified directly against your real data file that it loads the old format without loss or corruption before relaunching."
+                    "text": "Done. Summary of what changed:\n\n- **`RecurringObligation`** no longer has a `categoryName` field — an obligation's own name *is* its category now, so there's nothing left to duplicate.\n- **Obligations tab** dropped the \"Category\" picker and column entirely — just name, amount, interval, dates, notes, and paid-to-date.\n- **Monthly-equivalent rollup** (the smoothed \"you're effectively spending $X/month on this\" number that feeds over-budget warnings) still works — it now keys off the obligation's own name instead of a separately-assigned category.\n- **Category delete guard** now correctly blocks deleting a category that's backing an obligation (checking the obligation's own name instead of the old field).\n- **Data migration**: your existing file still has the old 8-column format with `categoryName` — the loader now handles both the old and new formats, so nothing was lost. It'll get rewritten to the clean 7-column format automatically next time you touch either obligation.\n\n35/35 tests pass."
                   },
                   {
                     "type": "status",
@@ -14131,7 +14131,7 @@
                 ],
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "512e875b647551443d0aea0c06345ecd5e78e9f6a04fa9effc3a96c9f82083f9",
+                  "reportSha256": "4b68c9251842a94797fe90a28453d8a798d02777c8540f993d8d366ee8e3e08b",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-11-02"
@@ -18393,7 +18393,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "All 89 tests pass. Let's verify the app launches cleanly against your real data."
+                    "text": "All 89 tests pass. Let's verify the app launches cleanly."
                   },
                   {
                     "type": "operation",
@@ -18411,7 +18411,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Clean startup, no exceptions. Implementation complete:\n\n**What changed:**\n- `Category.priority` is now an optional `Integer` rank (1 = highest priority) instead of a fixed enum tier; `Priority.java` is deleted.\n- `CategoryRepository` persists/loads the numeric column, defaulting to unset for old data.\n- `PriorityAlignmentService` was rewritten: for a given month it takes only the categories you've prioritized, ranks them by actual spend, and pairs each with its priority rank and spend rank (both computed over that same prioritized subset, so they're on the same 1..N scale).\n- **Categories tab**: the priority ComboBox is now a plain optional numeric text field, with the table showing the rank or blank.\n- **Month Summary tab**: the old percentage-share bar chart is replaced with a table — Priority Rank, Category, Spend Rank, Actual — sorted by priority rank, with mismatched rows highlighted red, plus a \"X of Y prioritized categories match their spend rank\" summary line.\n\n**Verified:** `mvn test` — 89/89 pass; `mvn javafx:run` — clean startup against your real data."
+                    "text": "Clean startup, no exceptions. Implementation complete:\n\n**What changed:**\n- `Category.priority` is now an optional `Integer` rank (1 = highest priority) instead of a fixed enum tier; `Priority.java` is deleted.\n- `CategoryRepository` persists/loads the numeric column, defaulting to unset for old data.\n- `PriorityAlignmentService` was rewritten: for a given month it takes only the categories you've prioritized, ranks them by actual spend, and pairs each with its priority rank and spend rank (both computed over that same prioritized subset, so they're on the same 1..N scale).\n- **Categories tab**: the priority ComboBox is now a plain optional numeric text field, with the table showing the rank or blank.\n- **Month Summary tab**: the old percentage-share bar chart is replaced with a table — Priority Rank, Category, Spend Rank, Actual — sorted by priority rank, with mismatched rows highlighted red, plus a \"X of Y prioritized categories match their spend rank\" summary line.\n\n**Verified:** `mvn test` — 89/89 pass; `mvn javafx:run` — clean startup."
                   },
                   {
                     "type": "text",
@@ -18500,7 +18500,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Clean startup, all 89 tests pass. Done — `PriorityAlignmentService.rankingForMonth()` now computes \"Spend Rank\" across **every** category (prioritized or not), and only filters down to prioritized categories when building the displayed rows. So on the Month Summary tab, \"Education\" ranked priority #1 will correctly show a Spend Rank of, say, #10 if nine other categories (prioritized or not) spent more — which is exactly the idealized-vs-actual comparison you're after: Priority Rank is your idealized list, Spend Rank is where reality actually put it, and a mismatch is the signal that you might want to shift money toward what you said matters most.\n\nOne reminder from before still applies: to see non-zero, meaningful ranks against your real data, make sure you're viewing August 2026 on the month selector, since that's where your transactions live."
+                    "text": "Clean startup, all 89 tests pass. Done — `PriorityAlignmentService.rankingForMonth()` now computes \"Spend Rank\" across **every** category (prioritized or not), and only filters down to prioritized categories when building the displayed rows. So on the Month Summary tab, \"Education\" ranked priority #1 will correctly show a Spend Rank of, say, #10 if nine other categories (prioritized or not) spent more — which is exactly the idealized-vs-actual comparison you're after: Priority Rank is your idealized list, Spend Rank is where reality actually put it, and a mismatch is the signal that you might want to shift money toward what you said matters most.\n\nTo see non-zero, meaningful ranks, choose a month that has transactions on the month selector."
                   },
                   {
                     "type": "text",
@@ -18718,7 +18718,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "All 89 tests pass. Let's do a final launch check against real data."
+                    "text": "All 89 tests pass. Let's do a final launch check."
                   },
                   {
                     "type": "operation",
@@ -18736,7 +18736,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Clean startup, all 89 tests pass. Done. The Month Summary tab's Priority section is now two side-by-side lists:\n\n- **Idealized Priority (by rank)** — only the categories you've prioritized, sorted by the priority number you set.\n- **Actual Priority (by spend)** — every spending category, sorted by real actual spend descending, with the ones you prioritized highlighted in yellow so you can spot where they actually landed in the full ranking.\n\nSame reminder as before: navigate to August 2026 on the month selector to see this against your real transaction data."
+                    "text": "Clean startup, all 89 tests pass. Done. The Month Summary tab's Priority section is now two side-by-side lists:\n\n- **Idealized Priority (by rank)** — only the categories you've prioritized, sorted by the priority number you set.\n- **Actual Priority (by spend)** — every spending category, sorted by real actual spend descending, with the ones you prioritized highlighted in yellow so you can spot where they actually landed in the full ranking.\n\nTo see this with data, choose a month that has transactions on the month selector."
                   },
                   {
                     "type": "text",
@@ -18979,7 +18979,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "4ed53a18c27349b2e4ce4760773b87b9c5a7f5c84cafedcf29ba20ab6b512b3c",
+                  "reportSha256": "31d7addd645ae2f3b92364b6c7121d59324eaae4625ee6cd519b215e348b3efd",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-04"
@@ -19627,7 +19627,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "All 93 tests pass. Let's do a final launch check against real data."
+                    "text": "All 93 tests pass. Let's do a final launch check."
                   },
                   {
                     "type": "operation",
@@ -19644,7 +19644,7 @@
                     }
                   }
                 ],
-                "completionText": "Clean startup, all 93 tests pass. Implementation complete:\n\n**What was built:**\n- `CategoryTrendService` — computes each non-income category's actual spend across 3 months (the selected month and the two before it), reusing `BudgetService.categoryTotals()`.\n- **Categories tab**: new \"Category Trends (last 3 months)\" section with a multi-select list of categories next to a live-updating text panel. Selecting categories renders lines like `Groceries:  Jun $310.00  →  Jul $340.00 ^  →  Aug $290.00 v`, updating immediately as you (de)select, and shifting its 3-month window whenever you navigate months via the nav bar.\n\n**Verified:** `mvn test` — 93/93 pass (4 new tests covering ordering, zero-defaulting for months with no transactions, income-only exclusion, and year-boundary handling); `mvn javafx:run` — clean startup against real data.",
+                "completionText": "Clean startup, all 93 tests pass. Implementation complete:\n\n**What was built:**\n- `CategoryTrendService` — computes each non-income category's actual spend across 3 months (the selected month and the two before it), reusing `BudgetService.categoryTotals()`.\n- **Categories tab**: new \"Category Trends (last 3 months)\" section with a multi-select list of categories next to a live-updating text panel. Selecting categories renders lines like `Groceries:  Jun $310.00  →  Jul $340.00 ^  →  Aug $290.00 v`, updating immediately as you (de)select, and shifting its 3-month window whenever you navigate months via the nav bar.\n\n**Verified:** `mvn test` — 93/93 pass (4 new tests covering ordering, zero-defaulting for months with no transactions, income-only exclusion, and year-boundary handling); `mvn javafx:run` — clean startup.",
                 "workflow": {
                   "questions": [
                     {
@@ -19724,7 +19724,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "3821ff3fdf4b79439de67c1d65d16841b943a959666cbabe48306ff05467430f",
+                  "reportSha256": "342c4c8ab4ea89845803366d21f2252a5b4a52f99ddb94385193bd710b0d168f",
                   "generatedAt": "2026-09-04T18:48:26.586Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-05"
@@ -20366,7 +20366,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "All 98 tests pass. Let's do a final launch check against real data."
+                    "text": "All 98 tests pass. Let's do a final launch check."
                   },
                   {
                     "type": "operation",
@@ -20910,7 +20910,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "78b922e756b0e2732ce0f2d2e2bef5f4cd22e93f29417dd70092d235bdb9cce6",
+                  "reportSha256": "5dc74e176c2d25c109682c86d0d6a1474acdd4c1842e9d11b2db4f2e0602225a",
                   "generatedAt": "2026-09-04T18:48:26.586Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-06"
