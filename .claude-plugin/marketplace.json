@@ -1,0 +1,27 @@
+{
+  "name": "aifirst",
+  "owner": {
+    "name": "AI First Programming",
+    "url": "https://aifirstprogramming.com"
+  },
+  "description": "Companion for the AI First book series: serves the book's exact Python and Java examples, runs them, and tracks your progress through the aifirst CLI.",
+  "plugins": [
+    {
+      "name": "aifirst",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/aifirstprogramming/aifirstcli.git",
+        "path": "claude",
+        "ref": "plugins"
+      },
+      "description": "Companion for the AI First book series: serves the book's exact Python and Java examples, runs them, and tracks your progress through the aifirst CLI.",
+      "category": "education",
+      "tags": [
+        "python",
+        "java",
+        "learning",
+        "book"
+      ]
+    }
+  ]
+}

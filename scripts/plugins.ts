@@ -329,6 +329,52 @@ function same(a: string | Uint8Array, b: Buffer): boolean {
   return Buffer.compare(typeof a === "string" ? Buffer.from(a) : Buffer.from(a), b) === 0;
 }
 
+/**
+ * The repository's marketplace files, on main. Both serve packages from the
+ * `plugins` branch (scripts/plugins-branch.ts), which the release workflow
+ * publishes only once npm serves the version those packages pin.
+ */
+export const MARKETPLACE_NAME = "aifirst";
+export const PLUGINS_BRANCH = "plugins";
+
+export function marketplaceFiles(): Map<string, string> {
+  const url = `${REPO_URL}.git`;
+  return new Map([
+    [
+      ".claude-plugin/marketplace.json",
+      json({
+        name: MARKETPLACE_NAME,
+        owner: { name: AUTHOR.name, url: AUTHOR.url },
+        description: DESCRIPTION,
+        plugins: [
+          {
+            name: PLUGIN_NAME,
+            source: { source: "git-subdir", url, path: "claude", ref: PLUGINS_BRANCH },
+            description: DESCRIPTION,
+            category: "education",
+            tags: ["python", "java", "learning", "book"],
+          },
+        ],
+      }),
+    ],
+    [
+      ".agents/plugins/marketplace.json",
+      json({
+        name: MARKETPLACE_NAME,
+        interface: { displayName: "AI First" },
+        plugins: [
+          {
+            name: PLUGIN_NAME,
+            source: { source: "git-subdir", url, path: "./codex", ref: PLUGINS_BRANCH },
+            policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
+            category: "Education",
+          },
+        ],
+      }),
+    ],
+  ]);
+}
+
 /** Paths that differ between the generator and the committed tree. */
 export function staleFiles(): string[] {
   const want = allFiles();
@@ -337,6 +383,10 @@ export function staleFiles(): string[] {
   for (const [path, body] of want) {
     const full = join(PLUGINS_DIR, path);
     if (!existsSync(full) || !same(body, readFileSync(full))) stale.push(path);
+  }
+  for (const [path, body] of marketplaceFiles()) {
+    const full = join(ROOT, path);
+    if (!existsSync(full) || !same(body, readFileSync(full))) stale.push(`../${path}`);
   }
   return stale.sort();
 }
@@ -355,6 +405,10 @@ if (import.meta.main) {
       const full = join(PLUGINS_DIR, path);
       mkdirSync(dirname(full), { recursive: true });
       writeFileSync(full, body);
+    }
+    for (const [path, body] of marketplaceFiles()) {
+      mkdirSync(dirname(join(ROOT, path)), { recursive: true });
+      writeFileSync(join(ROOT, path), body);
     }
     console.log(`wrote plugins/ for ${PLUGIN_VERSION}`);
   }

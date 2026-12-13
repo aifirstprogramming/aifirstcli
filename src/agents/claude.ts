@@ -9,6 +9,8 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { claude as paths } from "../paths";
+import { installRoute } from "../installRoute";
+import type { InstallRoute } from "../installRoute";
 import {
   PLUGIN_ID,
   claudePlugin,
@@ -53,7 +55,11 @@ export function shellQuote(value: string): string {
 export function currentCliArgv(
   executable = process.execPath,
   argv = process.argv,
+  route: InstallRoute = installRoute(),
 ): string[] {
+  // Under npx the binary sits in npm's cache, which npm may clear; ask npx for
+  // the same pinned version instead of naming that path.
+  if (route.kind === "npx") return ["npx", "-y", `aifirst@${route.version}`];
   const entry = argv[1];
   const runtime = executable.replaceAll("\\", "/").split("/").at(-1)?.toLowerCase() ?? "";
   if (/^bun(?:\.exe)?$/.test(runtime) && entry && /(?:^|[\\/])src[\\/]index\.(?:[cm]?[jt]s)$/.test(entry)) {
