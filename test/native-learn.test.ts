@@ -1405,8 +1405,9 @@ describe("which files a run shows and runs (book run 7, A3/A4/A7)", () => {
     return { step, example: content.examples.find((candidate) => candidate.id === step.exampleId)! };
   };
 
-  // The run lines join paths with the platform separator; compare them POSIX-style.
-  const slashes = (lines: string[]) => lines.map((line) => line.replaceAll("\\", "/"));
+  // The run lines resolve paths for the platform (backslashes and a drive letter on
+  // Windows); compare them POSIX-style.
+  const slashes = (lines: string[]) => lines.map((line) => line.replaceAll("\\", "/").replace(/\b[A-Za-z]:(?=\/)/g, ""));
 
   test("names main.py when it runs beside the level editor, not level_editor.py (py 10.18)", () => {
     const { example, step } = exercise("py-10-01");
