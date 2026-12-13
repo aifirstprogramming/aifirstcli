@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
 import { editDiff, exerciseIntroduction, postLessonState, replayOperationFailed } from "../src/learn/native";
+import { seedScaffold } from "./helpers/scaffold";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
 const ENTRY = join(import.meta.dir, "..", "src", "index.ts");
@@ -581,6 +582,57 @@ suite("built-in learning", () => {
     const book = resolveContent().content.steps.find((candidate) => candidate.id === "py-2-01")!;
     expect(readFileSync(learnerFile, "utf8").trimEnd()).toBe(book.response.trimEnd());
     expect(readFileSync(join(workspace, "basket_of_fruits.py.mine"), "utf8")).toBe(learnerCode);
+  }, 35_000);
+
+  test("offers the book's version, not Keep, for a changed file of a finished multi-file project (book run 7, py 9.19)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-9-19-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const content = resolveContent().content;
+    const book = content.books.find((candidate) => candidate.tag === "py")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { py: workspace } }));
+    seedScaffold(workspace, content.steps.find((candidate) => candidate.id === "py-9-01")!, content);
+    const constants = join(workspace, "constants.py");
+    const edited = readFileSync(constants, "utf8").replace("PLAYER_SPEED = 180.0", "PLAYER_SPEED = 240.0");
+    writeFileSync(constants, edited);
+    // The dependency check only imports pygame and Pillow; nothing here runs the game.
+    const modules = join(root, "modules");
+    for (const name of ["pygame", "PIL"]) {
+      mkdirSync(join(modules, name), { recursive: true });
+      writeFileSync(join(modules, name, "__init__.py"), "");
+    }
+
+    // 2 = cancel at the file question, then the stopped menu: 2 = menu, 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["9.2", "2", "2", "6"]),
+        PYTHONPATH: modules,
+        NO_COLOR: "1",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toContain("constants.pydiffersfromthebook'spy-9-01version");
+    expect(flat).toContain("Yourworkspacealreadyhas5filesthisexercisewrites");
+    expect(flat).toContain("Keepingyourversionisn'toffered");
+    expect(flat).toContain("Usethebook'sversion(yoursissavedasconstants.py.mine)");
+    expect(flat).not.toContain("Keepmyversion");
+    expect(flat).toContain("Leftconstants.pyasitis;nothingwasrunorrecorded");
+    // Cancel means nothing was written, not even the step's new image.
+    expect(existsSync(join(workspace, "assets", "fox.png"))).toBe(false);
+    expect(readFileSync(constants, "utf8")).toBe(edited);
   }, 35_000);
 
   test("keeps the latest project when an earlier step would roll it back", async () => {

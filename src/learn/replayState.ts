@@ -36,7 +36,7 @@ function replaySequences(replay: Replay | undefined): ReplayOperation[][] {
   ];
 }
 
-function applyKnownEdit(current: string, operation: Extract<ReplayOperation, { type: "edit" }>): string | undefined {
+export function applyKnownEdit(current: string, operation: Extract<ReplayOperation, { type: "edit" }>): string | undefined {
   if (!current.includes(operation.oldText)) return undefined;
   if (!operation.replaceAll && current.indexOf(operation.oldText) !== current.lastIndexOf(operation.oldText)) return undefined;
   return operation.replaceAll
@@ -158,6 +158,8 @@ function targetInside(root: string, path: string): string {
 export class ReplayStateGuard {
   private readonly transitions: Map<string, AuthoredTransition>;
   private readonly authoredStates = new Map<string, Set<string>>();
+  /** The book's versions of each file when the step starts (its predecessor's results). */
+  private readonly initialStates = new Map<string, Set<string>>();
   private readonly owner: string | undefined;
 
   constructor(
@@ -168,6 +170,15 @@ export class ReplayStateGuard {
     this.owner = step.exampleId;
     this.transitions = buildTransitions(content, step);
     const memo = new Map<string, Map<string, string>[]>();
+    const predecessorId = step.replay?.initialState?.fromExercise;
+    const predecessor = predecessorId ? stepForExercise(content, predecessorId) : undefined;
+    for (const state of predecessor ? finalStates(content, predecessor, memo, new Set()) : []) {
+      for (const [path, value] of state) {
+        const values = this.initialStates.get(path) ?? new Set<string>();
+        values.add(value);
+        this.initialStates.set(path, values);
+      }
+    }
     const visited = new Set<string>();
     let current: ReplayStep | undefined = step;
     while (current && !visited.has(current.id)) {
@@ -182,6 +193,11 @@ export class ReplayStateGuard {
       const predecessorId: string | undefined = current.replay?.initialState?.fromExercise;
       current = predecessorId ? stepForExercise(content, predecessorId) : undefined;
     }
+  }
+
+  /** The book's versions of a workspace-relative file before this step; empty when the step introduces it. */
+  initialContents(path: string): ReadonlySet<string> {
+    return this.initialStates.get(path) ?? new Set();
   }
 
   record(path: string): void {

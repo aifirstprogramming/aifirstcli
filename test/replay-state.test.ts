@@ -209,3 +209,72 @@ describe("existing duckling files before the replay (py 9.16)", () => {
     expect(existingProjectFiles(second, new ReplayStateGuard(content, second), root)).toEqual([]);
   });
 });
+
+describe("an edited file in a multi-file project (book run 7, py 9.19)", () => {
+  const content = resolveContent().content;
+  const step = (id: string) => content.steps.find((candidate) => candidate.id === id) as ReplayStep;
+
+  function finishedPy901WithEditedConstants(): void {
+    root = mkdtempSync(join(tmpdir(), "aifirst-9-19-"));
+    seedScaffold(root, step("py-9-01"), content);
+    const constants = join(root, "constants.py");
+    writeFileSync(constants, readFileSync(constants, "utf8").replace("PLAYER_SPEED = 180.0", "PLAYER_SPEED = 240.0"));
+  }
+
+  test("the guard judges the whole-file writes that will run, so the book's version is offered and Keep is not", async () => {
+    const { existingProjectFiles } = await import("../src/learn/native");
+    finishedPy901WithEditedConstants();
+    const second = step("py-9-02");
+    const files = existingProjectFiles(second, new ReplayStateGuard(content, second), root, content);
+    // py-9-02 rewrites constants.py and main.py imports its new names, so
+    // keeping the reader's copy would break the game.
+    expect(files.find((file) => file.shown === "constants.py")).toMatchObject({ edited: true, canReplace: true, canKeep: false });
+    expect(files.map((file) => file.shown).sort()).toEqual(["assets_gen.py", "constants.py", "entities.py", "level.py", "main.py"]);
+    expect(files.filter((file) => file.edited).map((file) => file.shown)).toEqual(["constants.py"]);
+  });
+
+  test("using the book's version leaves every module at py-9-02", () => {
+    finishedPy901WithEditedConstants();
+    const second = step("py-9-02");
+    const guard = new ReplayStateGuard(content, second);
+    // The self-contained path the responder picks for this workspace (replayModeFor).
+    for (const operation of second.replay!.operations) {
+      if (operation.type !== "write") continue;
+      // "reject" is the edited constants.py; "Use the book's version" writes it too.
+      guard.decide(operation, root);
+      expect(executeReplayOperation(operation, root).ok).toBe(true);
+    }
+    expect(readFileSync(join(root, "constants.py"), "utf8")).toContain("CAUGHT_TEXT_COLOR");
+  });
+
+  test("Keep is offered when the step's edit still applies to the reader's version", async () => {
+    const { existingProjectFiles } = await import("../src/learn/native");
+    root = mkdtempSync(join(tmpdir(), "aifirst-9-19-keep-"));
+    const first = {
+      id: "ex-1",
+      exampleId: "ex-1",
+      response: "",
+      scaffold: { files: [{ path: "b.txt", content: "b\n" }] },
+      replay: { operations: [{ type: "write", path: "a.txt", content: "one\ntwo\n" }, { type: "write", path: "b.txt", content: "b\n" }] },
+    } as unknown as ReplayStep;
+    const second = {
+      id: "ex-2",
+      exampleId: "ex-2",
+      response: "",
+      replay: { initialState: { fromExercise: "ex-1" }, operations: [{ type: "edit", path: "a.txt", oldText: "two", newText: "TWO" }] },
+    } as unknown as ReplayStep;
+    const synthetic = {
+      steps: [first, second],
+      examples: [{ id: "ex-1", steps: [first] }, { id: "ex-2", steps: [second] }],
+    } as unknown as Content;
+    writeFileSync(join(root, "b.txt"), "b\n");
+    const guard = new ReplayStateGuard(synthetic, second);
+
+    writeFileSync(join(root, "a.txt"), "ONE\ntwo\n");
+    expect(existingProjectFiles(second, guard, root, synthetic)).toEqual([
+      { path: join(root, "a.txt"), shown: "a.txt", edited: true, canReplace: true, canKeep: true },
+    ]);
+    writeFileSync(join(root, "a.txt"), "one\n2\n");
+    expect(existingProjectFiles(second, guard, root, synthetic)[0]).toMatchObject({ edited: true, canReplace: true, canKeep: false });
+  });
+});
