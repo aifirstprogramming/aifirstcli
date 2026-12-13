@@ -698,7 +698,10 @@ function operationResultMatches(
 }
 
 function replayMismatch(label: string, turn: number, detail: string): string {
-  const summary = detail.trim().slice(0, 1_200);
+  // Keep the end: a failed check prints its script first and the cause (the
+  // traceback's last line) last, which the head alone cut off at "F" (book run 7, py 9.19).
+  const trimmed = detail.trim();
+  const summary = trimmed.length <= 1_200 ? trimmed : `${trimmed.slice(0, 300)}\n…\n${trimmed.slice(-900)}`;
   return [
     `AI First replay stopped: the ${label}result for turn ${turn} did not match the captured result.`,
     ...(summary ? ["", "```text", summary, "```"] : []),
@@ -764,11 +767,12 @@ function prePlanReply(
   tools: ToolDefinition[] | undefined,
   planning: PlanningSession,
   operationIndex: number,
+  writeBinaries = true,
 ): Reply {
   const segment = prePlanSegments(step.replay)[operationIndex];
   if (!segment) {
     const outcome = beginPlanning(step, planning, tools);
-    return withLeadingBlocks(planningOutcomeReply(step, content, tools, planning, outcome), eventTrailingBlocks(step.replay?.prePlanEvents));
+    return withLeadingBlocks(planningOutcomeReply(step, content, tools, planning, outcome, writeBinaries), eventTrailingBlocks(step.replay?.prePlanEvents));
   }
   const toolUse = replayToolUse(step, operationIndex, tools, step.replay, "preplan");
   if (!toolUse) {
@@ -787,10 +791,11 @@ function planningOutcomeReply(
   tools: ToolDefinition[] | undefined,
   planning: PlanningSession,
   outcome: ReturnType<typeof continuePlanning>,
+  writeBinaries = true,
 ): Reply {
   if (outcome.kind === "reply") return outcome.reply;
   if (outcome.kind === "run") {
-    writeScaffold(process.cwd(), step, content, { binaryOnly: true });
+    if (writeBinaries) writeScaffold(process.cwd(), step, content, { binaryOnly: true });
     return nativeReplayReply(
       step,
       content,
@@ -800,7 +805,7 @@ function planningOutcomeReply(
       planning.replayMode === "standalone",
     );
   }
-  return planningInterludeReply(step, content, tools, planning, outcome.questionId, 0);
+  return planningInterludeReply(step, content, tools, planning, outcome.questionId, 0, writeBinaries);
 }
 
 function planningInterludeReply(
@@ -810,12 +815,13 @@ function planningInterludeReply(
   planning: PlanningSession,
   questionId: string,
   operationIndex: number,
+  writeBinaries = true,
 ): Reply {
   const events = workflowInterludeEvents(step, questionId);
   const segment = eventSegments(events)[operationIndex];
   if (!segment) {
     const outcome = finishPlanningInterlude(step, planning, tools, questionId);
-    return withLeadingBlocks(planningOutcomeReply(step, content, tools, planning, outcome), eventTrailingBlocks(events));
+    return withLeadingBlocks(planningOutcomeReply(step, content, tools, planning, outcome, writeBinaries), eventTrailingBlocks(events));
   }
   const toolUse = operationToolUse(interludeToolId(step.id, questionId, operationIndex), segment.operation, tools);
   if (!toolUse) {
@@ -828,7 +834,7 @@ function planningInterludeReply(
   return { text: segment.text, nativeBlocks: segment.blocks, toolUse, stopReason: "tool_use", exerciseId: step.id };
 }
 
-type ReplayMode = "captured" | "standalone";
+export type ReplayMode = "captured" | "standalone";
 
 function scaffoldContent(
   file: NonNullable<ReplayStep["scaffold"]>["files"][number],
@@ -839,24 +845,66 @@ function scaffoldContent(
   return content.steps.find((candidate) => candidate.id === file.fromExercise)?.response;
 }
 
-function workspaceMatchesInitialState(step: ReplayStep, content: Content): boolean {
+/**
+ * How the workspace differs from the project the captured session started
+ * from: the files of it that are missing, and the ones that are there but
+ * hold something else (the reader's edits). Undefined when it matches.
+ */
+function initialStateMismatch(
+  step: ReplayStep,
+  content: Content,
+  root = process.cwd(),
+): { from: string; missing: string[]; changed: string[] } | undefined {
   const initialId = step.replay?.initialState?.fromExercise;
-  if (!initialId) return true;
+  if (!initialId) return undefined;
   const initial = content.steps.find((candidate) => candidate.id === initialId);
   const files = initial?.scaffold?.files ?? [];
-  if (files.length === 0) return false;
-  return files.every((rawFile) => {
+  if (files.length === 0) return { from: initialId, missing: [], changed: [] };
+  const missing: string[] = [];
+  const changed: string[] = [];
+  for (const rawFile of files) {
     const file = rawFile as typeof rawFile & { contentBase64?: string };
-    if (file.contentBase64 !== undefined) return true;
+    if (file.contentBase64 !== undefined) continue;
     const expected = scaffoldContent(file, content);
-    if (expected === undefined) return false;
-    try {
-      const actual = readFileSync(resolve(process.cwd(), file.path), "utf8");
-      return actual === expected || (!expected.endsWith("\n") && actual === `${expected}\n`);
-    } catch {
-      return false;
+    if (expected === undefined) {
+      missing.push(file.path);
+      continue;
     }
-  });
+    let actual: string;
+    try {
+      actual = readFileSync(resolve(root, file.path), "utf8");
+    } catch {
+      missing.push(file.path);
+      continue;
+    }
+    if (!(actual === expected || (!expected.endsWith("\n") && actual === `${expected}\n`))) changed.push(file.path);
+  }
+  return missing.length === 0 && changed.length === 0 ? undefined : { from: initialId, missing, changed };
+}
+
+/**
+ * The replay a step runs in this workspace: the captured session when the
+ * project it started from is there unchanged, its self-contained build path
+ * (whole-file writes) otherwise. The learner's edited-file guard judges the
+ * same operations, so its choices fit what will run (book run 7, py 9.19).
+ */
+export function replayModeFor(step: ReplayStep, content: Content, root = process.cwd()): ReplayMode {
+  return initialStateMismatch(step, content, root) ? "standalone" : "captured";
+}
+
+function standaloneNotice(step: ReplayStep, content: Content): string {
+  const mismatch = initialStateMismatch(step, content);
+  if (!mismatch) return "";
+  const build = "so this exercise will use its self-contained build path. No files have been changed.";
+  // Name what differs: a reader who edited one file of a finished project
+  // was told it "is not present" (book run 7, py 9.20).
+  if (mismatch.changed.length === 0) return `The captured ${mismatch.from} project is not present, ${build}`;
+  const list = (files: string[]) => files.length > 4 ? `${files.slice(0, 4).join(", ")}, and ${files.length - 4} more` : files.join(", ");
+  const changed = `${list(mismatch.changed)} ${mismatch.changed.length === 1 ? "differs" : "differ"} from the book's ${mismatch.from} version`;
+  const missing = mismatch.missing.length > 0
+    ? ` and ${list(mismatch.missing)} ${mismatch.missing.length === 1 ? "is" : "are"} missing`
+    : "";
+  return `${changed}${missing}, ${build}`;
 }
 
 function standaloneReplay(replay: Replay): Replay {
@@ -866,7 +914,7 @@ function standaloneReplay(replay: Replay): Replay {
   return { ...fallback, workflow: standaloneWorkflow };
 }
 
-function replayStepForMode(step: ReplayStep, mode: ReplayMode): ReplayStep {
+export function replayStepForMode(step: ReplayStep, mode: ReplayMode): ReplayStep {
   if (mode === "captured" || !step.replay) return step;
   return { ...step, replay: standaloneReplay(step.replay) };
 }
@@ -881,30 +929,32 @@ function beginSelectedReplay(
   content: Content,
   tools: ToolDefinition[] | undefined,
   planning: PlanningSession | undefined,
+  writeBinaries = true,
 ): Reply {
   if (!step?.replay) {
     return { text: "That replay is no longer available. Please repeat the exercise prompt.", stopReason: "end_turn" };
   }
-  const replayMode = workspaceMatchesInitialState(step, content) ? "captured" : "standalone";
+  const replayMode = replayModeFor(step, content);
   const selectedStep = replayStepForMode(step, replayMode);
-  const notice = replayMode === "standalone" && step.replay.initialState
-    ? `The captured ${step.replay.initialState.fromExercise} project is not present, so this exercise will use its self-contained build path. No files have been changed.`
-    : "";
+  const notice = replayMode === "standalone" ? standaloneNotice(step, content) : "";
   if (selectedStep.replay!.workflow && planning) {
     planning.replayMode = replayMode;
     if (prePlanSegments(selectedStep.replay).length > 0) {
-      return withLeadingText(prePlanReply(selectedStep, content, tools, planning, 0), notice);
+      return withLeadingText(prePlanReply(selectedStep, content, tools, planning, 0, writeBinaries), notice);
     }
     const outcome = beginPlanning(selectedStep, planning, tools);
     return withLeadingText(
       withLeadingBlocks(
-        planningOutcomeReply(selectedStep, content, tools, planning, outcome),
+        planningOutcomeReply(selectedStep, content, tools, planning, outcome, writeBinaries),
         eventTrailingBlocks(selectedStep.replay?.prePlanEvents),
       ),
       notice,
     );
   }
-  writeScaffold(process.cwd(), selectedStep, content, { binaryOnly: true });
+  // The built-in learner writes the binaries itself once the reader has
+  // answered its edited-file question, so a Cancel leaves the workspace as it
+  // was (book run 7, py 9.20 found fox.png written before the answer).
+  if (writeBinaries) writeScaffold(process.cwd(), selectedStep, content, { binaryOnly: true });
   return withLeadingText(
     nativeReplayReply(
       selectedStep,
@@ -925,16 +975,17 @@ function selectedReplayReply(
   planning: PlanningSession | undefined,
   dependencies: DependencySession | undefined,
   dependencyCheck: DependencyCheck | undefined,
+  writeBinaries = true,
 ): Reply {
-  if (!step?.replay) return beginSelectedReplay(step, content, tools, planning);
+  if (!step?.replay) return beginSelectedReplay(step, content, tools, planning, writeBinaries);
   if (!dependencies || !step.dependencies?.length) {
-    return beginSelectedReplay(step, content, tools, planning);
+    return beginSelectedReplay(step, content, tools, planning, writeBinaries);
   }
 
   const report = (dependencyCheck ?? ((candidate) => checkDependencies(candidate.dependencies)))(step);
   if (report.missing.length === 0) {
     clearDependencySession(dependencies);
-    return beginSelectedReplay(step, content, tools, planning);
+    return beginSelectedReplay(step, content, tools, planning, writeBinaries);
   }
   if (!report.runtime) {
     clearDependencySession(dependencies);
@@ -1405,6 +1456,7 @@ export function respond(
       options.planning,
       options.dependencies,
       options.dependencyCheck,
+      !options.deferNativeCompletion,
     );
   }
 
@@ -1477,7 +1529,7 @@ export function respond(
         exerciseId: step?.id,
       };
     }
-    return planningInterludeReply(step, content, request.tools, options.planning, interludeResult.questionId, interludeResult.operationIndex + 1);
+    return planningInterludeReply(step, content, request.tools, options.planning, interludeResult.questionId, interludeResult.operationIndex + 1, !options.deferNativeCompletion);
   }
 
   const prePlanResult = prePlanToolResult(request.messages);
@@ -1491,7 +1543,7 @@ export function respond(
         exerciseId: step?.id,
       };
     }
-    return prePlanReply(step, content, request.tools, options.planning, prePlanResult.operationIndex + 1);
+    return prePlanReply(step, content, request.tools, options.planning, prePlanResult.operationIndex + 1, !options.deferNativeCompletion);
   }
 
   const hasPlanningToolResult = carriesPlanningToolResult(request.messages);
@@ -1518,7 +1570,7 @@ export function respond(
     );
     if (step?.replay?.workflow) {
       const outcome = continuePlanning(step, options.planning, request.tools, planAnswer);
-      return planningOutcomeReply(step, content, request.tools, options.planning, outcome);
+      return planningOutcomeReply(step, content, request.tools, options.planning, outcome, !options.deferNativeCompletion);
     }
   }
   if (!cancelledPlanningTool && planAnswer === undefined && hasPlanningToolResult && options.planning?.stepId) {
@@ -1530,7 +1582,7 @@ export function respond(
       );
       if (step?.replay?.workflow) {
         const outcome = repeatPlanning(step, options.planning, request.tools);
-        return planningOutcomeReply(step, content, request.tools, options.planning, outcome);
+        return planningOutcomeReply(step, content, request.tools, options.planning, outcome, !options.deferNativeCompletion);
       }
     }
   }
@@ -1542,7 +1594,7 @@ export function respond(
     clearConfirmation(options.confirmation);
     if (!selection || selection === "cancel") return noExerciseReply();
     const step = content.steps.find((candidate) => candidate.id === selection) as ReplayStep | undefined;
-    return selectedReplayReply(step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck);
+    return selectedReplayReply(step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck, !options.deferNativeCompletion);
   }
 
   let ignoredStaleConfirmation = false;
@@ -1561,7 +1613,7 @@ export function respond(
     if (!confirmationResult.accepted) {
       return { text: "Replay cancelled.", stopReason: "end_turn", exerciseId: step?.id };
     }
-    return selectedReplayReply(step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck);
+    return selectedReplayReply(step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck, !options.deferNativeCompletion);
   }
   if (confirmationResults.length > 0 && pendingConfirmation.length === 1) {
     ignoredStaleConfirmation = true;
@@ -1643,7 +1695,7 @@ export function respond(
       );
       if (step?.replay?.workflow) {
         const outcome = continuePlanning(step, options.planning, request.tools, typed);
-        return planningOutcomeReply(step, content, request.tools, options.planning, outcome);
+        return planningOutcomeReply(step, content, request.tools, options.planning, outcome, !options.deferNativeCompletion);
       }
     }
   }
@@ -1658,7 +1710,7 @@ export function respond(
     if (selection) {
       clearConfirmation(options.confirmation);
       const step = content.steps.find((candidate) => candidate.id === selection) as ReplayStep | undefined;
-      return selectedReplayReply(step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck);
+      return selectedReplayReply(step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck, !options.deferNativeCompletion);
     }
     const candidates = pendingIds.flatMap((id) => {
       const step = content.steps.find((candidate) => candidate.id === id) as ReplayStep | undefined;
@@ -1705,7 +1757,7 @@ export function respond(
   }
   if (answer === "yes" && confirmedStep) {
     clearConfirmation(options.confirmation);
-    return selectedReplayReply(confirmedStep, content, request.tools, options.planning, options.dependencies, options.dependencyCheck);
+    return selectedReplayReply(confirmedStep, content, request.tools, options.planning, options.dependencies, options.dependencyCheck, !options.deferNativeCompletion);
   }
 
   const replay = resolveReplay(typed, content, options.language);
@@ -1745,14 +1797,14 @@ export function respond(
     return ambiguityReply(content, candidates, request.tools, options.confirmation?.ambiguityToolId);
   }
   if (replay.kind === "exact" && replay.step.replay?.workflow && options.planning) {
-    return selectedReplayReply(replay.step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck);
+    return selectedReplayReply(replay.step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck, !options.deferNativeCompletion);
   }
   if (replay.kind === "exact" && replay.step.replay) {
-    const mode = workspaceMatchesInitialState(replay.step, content) ? "captured" : "standalone";
+    const mode = replayModeFor(replay.step, content);
     const selected = replayStepForMode(replay.step, mode);
     const needsDependencyGate = Boolean(options.dependencies && replay.step.dependencies?.length);
     if (needsDependencyGate || replayToolUse(selected, 0, request.tools, selected.replay, "replay", mode === "standalone")) {
-      return selectedReplayReply(replay.step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck);
+      return selectedReplayReply(replay.step, content, request.tools, options.planning, options.dependencies, options.dependencyCheck, !options.deferNativeCompletion);
     }
   }
 
