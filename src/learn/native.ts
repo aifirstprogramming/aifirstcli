@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, realpathSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import type { Args } from "../cli";
@@ -22,6 +22,8 @@ import { choose, chooseOrInput, confirm, consumePromptInterrupt, isInteractive }
 import { executeReplayOperationAsync, graphicalLaunchSkipped, type ReplayOperationExecution } from "../replay/executor";
 import type { NativeLearnAction } from "./actions";
 import {
+  replayModeFor,
+  replayStepForMode,
   respond,
   type DependencySession,
   type Reply,
@@ -59,7 +61,7 @@ import {
 } from "../commands/run";
 import type { PythonRuntime } from "../dependencies";
 import type { ProcessInput } from "../process";
-import { applyReplayGoBack, ReplayStateGuard, replayGoBack } from "./replayState";
+import { applyKnownEdit, applyReplayGoBack, ReplayStateGuard, replayGoBack } from "./replayState";
 import { stateDir } from "../paths";
 import { defaultExercisePath, ensureWorkspace as resolveWorkspace } from "../workspace";
 import { GeneratedFileStore } from "../generatedFiles";
@@ -484,6 +486,8 @@ async function browseExercise(
           cursor,
         );
     reopen = undefined;
+    // An empty chapter's header is for this list only (book run 7, py 8.12).
+    currentTuiSession()?.clearTransient();
     // Esc (or Ctrl+C) goes back to the learning menu instead of redrawing the list.
     if (!picked) {
       consumePromptInterrupt();
@@ -501,10 +505,15 @@ async function browseExercise(
       .find((candidate) => String(candidate.view.number) === picked.key);
     if (!chapter) continue;
     if (chapter.view.examples.length === 0) {
-      out();
-      out(`  ${bold(chapter.view.title)}`);
-      if (chapter.view.goal) for (const line of indentedLines(chapter.view.goal)) out(line);
-      out(dim("  No exercises in this chapter."));
+      const lines = [
+        "",
+        `  ${bold(chapter.view.title)}`,
+        ...(chapter.view.goal ? indentedLines(chapter.view.goal) : []),
+        dim("  No exercises in this chapter."),
+      ];
+      const tui = currentTuiSession();
+      if (tui) tui.showTransient(lines.join("\n"));
+      else for (const line of lines) out(line);
       continue;
     }
 
@@ -1025,7 +1034,7 @@ async function driveExercise(
     }
     applyReplayGoBack(goBack, workspaceRoot(), step.exampleId, generatedFiles);
   }
-  const existingFiles = existingProjectFiles(step, replayState);
+  const existingFiles = existingProjectFiles(step, replayState, workspaceRoot(), content);
   noticeExistingProjectFiles(existingFiles);
 
   for (let turn = 0; turn < 200; turn++) {
@@ -1053,7 +1062,7 @@ async function driveExercise(
       // Before the first file is touched, ask about every file of the
       // project the reader changed, not one at a time mid-build (py 9.16).
       for (const file of existingFiles.filter((candidate) => candidate.edited)) {
-        const choice = await chooseEditedFile(file.path, step.id, file.canReplace);
+        const choice = await chooseEditedFile(file.path, step.id, { canReplace: file.canReplace, canKeep: file.canKeep });
         if (choice === "cancel") {
           const text = leftAlone(file.path);
           if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", text, true);
@@ -1106,24 +1115,71 @@ export interface ExistingProjectFile {
   edited: boolean;
   /** The replay writes the whole file (so the book's version can replace it), rather than edits it. */
   canReplace: boolean;
+  /** Keeping the reader's version still leaves the project as this step builds it (see keepsStepChanges). */
+  canKeep: boolean;
+}
+
+type FileOperation = Extract<ReplayOperation, { type: "write" | "edit" }>;
+
+/**
+ * Whether the reader's version of a file can stand in for the book's through
+ * this step's operations on it. Keep skips a whole-file write, so that is fine
+ * only when the write puts back the version the step started from (or the
+ * step introduces the file, as when the reader built it first, py 9.16); an
+ * edit is applied to the reader's version when its text is still there. When
+ * the step changes the file any other way, keeping the reader's copy while
+ * the rest of the project moves on breaks it: py-9-02 rewrites constants.py
+ * and main.py imports the new names (book run 7, py 9.19).
+ */
+function keepsStepChanges(path: string, shown: string, operations: FileOperation[], replayState: ReplayStateGuard): boolean {
+  const initial = replayState.initialContents(shown);
+  if (initial.size === 0) return true;
+  let current: string;
+  try {
+    current = readFileSync(path, "utf8");
+  } catch {
+    return false;
+  }
+  for (const operation of operations) {
+    if (operation.type === "write") {
+      if (!initial.has(operation.content)) return false;
+      continue;
+    }
+    const next = applyKnownEdit(current, operation);
+    if (next === undefined) return false;
+    current = next;
+  }
+  return true;
+}
+
+/** The write and edit operations the replay will run in this workspace (captured or self-contained). */
+function selectedFileOperations(step: ReplayStep, content: Content, root: string): FileOperation[] {
+  const replay = replayStepForMode(step, replayModeFor(step, content, root)).replay;
+  if (!replay) return [];
+  const operations = replay.events?.length
+    ? replay.events.flatMap((event) => event.type === "operation" ? [event.operation] : [])
+    : replay.operations;
+  return operations.filter((operation): operation is FileOperation => operation.type === "write" || operation.type === "edit");
 }
 
 /**
  * The files a replay writes from scratch that are already in the workspace,
  * and any it touches that the reader changed, judged by each file's first
  * write or edit: a reader who tried the project first (or ran it with the
- * skill) has them already (py 9.16).
+ * skill) has them already (py 9.16). It judges the operations the responder
+ * will actually run: a changed file switches py-9-02 to whole-file writes, so
+ * the book's version can replace it (book run 7, py 9.19).
  */
-export function existingProjectFiles(step: ReplayStep, replayState: ReplayStateGuard, root = workspaceRoot()): ExistingProjectFile[] {
-  const replay = step.replay;
-  if (!replay) return [];
-  const operations = replay.events?.length
-    ? replay.events.flatMap((event) => event.type === "operation" ? [event.operation] : [])
-    : replay.operations;
+export function existingProjectFiles(
+  step: ReplayStep,
+  replayState: ReplayStateGuard,
+  root = workspaceRoot(),
+  content = resolveContent().content,
+): ExistingProjectFile[] {
+  const operations = selectedFileOperations(step, content, root);
   const seen = new Set<string>();
   const files: ExistingProjectFile[] = [];
   for (const operation of operations) {
-    if (operation.type !== "write" && operation.type !== "edit") continue;
     if (seen.has(operation.path)) continue;
     seen.add(operation.path);
     const path = resolvePath(root, operation.path);
@@ -1137,7 +1193,16 @@ export function existingProjectFiles(step: ReplayStep, replayState: ReplayStateG
     // A file the replay edits is expected to be there (py-9-02 builds on
     // py-9-01); only one it writes from scratch, or one the reader changed,
     // is news.
-    if (operation.type === "write" || edited) files.push({ path, shown: operation.path, edited, canReplace: operation.type === "write" });
+    if (operation.type !== "write" && !edited) continue;
+    const ofFile = operations.filter((candidate) => candidate.path === operation.path);
+    files.push({
+      path,
+      shown: operation.path,
+      edited,
+      // An edit can start over from the book's version the step builds on.
+      canReplace: operation.type === "write" || replayState.initialContents(operation.path).size === 1,
+      canKeep: !edited || keepsStepChanges(path, operation.path, ofFile, replayState),
+    });
   }
   return files;
 }
@@ -1150,7 +1215,7 @@ function noticeExistingProjectFiles(files: ExistingProjectFile[]): void {
   const lines = [
     `Your workspace already has ${files.length} file${plural} this exercise writes: ${listFiles(files.map((file) => file.shown), 6)}.`,
     edited.length === files.length
-      ? "You have changed them, so you will be asked before any of them is replaced."
+      ? `You have changed ${files.length === 1 ? "it" : "them"}, so you will be asked before ${files.length === 1 ? "it is" : "any of them is"} replaced.`
       : `Copies that hold the book's code are reused or updated to the book's version for this step${
           edited.length > 0
             ? `; you changed ${listFiles(edited.map((file) => file.shown), 6)} and will be asked before ${edited.length === 1 ? "it is" : "they are"} replaced`
@@ -1212,9 +1277,27 @@ async function executeTool(
       if (action.operation.type === "write" || action.operation.type === "edit") {
         const decision = replayState.decide(action.operation, workspaceRoot());
         if (decision.kind === "reject" && existsSync(decision.path)) {
-          const choice = await chooseEditedFile(decision.path, step.id, action.operation.type === "write");
-          if (choice === "cancel") return { failed: true, stopped: true, content: leftAlone(decision.path) };
+          const initial = replayState.initialContents(action.operation.path);
+          const choice = await chooseEditedFile(decision.path, step.id, {
+            canReplace: action.operation.type === "write" || initial.size === 1,
+            canKeep: keepsStepChanges(decision.path, action.operation.path, [action.operation], replayState),
+          });
+          if (choice === "cancel") return { failed: true, stopped: true, content: leftAlone(decision.path, true) };
           if (choice === "keep") {
+            // An edit whose text is still in the reader's version goes on top
+            // of their changes, so the step's change is not lost (py 9.19).
+            const merged = action.operation.type === "edit"
+              ? applyKnownEdit(readFileSync(decision.path, "utf8"), action.operation)
+              : undefined;
+            if (merged !== undefined) {
+              const result = await executeReplayOperationAsync(
+                { type: "write", path: action.operation.path, content: merged },
+                workspaceRoot(),
+              );
+              const text = result.ok ? `Kept your changes to ${action.operation.path} and applied this step's edit` : result.text;
+              if (!currentTuiSession()) out(`  ${result.ok ? yellow(glyph.todo) : red(glyph.todo)} ${text.split("\n")[0]}`);
+              return { failed: !result.ok, content: text, files: result.files };
+            }
             const text = `Kept your version of ${action.operation.path}`;
             if (!currentTuiSession()) out(`  ${yellow(glyph.todo)} ${text}`);
             return { failed: false, content: text, files: [decision.path] };
@@ -1222,6 +1305,14 @@ async function executeTool(
           const backup = backupPath(decision.path);
           copyFileSync(decision.path, backup);
           out(`  ${yellow(glyph.todo)} saved your version of ${action.operation.path} as ${relative(workspaceRoot(), backup)}`);
+          if (action.operation.type === "edit") {
+            // Start over from the book's version the step builds on, then edit it.
+            const restored = await executeReplayOperationAsync(
+              { type: "write", path: action.operation.path, content: initial.values().next().value! },
+              workspaceRoot(),
+            );
+            if (!restored.ok) return { failed: true, content: restored.text, files: restored.files };
+          }
         } else if (decision.kind === "reject") {
           return {
             failed: true,
@@ -1335,8 +1426,12 @@ async function prepareNativeExercise(stepId: string, into?: string): Promise<Too
  */
 const readerChoices = new Map<string, string>();
 
-function leftAlone(path: string): string {
-  return `Left ${relative(workspaceRoot(), path) || path} as it is; nothing was run or recorded.`;
+function leftAlone(path: string, partway = false): string {
+  const shown = relative(workspaceRoot(), path) || path;
+  // Partway through a build, earlier turns have run already (book run 7, py 9.20).
+  return partway
+    ? `Left ${shown} as it is and stopped the lesson here; nothing was recorded.`
+    : `Left ${shown} as it is; nothing was run or recorded.`;
 }
 
 /**
@@ -1348,18 +1443,20 @@ function leftAlone(path: string): string {
 async function chooseEditedFile(
   path: string,
   stepId: string,
-  canReplace = true,
-  role: "own" | "needed" = "own",
+  { canReplace = true, canKeep = true, role = "own" }: { canReplace?: boolean; canKeep?: boolean; role?: "own" | "needed" } = {},
 ): Promise<"keep" | "replace" | "cancel"> {
   const remembered = readerChoices.get(path);
-  if (remembered === "keep" || remembered === "replace") return remembered;
+  if ((remembered === "keep" && canKeep) || (remembered === "replace" && canReplace)) return remembered;
   const shown = relative(workspaceRoot(), path) || path;
   out();
   out(role === "needed"
     ? `  ${yellow(glyph.todo)} ${bold(shown)} has your own changes; ${stepId} needs the book's version of it.`
     : `  ${yellow(glyph.todo)} ${bold(shown)} has your own changes; ${stepId} would replace it with the book's version.`);
+  // Keeping it while the step moves the rest of the project on would leave
+  // files from two different steps (book run 7, py 9.19), so say why it's not offered.
+  if (!canKeep) out(dim(`    Keeping your version isn't offered: ${stepId} changes ${basename(path)} too, and the project's other files need those changes.`));
   const picked = await choose(`${basename(path)} has your changes`, [
-    { key: "keep", label: role === "needed" ? "Keep my version" : "Keep my version and run it" },
+    ...(canKeep ? [{ key: "keep", label: role === "needed" ? "Keep my version" : "Keep my version and run it" }] : []),
     ...(canReplace
       ? [{ key: "replace", label: `Use the book's version (yours is saved as ${basename(backupPath(path))})` }]
       : []),
@@ -1444,7 +1541,7 @@ async function readerFileChoices(
   // The files the exercise needs around its own (RestaurantTest.java for
   // java-6-15) get the same choice: `--force` is no answer inside Learn (6.22).
   for (const needed of editedNeededFiles(content, example, step, { into: target })) {
-    const choice = await chooseEditedFile(needed, step.id, true, "needed");
+    const choice = await chooseEditedFile(needed, step.id, { role: "needed" });
     if (choice === "cancel") return { failed: true, stopped: true, content: leftAlone(needed) };
     options.editedFiles = { ...options.editedFiles, [needed]: choice };
   }

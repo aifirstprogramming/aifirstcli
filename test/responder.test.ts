@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { carriesToolResult, readerText, respond, shellTool } from "../src/bookmode/responder";
 import { resolveContent } from "../src/content";
 import type { ReplayStep } from "../src/content/types";
 import { emptyLog } from "../src/log/progress";
+import { seedScaffold } from "./helpers/scaffold";
 
 /**
  * Book mode's whole behaviour, decided without a socket.
@@ -760,5 +761,45 @@ describe("a question the book cannot answer", () => {
 
   it("never pretends a model answered", () => {
     expect(offBook.text.toLowerCase()).toContain("no model is running");
+  });
+});
+
+describe("an edited file of a finished project (book run 7, py 9.20)", () => {
+  const step = (id: string) => content.steps.find((candidate) => candidate.id === id) as ReplayStep;
+
+  it("names the changed file and writes nothing before the learner's edited-file question", () => {
+    const workspace = mkdtempSync(join(tmpdir(), "aifirst-9-20-"));
+    const originalCwd = process.cwd();
+    seedScaffold(workspace, step("py-9-01"), content);
+    const constants = join(workspace, "constants.py");
+    writeFileSync(constants, readFileSync(constants, "utf8").replace("PLAYER_SPEED = 180.0", "PLAYER_SPEED = 240.0"));
+    process.chdir(workspace);
+    try {
+      const reply = respond(
+        { messages: [{ role: "user", content: step("py-9-02").prompt }], tools: NATIVE_TOOLS },
+        content,
+        log,
+        { deferNativeCompletion: true, relaxCommandOutput: true },
+      );
+      expect(reply.exerciseId).toBe("py-9-02");
+      expect(reply.text).toContain("constants.py differs from the book's py-9-01 version");
+      expect(reply.text).not.toContain("project is not present");
+      // The learner writes the binaries once the reader has answered (Cancel leaves the workspace alone).
+      expect(existsSync(join(workspace, "assets", "fox.png"))).toBe(false);
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the end of a failed check, where the cause is (py 9.19)", () => {
+    const script = Array.from({ length: 80 }, (_, line) => `print("smoke test line ${line}")`).join("\n");
+    const detail = `${script}\nTraceback (most recent call last):\n  File "<string>", line 2\nImportError: cannot import name 'CAUGHT_TEXT_COLOR' from 'constants'\nexit code 1`;
+    const reply = respond({
+      messages: [{ role: "user", content: [{ type: "tool_result", tool_use_id: "aifirst_replay_standalone_py-9-02_5", is_error: true, content: detail }] }],
+      tools: NATIVE_TOOLS,
+    }, content, log, { deferNativeCompletion: true, relaxCommandOutput: true });
+    expect(reply.text).toContain("did not match the captured result");
+    expect(reply.text).toContain("ImportError: cannot import name 'CAUGHT_TEXT_COLOR'");
   });
 });

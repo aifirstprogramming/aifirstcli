@@ -9,7 +9,7 @@
 import type { Args } from "../cli";
 import { boolFlag, formatFlag, numberFlag, stringFlag } from "../cli";
 import { inScope, resolveScope } from "../books";
-import { resolveContent } from "../content";
+import { inBook, notInBookNote, resolveContent } from "../content";
 import { chapters } from "../exercises";
 import { read } from "../log/progress";
 import type { ProgressLog } from "../log/progress";
@@ -66,6 +66,7 @@ export function list(args: Args): void {
                 steps: e.steps.length,
                 dependencies: e.dependencies ?? [],
                 status: log.exercises[e.id]?.status ?? null,
+                ...(inBook(e) ? {} : { inBook: false }),
               })),
             })),
         })),
@@ -95,7 +96,7 @@ export function list(args: Args): void {
       const dependencies = ex.dependencies?.length
         ? dim(` (requires ${ex.dependencies.map((dependency) => dependency.package).join(", ")})`)
         : "";
-      out(`    ${statusGlyph(ex.id, log)} ${dim(ex.id.padEnd(11))} ${ex.title}${steps}${dependencies}`);
+      out(`    ${statusGlyph(ex.id, log)} ${dim(ex.id.padEnd(11))} ${ex.title}${dim(notInBookNote(ex))}${steps}${dependencies}`);
     }
     out();
   }

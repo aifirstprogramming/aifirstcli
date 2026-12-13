@@ -1,6 +1,7 @@
 import { AmbiguousIdError, findMatchingStep, resolve } from "@aifirst/content";
 import { inScope, type Scope } from "../books";
 import type { Content, Example } from "../content/types";
+import { inBook, notInBookNote } from "../content";
 import { chapters, report, type ChapterView, type Counts } from "../exercises";
 import type { ProgressLog } from "../log/progress";
 import { dim, glyph, green, yellow } from "../output";
@@ -53,7 +54,7 @@ export function exerciseLabel(example: Example, log: ProgressLog, includeBook = 
       ? yellow(glyph.skipped)
       : dim(glyph.todo);
   const book = includeBook ? `${example.bookTitle} ${glyph.bullet} ` : "";
-  return `${marker} ${dim(example.id.padEnd(11))} ${example.title} ${dim(`- ${book}${example.chapterTitle}`)}`;
+  return `${marker} ${dim(example.id.padEnd(11))} ${example.title}${dim(notInBookNote(example))} ${dim(`- ${book}${example.chapterTitle}`)}`;
 }
 
 /**
@@ -62,8 +63,8 @@ export function exerciseLabel(example: Example, log: ProgressLog, includeBook = 
  */
 export function shorthandHint(content: Content, scope: Scope): string {
   const chapter = chapters(content)
-    .find((candidate) => inScope(scope, candidate.bookId) && candidate.examples.length >= 2);
-  return chapter ? `${chapter.number}.${Math.min(6, chapter.examples.length)}` : "1.1";
+    .find((candidate) => inScope(scope, candidate.bookId) && candidate.examples.filter(inBook).length >= 2);
+  return chapter ? `${chapter.number}.${Math.min(6, chapter.examples.filter(inBook).length)}` : "1.1";
 }
 
 /** Resolve exact ids/shorthand directly; text searches always return a reviewable list. */
@@ -77,14 +78,15 @@ export function lookupExercise(
 
   // "C.N" is the N-th exercise of chapter C in book order, as the reader counts
   // them in the chapter, not the id py-C-0N: ids keep their authoring number
-  // after exercises are reordered or retired.
+  // after exercises are reordered or retired. A step the book does not print
+  // is not counted, so 6.12 is the book's 12th prompt (book run 7, java 6.2).
   const shorthand = /^(\d+)[.-](\d+)$/.exec(raw);
   if (shorthand) {
     const chapterNumber = Number(shorthand[1]);
     const position = Number(shorthand[2]);
     const candidates = chapters(content)
       .filter((chapter) => inScope(scope, chapter.bookId) && chapter.number === chapterNumber)
-      .map((chapter) => (position >= 1 ? chapter.examples[position - 1] : undefined))
+      .map((chapter) => (position >= 1 ? chapter.examples.filter(inBook)[position - 1] : undefined))
       .filter((example): example is Example => example !== undefined);
     if (candidates.length === 1) return { kind: "exercise", example: candidates[0] };
     if (candidates.length > 1) return { kind: "matches", examples: candidates };

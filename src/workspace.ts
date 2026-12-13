@@ -5,6 +5,7 @@ import { ALL_BOOKS, setWorkspace, workspaceFor } from "./config";
 import { resolveScope, selectBook } from "./books";
 import type { Book, Content, Example, Step } from "./content/types";
 import { GeneratedFileStore } from "./generatedFiles";
+import { responseFilePath } from "./exerciseFiles";
 import { home } from "./paths";
 import { CliError } from "./output";
 
@@ -86,7 +87,9 @@ export function defaultExercisePath(content: Content, example: Example, step: St
   const fromReplay = replayResponsePath(workspace, example, step);
   const responseFile = step.scaffold?.responseFile;
   if (fromReplay && (!responseFile || basename(fromReplay) === basename(responseFile))) return fromReplay;
-  return join(workspace, exercisePath(example, step));
+  // The project file the replay writes the response to, not a second copy
+  // at the workspace root (book run 7, py 8.15, java 10.13).
+  return join(workspace, responseFilePath(example, step));
 }
 
 export function resolveWorkspace(content: Content, selector?: string): WorkspaceResolution {
