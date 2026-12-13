@@ -145,7 +145,8 @@ describe("the content pack change after a CLI update", () => {
     expect(contentChangeLine("2.4.1", undefined)).toBeUndefined();
   });
 
-  it("reads the new binary's pack version from its doctor report", async () => {
+  // The stand-in binary is a #!/bin/sh script, which Windows can't execute.
+  it.skipIf(process.platform === "win32")("reads the new binary's pack version from its doctor report", async () => {
     const dir = mkdtempSync(join(tmpdir(), "aifirst-update-content-"));
     try {
       const fake = join(dir, "aifirst");
