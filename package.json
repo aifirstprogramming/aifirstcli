@@ -32,7 +32,7 @@
     "checkout and `bun link @aifirst/content` here."
   ],
   "dependencies": {
-    "@aifirst/content": "github:aifirstprogramming/aifirstcontent#f6ffb6f7bf3773658d99cca249b10f8b3c868a83",
+    "@aifirst/content": "github:aifirstprogramming/aifirstcontent#acd7c9e593846ccf915366e11cb4f130789f5328",
     "@opentui/core": "0.5.10",
     "diff": "9.0.0",
     "highlight.js": "11.12.0",

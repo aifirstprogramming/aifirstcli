@@ -404,7 +404,7 @@
                 "lines": [
                   {
                     "code": "num_treats = int(input(\"How many treats did the dog eat? \"))",
-                    "text": "A count of treats is a whole number, so the text coming back from input() is wrapped in int() before it is stored. If the reader types something that is not a number, the conversion fails and the program stops with an error."
+                    "text": "A count of treats is a whole number, so the text coming back from input() is wrapped in int() before it is stored. If the user types something that is not a number, the conversion fails and the program stops with an error."
                   },
                   {
                     "code": "calories_per_treat = float(input(\"How many calories are in each treat? \"))",
@@ -2049,12 +2049,12 @@
               "scaffold": {
                 "files": [
                   {
-                    "path": "item_shop.py",
+                    "path": "creating_dictionaries.py",
                     "fromExercise": "py-4-06"
                   },
                   {
                     "path": "run_potion_price_lookup.py",
-                    "content": "\"\"\"Runs the potion lookup the way the book builds it.\n\nThe book adds this one line to the end of the item shop program from\nListing 4-15, so the shop program runs first and its shop dictionary is\nhanded to the line you wrote.\n\"\"\"\nimport runpy\n\nshop_program = runpy.run_path(\"item_shop.py\")\nrunpy.run_path(\"potion_price_lookup.py\", init_globals={\"shop\": shop_program[\"shop\"]})\n"
+                    "content": "\"\"\"Runs the potion lookup the way the book builds it.\n\nThe book adds this one line to the end of the item shop program from\nListing 4-15, so the shop program runs first and its shop dictionary is\nhanded to the line you wrote.\n\"\"\"\nimport runpy\n\nshop_program = runpy.run_path(\"creating_dictionaries.py\")\nrunpy.run_path(\"potion_price_lookup.py\", init_globals={\"shop\": shop_program[\"shop\"]})\n"
                   }
                 ],
                 "responseFile": "potion_price_lookup.py"
@@ -2308,12 +2308,12 @@
               "scaffold": {
                 "files": [
                   {
-                    "path": "scorecard.py",
+                    "path": "storing_dictionaries_in_dictionaries.py",
                     "fromExercise": "py-4-11"
                   },
                   {
                     "path": "run_air_grades.py",
-                    "content": "\"\"\"Runs the Air grades code the way the book builds it.\n\nThe book adds these lines to the scorecard program from Listing 4-20, so that\nprogram runs first (quietly, so only the new output shows) and its\nmagic_academy_scorecard dictionary is handed to the lines you wrote.\n\"\"\"\nimport contextlib\nimport io\nimport runpy\n\nwith contextlib.redirect_stdout(io.StringIO()):\n    scorecard_program = runpy.run_path(\"scorecard.py\")\n\nrunpy.run_path(\n    \"air_grades.py\",\n    init_globals={\"magic_academy_scorecard\": scorecard_program[\"magic_academy_scorecard\"]},\n)\n"
+                    "content": "\"\"\"Runs the Air grades code the way the book builds it.\n\nThe book adds these lines to the scorecard program from Listing 4-20, so that\nprogram runs first (quietly, so only the new output shows) and its\nmagic_academy_scorecard dictionary is handed to the lines you wrote.\n\"\"\"\nimport contextlib\nimport io\nimport runpy\n\nwith contextlib.redirect_stdout(io.StringIO()):\n    scorecard_program = runpy.run_path(\"storing_dictionaries_in_dictionaries.py\")\n\nrunpy.run_path(\n    \"air_grades.py\",\n    init_globals={\"magic_academy_scorecard\": scorecard_program[\"magic_academy_scorecard\"]},\n)\n"
                   }
                 ],
                 "responseFile": "air_grades.py"
@@ -2922,7 +2922,7 @@
                   },
                   {
                     "code": "    print(f\"{sheep_dict['name']}: {sheep_dict['fluff']} fluff\")",
-                    "text": "Inside an f-string that is already wrapped in double quotes, the dictionary keys have to use single quotes, otherwise Python would read the string as ending early."
+                    "text": "Inside an f-string that is already wrapped in double quotes, the dictionary keys use single quotes so the two kinds of quote stay easy to tell apart; before Python 3.12, reusing the double quote there would end the string early."
                   }
                 ],
                 "run": "python3 lambda_functions.py"
@@ -2976,7 +2976,7 @@
                   },
                   {
                     "code": "thank_you_cards = list(map(lambda s: f\"Thank you {s['name']} for contributing {s['contribution']}!\", sheep))",
-                    "text": "The map takes two parameters: the lambda that sets the rule for building one card, and the list it should apply that rule to. Because map hands back a lazy map object rather than a list, list() is wrapped around it to collect every finished message, and the single quotes inside s['name'] are needed so they do not clash with the double quotes holding the f-string together."
+                    "text": "The map takes two parameters: the lambda that sets the rule for building one card, and the list it should apply that rule to. Because map hands back a lazy map object rather than a list, list() is wrapped around it to collect every finished message, and the single quotes inside s['name'] keep the key easy to tell apart from the double quotes holding the f-string together (before Python 3.12, the same quote would end the string early)."
                   },
                   {
                     "code": "for card in thank_you_cards:",
@@ -3036,7 +3036,7 @@
                   },
                   {
                     "code": "calm_goats = list(filter(lambda goat: goat[\"calm_level\"] >= 7, goats))",
-                    "text": "filter takes a function and a list, just as map did, and keeps only the items for which the lambda is True — here, goats with a calm level of 7 or above. filter hands back a filter object rather than a list, so wrapping it in list() gives you something you can loop over and print."
+                    "text": "filter takes a function and a list, just as map did, and keeps only the items for which the lambda is True — here, goats with a calm level of 7 or above. filter hands back a filter object rather than a list, so wrapping it in list() collects the matching goats into a real list that can be printed or used more than once."
                   },
                   {
                     "code": "print(\"\\nCalmest goats (calm level >= 7):\")",
@@ -3044,7 +3044,7 @@
                   },
                   {
                     "code": "    print(f\"  {goat['name']} (calm level: {goat['calm_level']})\")",
-                    "text": "Inside an f-string that is already wrapped in double quotes, the dictionary keys have to use single quotes; mixing the same quote character would end the string early."
+                    "text": "Inside an f-string that is already wrapped in double quotes, the dictionary keys use single quotes so the two kinds of quote stay easy to tell apart; before Python 3.12, reusing the double quote there would end the string early."
                   }
                 ],
                 "run": "python3 filter_function.py"
@@ -3105,11 +3105,11 @@
                   },
                   {
                     "code": "total_eggs = reduce(lambda total, chicken: total + chicken[\"eggs_laid\"], chickens, 0)",
-                    "text": "The lambda takes two values rather than one: total is the running count collected so far, and chicken is the next dictionary in the list. There is no list() wrapped around the call because reduce combines everything down to a single number."
+                    "text": "The lambda takes two values rather than one: total is the running count collected so far, and chicken is the next dictionary in the list. There is no list() wrapped around the call because reduce combines everything down to a single number. The third argument, the 0 at the end, is where the count starts, because Mary has no eggs before she collects any."
                   },
                   {
                     "code": "muffins = total_eggs * 6",
-                    "text": "The third argument to reduce, the 0 at the end of the previous line, is where the count starts; because Mary has no eggs before collecting, the total lands in total_eggs and six muffins come out of each egg."
+                    "text": "Each egg makes 6 muffins, so multiplying the total number of eggs by 6 gives how many muffins Mary can bake."
                   }
                 ],
                 "run": "python3 reduce_function.py"
@@ -5534,7 +5534,7 @@
                   },
                   {
                     "code": "if __name__ == \"__main__\":",
-                    "text": "This guard means the tests run when you execute this file directly, but importing it elsewhere does not set them off."
+                    "text": "This guard would run the tests if you executed the file directly, but the ellipses stand for the setUp methods and earlier tests already in each test class, so this file as printed is a fragment rather than a program you can run. run_tests.py puts those parts back and runs the whole file."
                   }
                 ],
                 "run": "python3 run_tests.py"
