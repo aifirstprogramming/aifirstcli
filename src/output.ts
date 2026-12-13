@@ -144,11 +144,14 @@ export function bar(fraction: number, width = 20): string {
  * that changed wording every time would undercut the promise that the tool agrees
  * with the printed page, and the VS Code extension has no model to write one.
  */
-export function explanationBlock(explanation: {
-  summary: string;
-  lines: { code: string; text: string }[];
-  run?: string;
-}): string[] {
+export function explanationBlock(
+  explanation: {
+    summary: string;
+    lines: { code: string; text: string }[];
+    run?: string;
+  },
+  options: { ran?: boolean } = {},
+): string[] {
   const rows: string[] = [];
   rows.push(`  ${cyan("Explanation")}`);
   rows.push(`  ${explanation.summary}`);
@@ -163,7 +166,9 @@ export function explanationBlock(explanation: {
       rows.push(`      ${line.text}`);
     }
   }
-  if (explanation.run) {
+  // After a run the hint is noise at best, and some read as instructions for
+  // another tool (java-11-01: "Use the guided replay…", book run 7, java 10.13).
+  if (explanation.run && !options.ran) {
     rows.push("");
     rows.push(`  ${dim(`run with: ${explanation.run}`)}`);
   }
