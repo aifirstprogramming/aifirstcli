@@ -9,6 +9,7 @@ import { terminalBlocks } from "../src/learn/terminalRenderer";
 import { markdownCodeSpan } from "../src/markdownText";
 import { explanationMarkdown } from "../src/learn/native";
 import { concealBackslashEscapes, tuiHighlightClient } from "../src/tui/highlighting";
+import { transcriptMarkdown } from "../src/tui/streaming";
 import { MarkdownRenderable, RGBA, SyntaxStyle, type SimpleHighlight } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
 
@@ -84,7 +85,7 @@ const RAW = RGBA.fromHex("#f1c75b");
 const sameColor = (a: RGBA, b: RGBA) => [a.r - b.r, a.g - b.g, a.b - b.b].every((d) => Math.abs(d) < 0.01);
 
 /** Render Markdown the way the TUI transcript does and return the visible text plus the code-styled text. */
-async function renderTui(markdown: string): Promise<{ text: string; code: string }> {
+async function renderTui(markdown: string, until = "car[0] is"): Promise<{ text: string; code: string }> {
   const { renderer, renderOnce, captureCharFrame, captureSpans } = await createTestRenderer({ width: 200, height: 30 });
   const syntaxStyle = SyntaxStyle.fromStyles({ default: { fg: "#ffffff" }, "markup.raw": { fg: "#f1c75b" } });
   try {
@@ -102,7 +103,7 @@ async function renderTui(markdown: string): Promise<{ text: string; code: string
     for (let pass = 0; pass < 50; pass++) {
       await renderOnce();
       text = captureCharFrame();
-      if (text.includes("car[0] is") && !text.includes("\\")) break;
+      if (text.includes(until) && !text.includes("\\")) break;
       await Bun.sleep(20);
     }
     const code = captureSpans().lines
@@ -142,6 +143,22 @@ describe("explanation text as the learner sees it", () => {
       .flatMap((block) => block.fragments.map((fragment) => fragment.text))
       .join("");
     expect(colored).toContain("\x1b[33mcode[1]");
+  });
+
+  it("keeps underscores inside generated file names and identifiers in the TUI (book run 7, py R2.2)", async () => {
+    // The py-10-03 build-path note is plain text; the TUI's Markdown read
+    // "_2.json, levels/level_" as emphasis and showed "level2.json".
+    const note = "main.py differs from the book's py-10-02 version and level_editor.py, levels/level_1.json, "
+      + "levels/level_2.json, levels/level_3.json are missing, so this exercise will use its self-contained build path.";
+    const prose = "Name it snake_case_names or my_var_name, then call `do_this_now()` and see a_b_c.";
+    const { text } = await renderTui(transcriptMarkdown(`${note}\n\n${prose}`, 194), "a_b");
+    const flat = text.replace(/\s+/g, " ");
+    expect(flat).toContain("levels/level_1.json, levels/level_2.json, levels/level_3.json are missing");
+    expect(flat).toContain("Name it snake_case_names or my_var_name, then call do_this_now() and see a_b_c.");
+    expect(flat).not.toContain("\\");
+    // Code is left as written, and CommonMark readers see the same text.
+    expect(transcriptMarkdown("```python\nmy_var = 1\n```", 194)).toBe("```python\nmy_var = 1\n```");
+    expect(renderPlain(transcriptMarkdown(note, 194)).replace(/\s+/g, " ")).toContain("levels/level_2.json, levels/level_3.json");
   });
 
   it("renders the book-mode step literally in both renderers", async () => {

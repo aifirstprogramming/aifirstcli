@@ -6,6 +6,7 @@ import { markdownStreamBlocks, prewrapMarkdown, streamChunks, streamDelayMs } fr
 import { SyntaxStyle } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
 import { codePanel } from "../src/tui/session";
+import { codeRowBreaks } from "../src/tui/codeWrap";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
 const DRIVER = join(import.meta.dir, "fixtures", "native-tui-driver.py");
@@ -496,6 +497,51 @@ describe("code panel wrapping (book run 7, py 2.1, java 7.4)", () => {
     } finally {
       renderer.destroy();
       syntaxStyle.destroy();
+    }
+  });
+
+  test("never splits a backslash escape across rows, and copies a wrapped line as written (book run 7, py 2.1)", async () => {
+    // py-2-11: the panel broke between "\\" and "n", so the row ended in what reads as a line continuation.
+    const line = '    print(f"Giraffe Name: {name}\\nTop Speed: {top_speed_kmh}km/h\\nLifespan: {lifespan_years} years")';
+    for (let width = 8; width <= line.length; width++) {
+      for (const at of codeRowBreaks(line, width)) expect(line[at - 1], `width ${width}`).not.toBe("\\");
+    }
+    // An escaped backslash is a unit of its own: breaking after it is fine.
+    expect(codeRowBreaks("abcdefgh\\\\nopq", 10)).toEqual([10]);
+    expect(codeRowBreaks("short", 10)).toEqual([]);
+
+    const source = ['name = "Samantha"', line, "done = True"].join("\n");
+    for (const width of [50, 56, 62, 68, 74, 80, 86, 92, 98]) {
+      const { renderer, renderOnce, captureCharFrame, mockMouse } = await createTestRenderer({ width, height: 14, useMouse: true } as Parameters<typeof createTestRenderer>[0]);
+      const syntaxStyle = SyntaxStyle.fromStyles({ default: { fg: "#ffffff" } });
+      const palette = { border: "#888888", accent: "#ffffff", text: "#ffffff", muted: "#888888", selection: "#333333", selectionText: "#ffffff" };
+      try {
+        renderer.root.add(codePanel(renderer, { path: "giraffe.py", language: "python", source, palette, syntaxStyle }).panel);
+        let frame = "";
+        for (let pass = 0; pass < 10; pass++) {
+          await renderOnce();
+          frame = captureCharFrame();
+          await Bun.sleep(15);
+        }
+        const rows = frame.split("\n").filter((row) => row.trimStart().startsWith("│"));
+        const body = rows.map((row) => row.trim().slice(1, -1).trimEnd());
+        for (const row of body) expect(row, `width ${width}:\n${frame}`).not.toMatch(/[^\\]\\$/);
+        // Each code line is numbered once; its continuation rows have a blank gutter.
+        expect(body.filter((row) => /^\s+\d+\s/.test(row)).map((row) => row.trim().split(/\s+/)[0])).toEqual(["1", "2", "3"]);
+        expect(rows.length).toBeGreaterThan(3);
+        // A selection across the wrapped rows copies the line, not the added breaks.
+        const first = rows.findIndex((row) => row.includes("print("));
+        const top = frame.split("\n").indexOf(rows[first]!);
+        await mockMouse.drag(8, top, width - 4, top + rows.length - 3);
+        await renderOnce();
+        const copied = renderer.getSelection()?.getSelectedText() ?? "";
+        expect(copied.length).toBeGreaterThan(20);
+        expect(copied).not.toContain("\n");
+        expect(line).toContain(copied);
+      } finally {
+        renderer.destroy();
+        syntaxStyle.destroy();
+      }
     }
   });
 });

@@ -128,6 +128,34 @@ function splitCodeSpan(word: string, room: number, width: number): string[] {
 }
 
 /**
+ * Escape each `_` that sits between two letters or digits, outside code
+ * blocks and code spans. CommonMark never reads such an underscore as
+ * emphasis, but the TUI's Markdown renderer does: a generated note listing
+ * `levels/level_2.json, levels/level_3.json` showed "level2.json, level3.json"
+ * (book run 7, py R2.2). The escape changes nothing a CommonMark reader sees.
+ */
+function literalIntrawordUnderscores(markdown: string): string {
+  let fenced: string | undefined;
+  return markdown.split("\n").map((line) => {
+    const fence = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) {
+      if (!fenced) fenced = fence[1]![0]!.repeat(fence[1]!.length);
+      else if (line.trim().startsWith(fenced)) fenced = undefined;
+      return line;
+    }
+    if (fenced || !line.includes("_")) return line;
+    let out = "";
+    let last = 0;
+    const prose = (text: string) => text.replace(/(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}])/gu, "\\_");
+    for (const match of line.matchAll(CODE_SPANS)) {
+      out += prose(line.slice(last, match.index)) + match[0];
+      last = match.index! + match[0].length;
+    }
+    return out + prose(line.slice(last));
+  }).join("\n");
+}
+
+/**
  * Wrap prose lines of Markdown at spaces with hard line breaks, before the
  * TUI's own word wrap sees them. That wrap also breaks after `[` and `.`,
  * which split code such as `grades["Air"]` and `System.lineSeparator` across
@@ -184,4 +212,14 @@ export function prewrapMarkdown(markdown: string, width: number): string {
     if (row) rows.push(row);
     return prefix + rows.join(`  \n${indent}`);
   }).join("\n");
+}
+
+/**
+ * The Markdown the TUI transcript renders for `markdown` at `width`: prose
+ * prewrapped (a plan keeps its own layout inside the plan panel) and
+ * intraword underscores kept literal.
+ */
+export function transcriptMarkdown(markdown: string, width: number): string {
+  const isPlan = /^## Proposed plan\b/m.test(markdown);
+  return literalIntrawordUnderscores(isPlan ? markdown.replace(/^## Proposed plan\s*/m, "") : prewrapMarkdown(markdown, width));
 }

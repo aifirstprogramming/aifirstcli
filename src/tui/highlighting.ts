@@ -117,13 +117,19 @@ export function syntaxHighlights(content: string, filetype: string): SimpleHighl
  * two-character range whose second character is a newline is a hard line break.
  */
 export function concealBackslashEscapes(content: string, highlights: SimpleHighlight[]): SimpleHighlight[] {
+  const kept: SimpleHighlight[] = [];
   const concealed: SimpleHighlight[] = [];
-  for (const [start, end, group, meta] of highlights) {
-    if (group !== "string.escape" || end - start !== 2 || content[start] !== "\\") continue;
-    if (content[start + 1] === "\n" || content[start + 1] === "\r") continue;
+  for (const highlight of highlights) {
+    const [start, end, group, meta] = highlight;
+    if (group !== "string.escape" || end - start !== 2 || content[start] !== "\\" || content[start + 1] === "\n" || content[start + 1] === "\r") {
+      kept.push(highlight);
+      continue;
+    }
+    // The escaped character is prose: drawn in the escape colour, an escaped
+    // underscore in level\_2.json stood out in green (book run 7, py R2.2).
     concealed.push([start, start + 1, "conceal", { ...meta, conceal: "" }]);
   }
-  return concealed.length ? [...highlights, ...concealed] : highlights;
+  return concealed.length ? [...kept, ...concealed] : highlights;
 }
 
 /** CodeRenderable only needs highlightOnce; avoiding parser assets keeps binaries portable. */

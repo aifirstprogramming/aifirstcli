@@ -24,7 +24,8 @@ import {
 import { setOutputSink } from "../output";
 import type { ProcessInput } from "../process";
 import { unifiedPatch } from "../textdiff";
-import { markdownStreamBlocks, prewrapMarkdown, streamChunks, streamDelayMs } from "./streaming";
+import { markdownStreamBlocks, streamChunks, streamDelayMs, transcriptMarkdown } from "./streaming";
+import { WrappedCodeRenderable } from "./codeWrap";
 import { tuiHighlightClient } from "./highlighting";
 
 export interface TuiChoice {
@@ -85,8 +86,9 @@ export function fitPanelTitle(title: string, width: number): string {
  * own. A long line word-wraps inside the code column, so its continuation
  * rows keep the gutter and both borders (the giraffe's line 9, py 2.1; the
  * Glossary line, java 7.4). The numbers used to be part of the text, so a
- * wrapped row started at the left border, mid-word. Sized by the renderer
- * (height "auto") rather than a row count guessed here.
+ * wrapped row started at the left border, mid-word. The code wraps itself
+ * (WrappedCodeRenderable), so a `\n` escape stays on one row (py 2.1). Sized
+ * by the renderer (height "auto") rather than a row count guessed here.
  */
 export function codePanel(
   renderer: CliRenderer,
@@ -117,7 +119,7 @@ export function codePanel(
     marginY: 1,
     flexDirection: "column",
   });
-  const code = new CodeRenderable(renderer, {
+  const code = new WrappedCodeRenderable(renderer, {
     flexGrow: 1,
     flexShrink: 1,
     height: "auto",
@@ -713,7 +715,7 @@ export class LearnTuiSession {
     const isPlan = /^## Proposed plan\b/m.test(markdown);
     // Prose is wrapped at spaces here so the transcript never breaks inside a
     // code token; a plan keeps its own layout inside the plan panel.
-    const source = isPlan ? markdown.replace(/^## Proposed plan\s*/m, "") : prewrapMarkdown(markdown, this.renderer.width - 6);
+    const source = transcriptMarkdown(markdown, this.renderer.width - 6);
     const rate = options.noAnimation ? undefined : options.charsPerSecond;
     const animate = rate !== undefined && rate > 0;
     const panel = new BoxRenderable(this.renderer, {

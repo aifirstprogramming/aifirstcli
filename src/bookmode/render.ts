@@ -1,3 +1,4 @@
+import { notInBookNote } from "../content";
 import type { Example, Step } from "../content/types";
 import { type CompanionFile, exerciseCodeFiles, exerciseWrites, replayResponseFile, replayChangedFiles, responseFilePath } from "../exerciseFiles";
 import { escapeMarkdownText, markdownCodeSpan } from "../markdownText";
@@ -91,7 +92,9 @@ export function exerciseDocument(
     else blocks.push({ kind: "markdown", text });
   };
   const final = steps.at(-1)!;
-  markdown(`**${example.title}**  ·  ${steps.length === 1 ? final.id : example.id}\n${example.bookTitle} - ${example.chapterTitle}`);
+  // A step the tool adds is labelled here as in Browse and on its prompt
+  // screen (book run 7, java 6.2).
+  markdown(`**${example.title}**${notInBookNote(example)}  ·  ${steps.length === 1 ? final.id : example.id}\n${example.bookTitle} - ${example.chapterTitle}`);
 
   for (const step of steps) {
     const heading = steps.length > 1 ? `## Step ${step.index} of ${step.total}` : undefined;
