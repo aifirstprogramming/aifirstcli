@@ -126,6 +126,12 @@ export interface Replay {
     phases?: string[];
   };
   workflow?: PlanWorkflow;
+  /**
+   * Checks the self-contained build path runs after writing the final files;
+   * each must exit 0 and its output is not compared. Optional: packs before
+   * content v2.4.2 have none (book run 7, java R.4).
+   */
+  verification?: { commands: string[][] };
   source?: {
     kind: "showtail";
     reportSha256: string;

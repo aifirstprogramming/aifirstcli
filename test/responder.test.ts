@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { carriesToolResult, readerText, respond, shellTool } from "../src/bookmode/responder";
+import { carriesToolResult, readerText, replayStepForMode, respond, shellTool, staleReplayFiles } from "../src/bookmode/responder";
 import { resolveContent } from "../src/content";
-import type { ReplayStep } from "../src/content/types";
+import type { Content, ReplayStep } from "../src/content/types";
 import { emptyLog } from "../src/log/progress";
+import { executeReplayAsync } from "../src/replay/executor";
 import { seedScaffold } from "./helpers/scaffold";
 
 /**
@@ -801,5 +802,83 @@ describe("an edited file of a finished project (book run 7, py 9.20)", () => {
     }, content, log, { deferNativeCompletion: true, relaxCommandOutput: true });
     expect(reply.text).toContain("did not match the captured result");
     expect(reply.text).toContain("ImportError: cannot import name 'CAUGHT_TEXT_COLOR'");
+  });
+});
+
+describe("the self-contained build path (book run 7, java R.4)", () => {
+  const fixture = (verification?: { commands: string[][] }): ReplayStep => ({
+    id: "java-99-02",
+    exampleId: "java-99-02",
+    prompt: "Finish the project",
+    response: "",
+    language: "java",
+    scaffold: { files: [{ path: "src/App.java", content: "class App {}\n" }] },
+    replay: {
+      initialState: { fromExercise: "java-99-01" },
+      operations: [{ type: "write", path: "src/App.java", content: "class App {}\n" }],
+      events: [
+        { type: "text", text: "Trying a helper first." },
+        { type: "operation", operation: { type: "write", path: "./src/Helper.java", content: "class Helper {}\n" } },
+        { type: "operation", operation: { type: "write", path: "src/App.java", content: "class App {}\n" } },
+        { type: "operation", operation: { type: "command", command: ["bash", "-lc", "rm src/Helper.java"], expectedExitCode: 0 } },
+      ],
+      ...(verification ? { verification } : {}),
+    },
+  }) as unknown as ReplayStep;
+
+  it("keeps a pack without verification working, and only adds the removal it can derive", () => {
+    const step = fixture();
+    const replay = replayStepForMode(step, "standalone").replay!;
+    expect(replay.events).toBeUndefined();
+    expect(replay.operations.map((operation) => operation.type === "command" ? operation.command : operation.path)).toEqual([
+      "src/App.java",
+      ["bash", "-lc", 'rm -f "src/Helper.java"'],
+    ]);
+    expect(staleReplayFiles({ ...step, replay: { ...step.replay!, events: undefined } })).toEqual([]);
+    expect(replayStepForMode({ ...step, replay: { ...step.replay!, events: undefined } }, "standalone").replay!.operations)
+      .toEqual(step.replay!.operations);
+  });
+
+  it("removes the session's deleted files, keeps the reader's, then runs the verification", async () => {
+    const step = fixture({ commands: [[process.execPath, "-e", "require('fs').writeFileSync('verified', 'yes')"]] });
+    const replay = replayStepForMode(step, "standalone").replay!;
+    expect(replay.operations.at(-1)).toEqual({ type: "command", command: step.replay!.verification!.commands[0]!, expectedExitCode: 0 });
+    expect(replay.commentary).toEqual(["", "", "Running the tests on the finished project:"]);
+    // The captured path keeps its own transcript and runs no extra checks.
+    expect(replayStepForMode(step, "captured").replay).toBe(step.replay);
+
+    const workspace = mkdtempSync(join(tmpdir(), "aifirst-r4-"));
+    try {
+      writeFileSync(join(workspace, "Notes.java"), "class Notes {}\n");
+      mkdirSync(join(workspace, "src"));
+      writeFileSync(join(workspace, "src", "Helper.java"), "class Helper {}\n");
+      const result = await executeReplayAsync(replay, workspace);
+      expect(result.ok).toBe(true);
+      expect(existsSync(join(workspace, "src", "Helper.java"))).toBe(false);
+      expect(existsSync(join(workspace, "Notes.java"))).toBe(true);
+      expect(readFileSync(join(workspace, "verified"), "utf8")).toBe("yes");
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+
+  it("asks for the removal and the tests after java-12-04's last file", () => {
+    const original = content.steps.find((candidate) => candidate.id === "java-12-04") as ReplayStep;
+    expect(staleReplayFiles(original)).toEqual(["src/main/java/com/example/finance/Priority.java"]);
+    const verification = { commands: [["mvn", "-q", "clean", "test"]] };
+    const step = { ...original, replay: { ...original.replay!, verification } } as ReplayStep;
+    const withVerification = { ...content, steps: content.steps.map((candidate) => candidate.id === step.id ? step : candidate) } as Content;
+    const lastWrite = original.replay!.operations.length - 1;
+    const after = (index: number) => respond({
+      messages: [{ role: "user", content: [{ type: "tool_result", tool_use_id: `aifirst_replay_standalone_java-12-04_${index}`, content: "Wrote file\nexit code 0" }] }],
+      tools: NATIVE_TOOLS,
+    }, withVerification, log, { deferNativeCompletion: true, relaxCommandOutput: true });
+
+    const removal = after(lastWrite);
+    expect(removal.toolUse?.id).toBe(`aifirst_replay_standalone_java-12-04_${lastWrite + 1}`);
+    expect(removal.toolUse?.input.command).toContain('rm -f "src/main/java/com/example/finance/Priority.java"');
+    const tests = after(lastWrite + 1);
+    expect(tests.toolUse?.input.command).toBe("mvn -q clean test");
+    expect(tests.text).toContain("Running the tests on the finished project:");
   });
 });
