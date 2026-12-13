@@ -853,7 +853,7 @@ suite("built-in learning", () => {
     expect(stdout).not.toContain("Your program is ready");
     expect(stdout).not.toContain("Run the program");
     expect(stdout).not.toContain("Build and verification finished");
-    expect(readFileSync(mavenLog, "utf8").trim()).toBe("-B -Dstyle.color=never -q -DskipTests compile");
+    expect(readFileSync(mavenLog, "utf8").trim()).toBe("-B -ntp -Dstyle.color=never -q -DskipTests compile");
     const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
     expect(progress.exercises["java-6-01"].status).toBe("done");
   }, 35_000);
@@ -910,7 +910,7 @@ suite("built-in learning", () => {
     await proc.exited;
 
     expect(proc.exitCode, stderr).toBe(0);
-    expect(readFileSync(mavenLog, "utf8")).toContain("-B -Dstyle.color=never test");
+    expect(readFileSync(mavenLog, "utf8")).toContain("-B -ntp -Dstyle.color=never test");
     expect(stdout).toContain("Test results");
     expect(stdout).toContain("Running ThermostatTest");
     // The command the book would type is named once, without AI First's output flags (java r3 1.2).

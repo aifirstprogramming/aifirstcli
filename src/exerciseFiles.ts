@@ -20,14 +20,46 @@ function safe(path: string): boolean {
   return !posix.isAbsolute(path) && !path.split(/[\\/]+/).includes("..");
 }
 
+/** Trailing-newline differences are not a difference in the code. */
+function sameCode(a: string, b: string): boolean {
+  return a.replace(/\r\n/g, "\n").replace(/\n+$/, "") === b.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+}
+
+/**
+ * The scaffold file that is this step's own file, when its captured replay
+ * writes the response into the project: py-9-01's `main.py` (the same code),
+ * java-11-01's `src/main/java/com/example/finance/Transaction.java` (the file
+ * `scaffold.responseFile` names, with its package line). Running such a step
+ * wrote a second copy under a title-derived name at the workspace root, which
+ * the replay never writes: `save_the_duckling.py`, and a `Transaction.java`
+ * with no package (book run 7, py 8.15, java 10.13). Relative to the
+ * scaffold's root; undefined for every other step.
+ */
+export function scaffoldResponseFile(step: Step): { path: string; content: string } | undefined {
+  const scaffold = step.scaffold as LayoutScaffold | undefined;
+  if (!scaffold || scaffold.projectRoot) return undefined;
+  const replayed = new Set(replayChangedFiles(step));
+  if (replayed.size === 0) return undefined;
+  const inline = (scaffold.files ?? []).filter((file): file is typeof file & { content: string } =>
+    safe(file.path) && replayed.has(posix.normalize(file.path)) && typeof file.content === "string");
+  const named = scaffold.responseFile
+    ? inline.filter((file) => posix.basename(file.path) === scaffold.responseFile)
+    : [];
+  const match = named.length === 1 ? named[0] : inline.find((file) => sameCode(file.content, step.response));
+  return match ? { path: posix.normalize(match.path), content: match.content } : undefined;
+}
+
 /** The exercise's own file, relative to the book workspace. */
 export function responseFilePath(example: Example, step: Step): string {
-  return exercisePath(example, step);
+  const own = scaffoldResponseFile(step);
+  if (!own) return exercisePath(example, step);
+  const directory = projectDirectory(example, step);
+  return directory ? posix.join(directory, own.path) : own.path;
 }
 
 /** The directory scaffold paths are relative to, relative to the book workspace ("" for the root). */
 export function projectDirectory(example: Example, step: Step): string {
-  const path = responseFilePath(example, step);
+  const path = exercisePath(example, step);
   const scaffold = step.scaffold as LayoutScaffold | undefined;
   let directory = posix.dirname(path);
   if (scaffold?.projectRoot && scaffold.responsePath) {
@@ -62,6 +94,46 @@ export function exerciseWrites(example: Example, step: Step): string[] {
     .filter((file) => safe(file.path))
     .map((file) => directory ? posix.join(directory, file.path) : posix.normalize(file.path));
   return [...new Set([responseFilePath(example, step), ...scaffold])];
+}
+
+/**
+ * Every file `aifirst run` (and `next --run`) writes for this step: what
+ * exerciseWrites names, plus the scaffold files it writes without the
+ * replay, such as py-9-01's nine generated images (book run 7, py 8.15).
+ */
+export function runWrites(example: Example, step: Step): string[] {
+  const directory = projectDirectory(example, step);
+  const scaffold = (step.scaffold?.files ?? [])
+    .filter((file) => safe(file.path))
+    .map((file) => directory ? posix.join(directory, file.path) : posix.normalize(file.path));
+  return [...new Set([...exerciseWrites(example, step), ...scaffold])];
+}
+
+/**
+ * A list of files for one line of text: a directory holding four or more of
+ * them is named once with its count (`assets/ (9 files)`), and the list
+ * stops after `limit` entries with how many more there are.
+ */
+export function fileList(files: string[], limit = 6): string {
+  const parent = (file: string) => file.replace(/\\/g, "/").replace(/\/[^/]*$/, "");
+  const counts = new Map<string, number>();
+  for (const file of files) counts.set(parent(file), (counts.get(parent(file)) ?? 0) + 1);
+  // The directory most files share is the workspace or project root, never grouped.
+  const root = [...counts].sort((a, b) => a[0].length - b[0].length)[0]?.[0];
+  const entries: string[] = [];
+  const grouped = new Set<string>();
+  for (const file of files) {
+    const directory = parent(file);
+    const count = counts.get(directory) ?? 0;
+    if (directory !== root && count >= 4 && directory !== file) {
+      if (!grouped.has(directory)) entries.push(`${directory}/ (${count} files)`);
+      grouped.add(directory);
+    } else {
+      entries.push(file);
+    }
+  }
+  if (entries.length === 1) return entries[0]!;
+  return entries.slice(0, limit).join(", ") + (entries.length > limit ? `, and ${entries.length - limit} more` : "");
 }
 
 /** A companion source file shown beside the exercise's own code. */

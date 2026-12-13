@@ -159,6 +159,26 @@ function applies(question: PlanQuestion, answers: Record<string, string>): boole
   return Object.entries(question.when ?? {}).every(([id, option]) => answers[id] === option);
 }
 
+/** An option's label without its parenthetical: "Desktop GUI (JavaFx)" is "desktop gui". */
+function coreLabel(label: string): string {
+  return normalized(label.replace(/\([^)]*\)/g, " "));
+}
+
+/**
+ * The option the book's own answer asks for, if exactly one: the book answers
+ * PocketCFO's interface question "I want the Desktop GUI, …", and its readers
+ * pick "Desktop GUI (JavaFx)" from the list (book run 7, java 11.22).
+ */
+function bookDefaultOption(question: PlanQuestion): string | undefined {
+  if (!question.bookDefault) return undefined;
+  const text = ` ${normalized(question.bookDefault.text)} `;
+  const named = question.options.filter((option) => {
+    const core = coreLabel(option.label);
+    return core.includes(" ") && text.includes(` ${core} `);
+  });
+  return named.length === 1 ? named[0]!.id : undefined;
+}
+
 function selectedOption(question: PlanQuestion, answer: string): string | undefined {
   const wanted = normalized(answer);
   if (
@@ -167,7 +187,12 @@ function selectedOption(question: PlanQuestion, answer: string): string | undefi
   ) {
     return question.bookDefault.id;
   }
-  return question.options.find((option) => normalized(option.id) === wanted || normalized(option.label) === wanted)?.id;
+  const option = question.options.find((candidate) => normalized(candidate.id) === wanted || normalized(candidate.label) === wanted)?.id ??
+    question.options.find((candidate) => coreLabel(candidate.label) === wanted)?.id;
+  // The option the book's answer names is that answer: it continues on the
+  // captured path instead of asking for an LLM.
+  if (option && question.bookDefault && option === bookDefaultOption(question)) return question.bookDefault.id;
+  return option;
 }
 
 function suppliedAnswers(rawAnswer: string | Record<string, string>, questions: PlanQuestion[]): Record<string, string> {
@@ -317,7 +342,7 @@ function askFallback(
     "## This choice needs an LLM",
     "",
     question.bookDefault
-      ? `The book default is fixed in replay mode. **${choice}** cannot edit or replace it.`
+      ? `The book default is fixed in replay mode, and built-in learning cannot build **${choice}** in its place.`
       : `You selected **${choice}**. That changes the design beyond the deterministic paths stored in local learning.`,
     "The built-in learner cannot invent and verify new code because no model is running.",
   ].join("\n");

@@ -29,3 +29,37 @@ export function markdownCodeSpan(code: string): string {
   const pad = code.startsWith("`") || code.endsWith("`") ? " " : "";
   return `${fence}${pad}${code}${pad}${fence}`;
 }
+
+/** The longest quoted literal, or `{…}` group, kept on one line when it holds spaces. */
+const SHORT_QUOTE = 24;
+const SHORT_GROUP = 40;
+
+/**
+ * Indexes of the spaces in `chars` (a line split into characters) that a line must not
+ * break at: inside a closed `{…}` group such as an f-string placeholder, and
+ * inside a short quoted literal such as `" 25 "`. Wrapping broke there and
+ * left a dangling `{` or `"` at the end of a row (book run 7, py 2.2, java 4.1).
+ */
+export function unbreakableSpaces(chars: readonly string[]): Set<number> {
+  const kept = new Set<number>();
+  const protect = (from: number, to: number) => {
+    for (let inner = from + 1; inner < to; inner++) if (chars[inner] === " ") kept.add(inner);
+  };
+  const opens: number[] = [];
+  for (let index = 0; index < chars.length; index++) {
+    const char = chars[index]!;
+    if (char === "{") opens.push(index);
+    else if (char === "}" && opens.length > 0) {
+      const open = opens.pop()!;
+      if (opens.length === 0 && index - open - 1 <= SHORT_GROUP) protect(open, index);
+    } else if ((char === '"' || char === "'") && (index === 0 || /[\s([{=,:]/.test(chars[index - 1]!))) {
+      const close = chars.indexOf(char, index + 1);
+      const after = chars[close + 1];
+      if (close > index && close - index - 1 <= SHORT_QUOTE && (after === undefined || !/\w/.test(after))) {
+        protect(index, close);
+        index = close;
+      }
+    }
+  }
+  return kept;
+}

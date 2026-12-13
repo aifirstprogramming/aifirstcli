@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
 import { editedNeededFiles, prepareExerciseFiles, runTargetLabel } from "../src/commands/run";
+import { defaultExercisePath } from "../src/workspace";
+import { finalResponse } from "../src/exercises";
 import { GeneratedFileStore } from "../src/generatedFiles";
 import type { Step } from "../src/content/types";
 
@@ -112,8 +114,8 @@ describe("run", () => {
     );
 
     expect(result.code, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout).ran.commands).toEqual(["mvn -B -Dstyle.color=never javafx:run"]);
-    expect(readFileSync(log, "utf8").trim()).toBe("-B -Dstyle.color=never javafx:run");
+    expect(JSON.parse(result.stdout).ran.commands).toEqual(["mvn -B -ntp -Dstyle.color=never javafx:run"]);
+    expect(readFileSync(log, "utf8").trim()).toBe("-B -ntp -Dstyle.color=never javafx:run");
   });
 
   shellTest("compiles the Chapter 6 Thermostat class without trying to launch it", async () => {
@@ -135,7 +137,7 @@ describe("run", () => {
     expect(output.execution).toEqual({
       mode: "compile",
       ok: true,
-      commands: ["mvn -B -Dstyle.color=never -q -DskipTests compile"],
+      commands: ["mvn -B -ntp -Dstyle.color=never -q -DskipTests compile"],
     });
     expect(output.path).toEndWith("chapter-6-testing/src/main/java/Thermostat.java");
     expect(output.ran.stderr).not.toContain("Main method not found");
@@ -351,7 +353,7 @@ describe("run", () => {
     const env = failingMaven("[ERROR] COMPILATION ERROR :\n[INFO] BUILD FAILURE\n");
     const result = await aifirst(["run", "java-6-02", "--yes", "--format", "json"], env);
     expect(result.code).toBe(1);
-    expect(JSON.parse(result.stdout).ran.failedCommand).toBe("mvn -B -Dstyle.color=never -q -DskipTests compile");
+    expect(JSON.parse(result.stdout).ran.failedCommand).toBe("mvn -B -ntp -Dstyle.color=never -q -DskipTests compile");
   });
 
   shellTest("java-6-13's tests failing as the book shows is accepted and said to be expected", async () => {
@@ -803,4 +805,47 @@ describe("the run target label", () => {
     expect(runTargetLabel(step({ mode: "run" }), [["python3", "hello.py"]], "/w/hello.py")).toBeUndefined();
     expect(runTargetLabel(step({ mode: "run", entrypoint: "hello.py" }), [["python3", "hello.py"]], "/w/hello.py")).toBeUndefined();
   });
+});
+
+describe("project exercises write their response only inside the project (book run 7, java 10.13, B8/K1; py 8.15)", () => {
+  // Each step's response is one of its project's files; a prepare from a
+  // fresh workspace wrote a second copy at the workspace root (Transaction.java
+  // without its package, sample-transactions.csv, save_the_duckling.py, ...).
+  const cases: [string, string, string][] = [
+    ["py-9-01", "save_the_duckling.py", "main.py"],
+    ["py-10-01", "design_a_level_editor.py", "level_editor.py"],
+    ["java-11-01", "Transaction.java", "src/main/java/com/example/finance/Transaction.java"],
+    ["java-12-01", "pom.xml", "pom.xml"],
+    ["java-12-02", "sample-transactions.csv", "sample-data/sample-transactions.csv"],
+    ["java-12-03", "BudgetService.java", "src/main/java/com/example/finance/BudgetService.java"],
+    ["java-12-04", "Category.java", "src/main/java/com/example/finance/Category.java"],
+    ["java-12-05", "CategoryTrendService.java", "src/main/java/com/example/finance/CategoryTrendService.java"],
+    ["java-12-06", "ReallocationService.java", "src/main/java/com/example/finance/ReallocationService.java"],
+  ];
+  for (const [id, stray, own] of cases) {
+    it(`${id} writes ${own}, and no ${stray} at the workspace root`, () => {
+      const previous = { home: process.env.AIFIRST_HOME_OVERRIDE, state: process.env.AIFIRST_STATE_DIR };
+      process.env.AIFIRST_HOME_OVERRIDE = join(sandbox, "home");
+      process.env.AIFIRST_STATE_DIR = join(sandbox, "state");
+      try {
+        const { content } = resolveContent();
+        const example = content.examples.find((candidate) => candidate.id === id)!;
+        const step = finalResponse(example);
+        const workspace = join(sandbox, "home", "aifirst", example.bookTag);
+        const into = defaultExercisePath(content, example, step);
+        expect(into).toBe(join(workspace, own));
+        const prepared = prepareExerciseFiles(content, example, step, { into, generatedFiles: new GeneratedFileStore(join(sandbox, "state", "generated")) });
+        expect(prepared.cwd).toBe(workspace);
+        expect(prepared.wrote).toBe(true);
+        expect(prepared.scaffoldFiles).not.toContain(own);
+        if (stray !== own) expect(existsSync(join(workspace, stray))).toBe(false);
+        expect(existsSync(join(workspace, own))).toBe(true);
+      } finally {
+        if (previous.home === undefined) delete process.env.AIFIRST_HOME_OVERRIDE;
+        else process.env.AIFIRST_HOME_OVERRIDE = previous.home;
+        if (previous.state === undefined) delete process.env.AIFIRST_STATE_DIR;
+        else process.env.AIFIRST_STATE_DIR = previous.state;
+      }
+    });
+  }
 });

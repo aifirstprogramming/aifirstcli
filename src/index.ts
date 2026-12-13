@@ -115,6 +115,7 @@ export async function main(argv: string[]): Promise<number> {
     await handler(args);
     return process.exitCode ? Number(process.exitCode) : 0;
   } catch (e) {
+    if (isBrokenPipe(e)) quietExitOnBrokenPipe();
     reportError(e, safeFormat(args));
     return 1;
   }
@@ -165,12 +166,33 @@ function distance(a: string, b: string): number {
 //
 // Deliberately not top-level await so the entry point stays compatible with
 // Bun's compiled CommonJS output.
+/** A write to a pipe whose reader has gone, such as `aifirst progress | head`. */
+function isBrokenPipe(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException | undefined)?.code === "EPIPE";
+}
+
+/**
+ * Stop quietly when the reader of a pipe goes away: `aifirst progress | head`
+ * printed Bun's EPIPE stack trace after the first lines (book run 7, py 8.16,
+ * java 10.14). There is nobody left to read anything more.
+ */
+function quietExitOnBrokenPipe(): never {
+  process.exit(0);
+}
+
 if (import.meta.main) {
+  for (const stream of [process.stdout, process.stderr]) {
+    stream.on("error", (error) => {
+      if (isBrokenPipe(error)) quietExitOnBrokenPipe();
+      throw error;
+    });
+  }
   void main(process.argv.slice(2)).then(
     (code) => {
       process.exitCode = code;
     },
     (e) => {
+      if (isBrokenPipe(e)) quietExitOnBrokenPipe();
       reportError(e, "text");
       process.exitCode = 1;
     },

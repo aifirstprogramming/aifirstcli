@@ -15,7 +15,10 @@ export function isMaven(command: readonly string[]): boolean {
  * Make a Maven command's output readable to a learner.
  *
  * `-B` (batch mode) stops the download progress bars and `-Dstyle.color=never`
- * stops the ANSI colour codes that showed up as ` [0m [` fragments. In test mode
+ * stops the ANSI colour codes that showed up as ` [0m [` fragments. `-ntp`
+ * (no transfer progress) drops the "Downloading/Downloaded" line for every
+ * artifact, about 380 of them on a first JavaFX run, while errors still print
+ * (book run 7, java 10.13). In test mode
  * `-q` is dropped: quiet Maven prints nothing when tests pass, so the learner saw
  * no test names and no "Tests run:" counts, which are the point of the chapter.
  */
@@ -26,6 +29,7 @@ export function mavenCommand(command: string[], mode: ExecutionMode): string[] {
   const rest = command.slice(1).filter((argument) => !loud || (argument !== "-q" && argument !== "--quiet"));
   const flags = [
     ...(rest.includes("-B") || rest.includes("--batch-mode") ? [] : ["-B"]),
+    ...(rest.includes("-ntp") || rest.includes("--no-transfer-progress") ? [] : ["-ntp"]),
     ...(rest.some((argument) => argument.startsWith("-Dstyle.color=")) ? [] : ["-Dstyle.color=never"]),
   ];
   return [command[0]!, ...flags, ...rest];

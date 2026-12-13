@@ -8,20 +8,26 @@ import { failedOnlyAssertions, javaUtf8Command, mavenCommand, mavenTestSummary, 
 
 describe("Maven output for learners", () => {
   test("runs tests in batch mode without colour, and not quietly", () => {
-    expect(mavenCommand(["mvn", "-q", "test"], "test")).toEqual(["mvn", "-B", "-Dstyle.color=never", "test"]);
+    expect(mavenCommand(["mvn", "-q", "test"], "test")).toEqual(["mvn", "-B", "-ntp", "-Dstyle.color=never", "test"]);
     expect(mavenCommand(["mvn", "-q", "-DskipTests", "compile"], "compile"))
-      .toEqual(["mvn", "-B", "-Dstyle.color=never", "-q", "-DskipTests", "compile"]);
-    expect(mavenCommand(["mvn", "-B", "-Dstyle.color=never", "test"], "test")).toEqual(["mvn", "-B", "-Dstyle.color=never", "test"]);
+      .toEqual(["mvn", "-B", "-ntp", "-Dstyle.color=never", "-q", "-DskipTests", "compile"]);
+    expect(mavenCommand(["mvn", "-B", "-ntp", "-Dstyle.color=never", "test"], "test")).toEqual(["mvn", "-B", "-ntp", "-Dstyle.color=never", "test"]);
     expect(mavenCommand(["java", "-q"], "test")).toEqual(["java", "-q"]);
+  });
+
+  test("hides per-artifact download lines, and the flag from the command a reader sees (book run 7, java 10.13)", () => {
+    expect(mavenCommand(["mvn", "javafx:run"], "run")).toContain("-ntp");
+    expect(mavenCommand(["mvn", "--no-transfer-progress", "javafx:run"], "run")).not.toContain("-ntp");
+    expect(readableCommand(mavenCommand(["mvn", "javafx:run"], "run"))).toBe("mvn javafx:run");
   });
 
   test("a project build that runs the tests is loud too, whatever its mode (K19)", () => {
     // PocketCFO's replay runs `mvn -q clean test` as a build.
-    expect(mavenCommand(["mvn", "-q", "clean", "test"], "build")).toEqual(["mvn", "-B", "-Dstyle.color=never", "clean", "test"]);
-    expect(mavenCommand(["mvn", "-q", "package"], "run")).toEqual(["mvn", "-B", "-Dstyle.color=never", "package"]);
+    expect(mavenCommand(["mvn", "-q", "clean", "test"], "build")).toEqual(["mvn", "-B", "-ntp", "-Dstyle.color=never", "clean", "test"]);
+    expect(mavenCommand(["mvn", "-q", "package"], "run")).toEqual(["mvn", "-B", "-ntp", "-Dstyle.color=never", "package"]);
     expect(mavenCommand(["mvn", "-q", "-DskipTests", "package"], "build"))
-      .toEqual(["mvn", "-B", "-Dstyle.color=never", "-q", "-DskipTests", "package"]);
-    expect(mavenCommand(["mvn", "-q", "javafx:run"], "build")).toEqual(["mvn", "-B", "-Dstyle.color=never", "-q", "javafx:run"]);
+      .toEqual(["mvn", "-B", "-ntp", "-Dstyle.color=never", "-q", "-DskipTests", "package"]);
+    expect(mavenCommand(["mvn", "-q", "javafx:run"], "build")).toEqual(["mvn", "-B", "-ntp", "-Dstyle.color=never", "-q", "javafx:run"]);
     expect(runsMavenTests(["mvn", "verify", "-Dmaven.test.skip=true"])).toBe(false);
     expect(runsMavenTests(["python3", "test"])).toBe(false);
   });

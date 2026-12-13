@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveContent } from "../src/content";
+import { inBook, resolveContent } from "../src/content";
 import { chapterLabel, exerciseLabel, launchTarget, learnChapters, lookupExercise, shorthandHint, shorthandResolution } from "../src/learn/menu";
 import { alternateRunTargets } from "../src/learn/native";
 import type { ReplayStep } from "../src/content/types";
@@ -147,5 +147,53 @@ describe("C.N shorthand names the exercise it opened (py 7.5)", () => {
     const example = content.examples.find((candidate) => candidate.id === "py-7-12")!;
     expect(shorthandResolution("7.13", example)).toBe(`7.13 is exercise 13 of chapter 7 in book order: py-7-12 ${example.title}`);
     expect(shorthandResolution("py-7-12", example)).toBeUndefined();
+  });
+});
+
+describe("steps the book does not print (book run 7, java 6.2)", () => {
+  const java = content.books.find((book) => book.tag === "java")!;
+  const javaScope = { kind: "book" as const, book: java };
+  const chapter6 = java.sections.flatMap((section) => section.chapters).find((chapter) => chapter.number === 6)!;
+  const trafficLight = content.examples.find((example) => example.id === "java-6-16")!;
+
+  test("are marked in lists", () => {
+    expect(inBook(trafficLight)).toBe(false);
+    expect(exerciseLabel(trafficLight, { version: 1, exercises: {} } as unknown as ProgressLog)).toContain("Traffic light class (not in the book)");
+    const book = content.examples.find((example) => example.id === "java-6-11")!;
+    expect(exerciseLabel(book, { version: 1, exercises: {} } as unknown as ProgressLog)).not.toContain("not in the book");
+  });
+
+  test("are skipped by C.N, so 6.12 is the 12th book prompt of chapter 6", () => {
+    const bookOrder = chapter6.examples.filter((example) => example.id !== "java-6-16");
+    expect(bookOrder.length).toBe(chapter6.examples.length - 1);
+    bookOrder.forEach((example, index) => {
+      expect(lookupExercise(`6.${index + 1}`, content, javaScope)).toMatchObject({ kind: "exercise", example: { id: example.id } });
+    });
+    expect(lookupExercise("6.11", content, javaScope)).toMatchObject({ example: { id: "java-6-11" } });
+    expect(lookupExercise("6.12", content, javaScope)).toMatchObject({ example: { id: "java-6-12" } });
+    expect(lookupExercise(`6.${bookOrder.length + 1}`, content, javaScope)).toEqual({ kind: "none" });
+    // Its id still opens it.
+    expect(lookupExercise("java-6-16", content, javaScope)).toMatchObject({ example: { id: "java-6-16" } });
+  });
+
+  test("leave every other chapter's C.N as it was", () => {
+    for (const book of content.books) {
+      const scope = { kind: "book" as const, book };
+      for (const chapter of book.sections.flatMap((section) => section.chapters)) {
+        if (chapter.examples.every(inBook)) {
+          chapter.examples.forEach((example, index) => {
+            expect(lookupExercise(`${chapter.number}.${index + 1}`, content, scope)).toMatchObject({ example: { id: example.id } });
+          });
+        }
+      }
+    }
+    // py-7-14 (no book prompt, after Listing 7-17) is the last of chapter 7,
+    // so 7.1 to 7.13 are unchanged; 7.14 no longer names it.
+    expect(content.examples.filter((example) => !inBook(example)).map((example) => example.id).sort()).toEqual(["java-6-16", "py-7-14"]);
+    const chapter7 = python.sections.flatMap((section) => section.chapters).find((chapter) => chapter.number === 7)!;
+    expect(chapter7.examples.at(-1)!.id).toBe("py-7-14");
+    chapter7.examples.slice(0, -1).forEach((example, index) => {
+      expect(lookupExercise(`7.${index + 1}`, content, pythonScope)).toMatchObject({ example: { id: example.id } });
+    });
   });
 });

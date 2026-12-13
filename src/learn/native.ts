@@ -483,6 +483,8 @@ async function browseExercise(
           cursor,
         );
     reopen = undefined;
+    // An empty chapter's header is for this list only (book run 7, py 8.12).
+    currentTuiSession()?.clearTransient();
     // Esc (or Ctrl+C) goes back to the learning menu instead of redrawing the list.
     if (!picked) {
       consumePromptInterrupt();
@@ -500,10 +502,15 @@ async function browseExercise(
       .find((candidate) => String(candidate.view.number) === picked.key);
     if (!chapter) continue;
     if (chapter.view.examples.length === 0) {
-      out();
-      out(`  ${bold(chapter.view.title)}`);
-      if (chapter.view.goal) for (const line of indentedLines(chapter.view.goal)) out(line);
-      out(dim("  No exercises in this chapter."));
+      const lines = [
+        "",
+        `  ${bold(chapter.view.title)}`,
+        ...(chapter.view.goal ? indentedLines(chapter.view.goal) : []),
+        dim("  No exercises in this chapter."),
+      ];
+      const tui = currentTuiSession();
+      if (tui) tui.showTransient(lines.join("\n"));
+      else for (const line of lines) out(line);
       continue;
     }
 
