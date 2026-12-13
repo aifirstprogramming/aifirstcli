@@ -142,6 +142,28 @@ describe("model-free planning workflow", () => {
     expect(approval.toolUse?.input).toEqual(expect.objectContaining({ questions: expect.any(Array) }));
   });
 
+  test("takes Desktop GUI (JavaFx), the option the book's answer names, as the book default (book run 7, java 11.22)", () => {
+    for (const choice of ["Desktop GUI (JavaFx)", "desktop gui (JavaFX)", "Desktop GUI", "desktop_gui_javafx"]) {
+      const planning = state();
+      beginPlanning(pocketCfo, planning, TOOLS);
+      const approval = reply(continuePlanning(pocketCfo, planning, TOOLS, {
+        interface: choice,
+        data_storage: "Use book default",
+        budget_cycle: "Calendar month",
+        scope: "MVP first (Recommended)",
+      }));
+      expect(approval.text).not.toContain("needs an LLM");
+      expect(planning.answers).toEqual(pocketCfo.replay!.workflow!.canonicalAnswers);
+      expect(approval.text).toContain("## Proposed plan");
+    }
+    // Another option still needs an LLM.
+    const planning = state();
+    beginPlanning(pocketCfo, planning, TOOLS);
+    const fallback = reply(continuePlanning(pocketCfo, planning, TOOLS, "Console CLI (matches book chapters)"));
+    expect(fallback.text).toContain("This choice needs an LLM");
+    expect(fallback.text).not.toContain("cannot edit or replace");
+  });
+
   test("prints the full book default in the text-only picker fallback", () => {
     const result = reply(beginPlanning(pocketCfo, state(), []));
     expect(result.text).toContain("[BOOK DEFAULT] Use book default");

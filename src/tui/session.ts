@@ -5,6 +5,7 @@ import {
   DiffRenderable,
   InputRenderable,
   InputRenderableEvents,
+  LineNumberRenderable,
   MarkdownRenderable,
   ScrollBoxRenderable,
   SelectRenderable,
@@ -54,12 +55,6 @@ export function tuiChoiceDetail(choice: TuiChoice | undefined): string {
  * an ellipsis instead.
  */
 /** How many rows a line takes when word-wrapped to `width` columns. */
-/** Rows a code listing takes when each line wraps at `width` characters. */
-export function codeRows(lines: string[], width: number): number {
-  const columns = Math.max(10, width);
-  return lines.reduce((total, line) => total + Math.max(1, Math.ceil(Array.from(line).length / columns)), 0);
-}
-
 export function wrappedRows(line: string, width: number): number {
   const columns = Math.max(10, width);
   let rows = 1;
@@ -83,6 +78,99 @@ export function fitPanelTitle(title: string, width: number): string {
   const text = Array.from(stripAnsi(title).replace(/\s+/g, " ").trim());
   const room = Math.max(1, width - 6);
   return ` ${text.length > room ? `${text.slice(0, Math.max(1, room - 1)).join("").trimEnd()}…` : text.join("")} `;
+}
+
+/**
+ * The Code panel: a bordered listing with line numbers in a gutter of their
+ * own. A long line word-wraps inside the code column, so its continuation
+ * rows keep the gutter and both borders (the giraffe's line 9, py 2.1; the
+ * Glossary line, java 7.4). The numbers used to be part of the text, so a
+ * wrapped row started at the left border, mid-word. Sized by the renderer
+ * (height "auto") rather than a row count guessed here.
+ */
+export function codePanel(
+  renderer: CliRenderer,
+  options: {
+    path?: string;
+    language: string;
+    source: string;
+    previewLines?: number;
+    /** Said beside the path: "from py-6-06", "not in the book, used to run it". */
+    note?: string;
+    palette: Record<string, string>;
+    syntaxStyle: SyntaxStyle;
+    onExpanded?: () => void;
+  },
+): { panel: BoxRenderable; expand?: () => void } {
+  const { palette } = options;
+  const previewLines = options.previewLines ?? 40;
+  const lines = options.source.replace(/\n+$/, "").split("\n");
+  const collapsed = lines.length > previewLines;
+  const panel = new BoxRenderable(renderer, {
+    width: "100%",
+    height: "auto",
+    flexShrink: 0,
+    border: true,
+    borderColor: palette.border,
+    title: ` Code${options.path ? ` • ${options.path}` : ""}${options.note ? ` (${options.note})` : ""} `,
+    titleColor: palette.accent,
+    marginY: 1,
+    flexDirection: "column",
+  });
+  const code = new CodeRenderable(renderer, {
+    flexGrow: 1,
+    flexShrink: 1,
+    height: "auto",
+    content: (collapsed ? lines.slice(0, previewLines) : lines).join("\n"),
+    filetype: options.language,
+    syntaxStyle: options.syntaxStyle,
+    treeSitterClient: tuiHighlightClient,
+    wrapMode: "word",
+    fg: palette.text,
+    selectionBg: palette.selection,
+    selectionFg: palette.selectionText,
+  });
+  const numbered = new LineNumberRenderable(renderer, {
+    target: code,
+    width: "100%",
+    height: "auto",
+    flexShrink: 0,
+    minWidth: 5,
+    paddingRight: 2,
+    fg: palette.muted,
+  });
+  // A fully collapsed panel (previewLines 0) shows only its title and footer.
+  if (collapsed && previewLines === 0) numbered.visible = false;
+  panel.add(numbered);
+  if (!collapsed) return { panel };
+  const remaining = lines.length - previewLines;
+  const footer = new TextRenderable(renderer, {
+    width: "100%",
+    height: 1,
+    flexShrink: 0,
+    content: previewLines === 0
+      ? `${remaining} line${remaining === 1 ? "" : "s"} — click to show`
+      : `… ${remaining} more lines — press e or click to expand`,
+    fg: palette.accent,
+    attributes: 1,
+    onMouseDown: (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      expand();
+    },
+  });
+  const all = lines.join("\n");
+  const expand = () => {
+    if (code.content === all) return;
+    code.content = all;
+    numbered.visible = true;
+    footer.content = `Showing all ${lines.length} lines`;
+    footer.fg = palette.muted;
+    options.onExpanded?.();
+    renderer.requestRender();
+  };
+  panel.add(footer);
+  return { panel, expand };
 }
 
 export interface TuiChoiceLayout {
@@ -162,6 +250,7 @@ export class LearnTuiSession {
   private postExitMessage = "";
   private interactionActive = false;
   private expandLatest: (() => void) | undefined;
+  private transient: TextRenderable | undefined;
 
   static async create(title = "AI First"): Promise<LearnTuiSession> {
     const session = new LearnTuiSession();
@@ -354,6 +443,35 @@ export class LearnTuiSession {
     this.renderer.requestRender();
   }
 
+  /**
+   * A short status block that belongs to the current menu only, such as an
+   * empty chapter's header in Browse. The next one replaces it, and
+   * clearTransient removes it, so it does not stay above the exercise opened
+   * next (book run 7, py 8.12).
+   */
+  showTransient(text: string): void {
+    this.clearTransient();
+    this.lastText = undefined;
+    this.lastTextValue = "";
+    this.transient = new TextRenderable(this.renderer, {
+      width: "100%",
+      height: "auto",
+      flexShrink: 0,
+      content: stripAnsi(text),
+      fg: this.palette.text,
+    });
+    this.transcript.add(this.transient);
+    this.renderer.requestRender();
+  }
+
+  clearTransient(): void {
+    if (!this.transient) return;
+    this.transcript.remove(this.transient);
+    this.transient.destroyRecursively();
+    this.transient = undefined;
+    this.renderer.requestRender();
+  }
+
   clearTranscript(): void {
     for (const child of this.transcript.getChildren()) child.destroyRecursively();
     this.lastText = undefined;
@@ -538,72 +656,21 @@ export class LearnTuiSession {
   appendCode(path: string | undefined, language: string, source: string, previewLines = 40, note?: string): void {
     this.lastText = undefined;
     this.lastTextValue = "";
-    const lines = source.replace(/\n+$/, "").split("\n");
-    const collapsed = lines.length > previewLines;
-    // Long lines wrap inside the panel rather than run past its right border
-    // (the giraffe's line 9, py 2.10); the panel is sized for the wrapped rows.
-    const rowsFor = (values: string[]) => codeRows(values.map((line, index) => `${String(index + 1).padStart(4)}  ${line}`), this.renderer.width - 4);
-    const visibleRows = rowsFor(collapsed ? lines.slice(0, previewLines) : lines);
-    const panel = new BoxRenderable(this.renderer, {
-      width: "100%",
-      height: visibleRows + (collapsed ? 4 : 3),
-      flexShrink: 0,
-      border: true,
-      borderColor: this.palette.border,
-      title: ` Code${path ? ` • ${path}` : ""}${note ? ` (${note})` : ""} `,
-      titleColor: this.palette.accent,
-      marginY: 1,
-      flexDirection: "column",
-    });
-    const visible = collapsed ? lines.slice(0, previewLines) : lines;
-    const numbered = (values: string[]) => values.map((line, index) => `${String(index + 1).padStart(4)}  ${line}`).join("\n");
-    const code = new CodeRenderable(this.renderer, {
-      width: "100%",
-      height: visibleRows,
-      flexShrink: 0,
-      content: numbered(visible),
-      filetype: language,
+    const { panel, expand } = codePanel(this.renderer, {
+      path,
+      language,
+      source,
+      previewLines,
+      note,
+      palette: this.palette,
       syntaxStyle: this.syntaxStyle,
-      treeSitterClient: tuiHighlightClient,
-      wrapMode: "char",
-      fg: this.palette.text,
-      selectionBg: this.palette.selection,
-      selectionFg: this.palette.selectionText,
-    });
-    panel.add(code);
-    if (collapsed) {
-      const remaining = lines.length - previewLines;
-      const footer = new TextRenderable(this.renderer, {
-        width: "100%",
-        height: 1,
-        flexShrink: 0,
-        content: previewLines === 0
-          ? `${remaining} line${remaining === 1 ? "" : "s"} — click to show`
-          : `… ${remaining} more lines — press e or click to expand`,
-        fg: this.palette.accent,
-        attributes: 1,
-        onMouseDown: (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          expand();
-        },
-      });
-      const expand = () => {
-        if (code.content === numbered(lines)) return;
-        code.content = numbered(lines);
-        const rows = rowsFor(lines);
-        code.height = rows;
-        panel.height = rows + 4;
-        footer.content = `Showing all ${lines.length} lines`;
-        footer.fg = this.palette.muted;
+      onExpanded: () => {
         if (this.expandLatest === expand) this.expandLatest = undefined;
-        this.renderer.requestRender();
-      };
-      panel.add(footer);
-      // A collapsed panel (an earlier exercise's file, a run helper) opens
-      // by click only, so e still opens the book code shown above it.
-      if (previewLines > 0) this.expandLatest = expand;
-    }
+      },
+    });
+    // A collapsed panel (an earlier exercise's file, a run helper) opens
+    // by click only, so e still opens the book code shown above it.
+    if (expand && previewLines > 0) this.expandLatest = expand;
     this.transcript.add(panel);
     this.renderer.requestRender();
   }
@@ -1340,6 +1407,13 @@ export class LearnTuiSession {
       if (!receivedOutput && !displayed && !controller.signal.aborted) {
         displayed = "Program completed with no console output.";
         renderOutput();
+      }
+      // Stopped before it printed anything: the box would keep saying
+      // "Waiting for output..." above "Program stopped by the learner"
+      // (book run 7, java 7.3), so it goes.
+      if (!displayed && controller.signal.aborted) {
+        this.transcript.remove(outputPanel);
+        outputPanel.destroyRecursively();
       }
       // Give the final output chunk one frame before the next learner screen is built.
       await Bun.sleep(40);

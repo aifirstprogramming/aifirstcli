@@ -14,7 +14,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -408,4 +408,78 @@ describe("next bare-mode: scaffold entrypoints", () => {
     expect(protectedNext.code).toBe(1);
     expect(readFileSync(target, "utf8")).toBe("# learner change\n");
   });
+});
+
+describe("next and next --run for a project exercise (book run 7, py 8.14, 8.15, java 10.13)", () => {
+  const shellIt = process.platform === "win32" ? it.skip : it;
+
+  it("names py-9-01's own file main.py, not a title-derived copy, and every file it writes", async () => {
+    await aifirst(["book", "py"]);
+    await aifirst(["at", "py-9-01"]);
+    const out = JSON.parse((await aifirst(["next", "--format", "json"])).stdout);
+    expect(out.exerciseId).toBe("py-9-01");
+    expect(out.path.endsWith(join("py", "main.py"))).toBe(true);
+    expect(out.files.some((file: string) => file.endsWith("save_the_duckling.py"))).toBe(false);
+    expect(out.files.filter((file: string) => /assets[\\/].+\.png$/.test(file)).length).toBe(9);
+    const text = (await aifirst(["next"])).stdout;
+    expect(text).toContain("Code (main.py)");
+    expect(text).toContain("assets/ (9 files)");
+    expect(text).not.toContain("save_the_duckling.py");
+  });
+
+  shellIt("writes java-11-01's Transaction.java only into the project, and says what it wrote and that a window opens before running", async () => {
+    const bin = join(sandbox, "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "mvn"), "#!/bin/sh\necho \"mvn $*\"\n");
+    chmodSync(join(bin, "mvn"), 0o755);
+    const env = { PATH: `${bin}:${process.env.PATH ?? ""}` };
+    await aifirst(["book", "java"]);
+    await aifirst(["at", "java-11-01"]);
+
+    const r = await aifirst(["next", "--run", "--yes", "--no-timeout"], env);
+    expect(r.code, r.stderr).toBe(0);
+    const java = join(sandbox, "home", "aifirst", "java");
+    expect(existsSync(join(java, "Transaction.java"))).toBe(false);
+    const own = join(java, "src", "main", "java", "com", "example", "finance", "Transaction.java");
+    expect(readFileSync(own, "utf8")).toStartWith("package com.example.finance;");
+
+    const wrote = r.stdout.indexOf("Wrote ");
+    const window = r.stdout.indexOf("Opening the program window… close it to finish.");
+    const code = r.stdout.indexOf("Code (src/main/java/com/example/finance/Transaction.java)");
+    expect(wrote).toBeGreaterThan(-1);
+    expect(window).toBeGreaterThan(wrote);
+    expect(code).toBeGreaterThan(window);
+    expect(r.stdout).toContain("pom.xml");
+    expect(r.stdout).toContain("src/main/java/com/example/finance/ (");
+    expect(r.stdout).toContain("mvn -B -ntp -Dstyle.color=never javafx:run");
+    expect(r.stdout).not.toContain("run with:");
+    expect(r.stdout).toContain("recorded java-11-01 as done");
+  });
+});
+
+describe("output piped into a reader that stops early (book run 7, py 8.16, java 10.14)", () => {
+  const shellIt = process.platform === "win32" ? it.skip : it;
+
+  for (const command of ["progress", "next", "help"]) {
+    shellIt(`aifirst ${command} | head -1 exits quietly`, async () => {
+      await aifirst(["book", "py"]);
+      const proc = Bun.spawn(["sh", "-c", `"$BUN" run "$ENTRY" ${command} | head -1`], {
+        cwd: sandbox,
+        env: {
+          ...process.env,
+          BUN: process.execPath,
+          ENTRY,
+          AIFIRST_STATE_DIR: join(sandbox, "state"),
+          AIFIRST_HOME_OVERRIDE: join(sandbox, "home"),
+          NO_COLOR: "1",
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      const stderr = await new Response(proc.stderr).text();
+      await proc.exited;
+      expect(stderr).not.toContain("EPIPE");
+      expect(stderr).toBe("");
+    });
+  }
 });

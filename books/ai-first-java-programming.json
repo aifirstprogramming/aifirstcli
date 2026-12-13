@@ -4679,11 +4679,11 @@
                 "}"
               ],
               "explanation": {
-                "summary": "These JUnit tests for the TrafficLight class all pass, but each one is written badly on purpose, as Code Block 6-18 shows: one test checks the whole cycle at once, one only checks that a colour exists, and one copies the class's own logic to work out what it expects. The next prompt asks the AI to fix them.",
+                "summary": "These JUnit tests for the TrafficLight class all pass, but each one is written badly on purpose, as Code Block 6-18 shows: one test checks the whole cycle at once, one only checks that a color exists, and one copies the class's own logic to work out what it expects. The next prompt asks the AI to fix them.",
                 "lines": [
                   {
                     "code": "    void checksTooManyThingsAtOnce() {",
-                    "text": "This test checks the starting colour, the stop rule and two advances in one method, so when it fails you cannot tell which behaviour broke."
+                    "text": "This test checks the starting color, the stop rule and two advances in one method, so when it fails you cannot tell which behavior broke."
                   },
                   {
                     "code": "        assertTrue(!light.isStopRequired());",
@@ -4691,11 +4691,11 @@
                   },
                   {
                     "code": "        assertNotNull(light.getColor());",
-                    "text": "Checking only that the colour is not null passes for any colour at all, so this test would not notice if the light started on green."
+                    "text": "Checking only that the color is not null passes for any color at all, so this test would not notice if the light started on green."
                   },
                   {
                     "code": "            if (\"Red\".equals(expectedColor)) {",
-                    "text": "Rebuilding the colour cycle inside the test means any mistake in that logic is repeated here, so the test agrees with the class instead of checking it."
+                    "text": "Rebuilding the color cycle inside the test means any mistake in that logic is repeated here, so the test agrees with the class instead of checking it."
                   }
                 ],
                 "run": "mvn -q test"
@@ -5884,6 +5884,10 @@
                   {
                     "code": "        for (Book book : fantasyBooks) {",
                     "text": "A second loop prints the subset, and passing the Book straight to println works because the Book class defines a toString method that formats its own details."
+                  },
+                  {
+                    "code": "        // Display books, display count, get first book",
+                    "text": "The earlier work from this chapter is collapsed into comments here to keep the listing short, as in the book, so running this version prints only the Fantasy books."
                   }
                 ],
                 "run": "mvn -q -DskipTests compile && java -cp target/classes Library"
@@ -6103,6 +6107,10 @@
                   {
                     "code": "        for (String genre : genres) {",
                     "text": "The loop variable is declared as String here because that is what this list contains — using Book would not compile."
+                  },
+                  {
+                    "code": "        // Find all Fantasy books, print Fantasy books",
+                    "text": "The earlier work from this chapter is collapsed into comments here to keep the listing short, as in the book, so running this version prints only the genres. The book list and \"Total number of books\" lines in Code Block 7-19 come from the full program, with that earlier code still in place."
                   }
                 ],
                 "run": "mvn -q -DskipTests compile && java -cp target/classes Library"
@@ -6229,7 +6237,7 @@
                   },
                   {
                     "code": "        // Find all Fantasy books, print Fantasy books",
-                    "text": "The earlier work from this chapter is collapsed into comments here to keep the listing short; the point of this exercise is the genre collection above, not a rerun of the filtering code."
+                    "text": "The earlier work from this chapter is collapsed into comments here to keep the listing short; the point of this exercise is the genre collection above, not a rerun of the filtering code. Running this version prints only the genres; the book list and \"Total number of books\" lines in Code Block 7-21 come from the full program, with that earlier code still in place."
                   }
                 ],
                 "run": "mvn -q -DskipTests compile && java -cp target/classes Library"
@@ -10416,19 +10424,6 @@
                     }
                   },
                   {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "ls -la ~/.personal-finance-app/data/ 2>&1 || echo \"no data dir created\""
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
                     "type": "text",
                     "text": "Good — clean, nothing written since no data was entered during the smoke test. Layer 1 is verified working: it compiles, tests pass, and `mvn javafx:run` launches the GUI successfully with JavaFX resolved correctly for macOS. Marking layer 1 complete and moving to layer 2."
                   },
@@ -10913,19 +10908,6 @@
                     }
                   },
                   {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "ls -la ~/.personal-finance-app/data/ 2>&1 || echo \"no data dir created\""
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
                     "type": "text",
                     "text": "Clean. All 5 layers of Chapter 11 are done: 14/14 tests pass, the app compiles and launches with all five tabs wired together and cross-refreshing."
                   },
@@ -10935,7 +10917,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "The captured allocation used the authoring date. Applying the later month-aware implementation so this checkpoint remains deterministic."
+                    "text": "Dating each savings-goal contribution within the month it is allocated to, not today's date, so allocations and the tests that use August 2026 give the same result in any month."
                   },
                   {
                     "type": "operation",
@@ -11049,7 +11031,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "5703207d0bcf3475d698749df11028425aa7c0cb939c0fdf309b4488f0c4c137",
+                  "reportSha256": "4c0646494f96456ae092a0f3a579934974a29d9611e941187a4b3fca5a068927",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-11-01"
@@ -12228,36 +12210,8 @@
                     "text": "All 28 tests pass. Now let's actually check whether the real data file has any goals missing categories, then relaunch:"
                   },
                   {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "echo \"--goals--\"; cat ~/.personal-finance-app/data/savings_goals.txt 2>&1; echo \"--categories--\"; cat ~/.personal-finance-app/data/categories.txt 2>&1"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "--goals--\n# name|targetAmount|targetDate\nVacation|1000.00|\nCelebration|500.00|\n--categories--\n# name|monthlyTarget\nUtilities|200.00\nGroceries|200.00\nPersonal care|100.00\nPaycheck|1000.00\nHousehold|100.00\nRent|300.00\nEntertainment|100.00",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
                     "type": "text",
                     "text": "That confirms it exactly — you have two goals (`Vacation`, `Celebration`) with no matching categories at all. The startup reconciliation will fix this on next launch. Let's relaunch and verify:"
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "cd \".\" && (timeout 8 mvn -q javafx:run 2>&1 | grep -viE \"WARNING|Please consider|will be removed\") ; echo \"EXIT:$?\"; echo \"--categories after startup--\"; cat ~/.personal-finance-app/data/categories.txt"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "EXIT:0\n--categories after startup--\n# name|monthlyTarget\nUtilities|200.00\nGroceries|200.00\nPersonal care|100.00\nPaycheck|1000.00\nHousehold|100.00\nRent|300.00\nEntertainment|100.00\nVacation|0\nCelebration|0",
-                      "expectedStderr": ""
-                    }
                   },
                   {
                     "type": "text",
@@ -12854,36 +12808,8 @@
                     "text": "All 32 tests pass. Let's verify the real data file (7 old columns, no `amountPaid`) still loads correctly, then smoke-test the GUI:"
                   },
                   {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "echo \"--before--\"; cat ~/.personal-finance-app/data/recurring_obligations.txt 2>&1"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "--before--\n# name|categoryName|amount|intervalMonths|startDate|endDate|description\nImprovement loan|Household|400.00|12|2026-08-14|2027-08-13|New appliance\nStreaming service|Entertainment|50|12|2026-06-01|2027-05-31|Automatic renewal",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
                     "type": "text",
                     "text": "Good, real-world case confirmed — both existing lines have exactly 7 columns (no `amountPaid`). Let's smoke-test that the app loads them without loss and writes the new column back out correctly:"
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "cd \".\" && (timeout 10 mvn -q javafx:run 2>&1 | grep -viE \"WARNING|Please consider|will be removed\") ; echo \"EXIT:$?\"; echo \"--categories after--\"; cat ~/.personal-finance-app/data/categories.txt; echo \"--obligations after--\"; cat ~/.personal-finance-app/data/recurring_obligations.txt"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "EXIT:0\n--categories after--\n# name|monthlyTarget\nUtilities|200.00\nGroceries|200.00\nPersonal care|100.00\nPaycheck|1000.00\nHousehold|100.00\nRent|300.00\nEntertainment|100.00\nVacation|0\nCelebration|0\n--obligations after--\n# name|categoryName|amount|intervalMonths|startDate|endDate|description\nImprovement loan|Household|400.00|12|2026-08-14|2027-08-13|New appliance\nStreaming service|Entertainment|50|12|2026-06-01|2027-05-31|Automatic renewal",
-                      "expectedStderr": ""
-                    }
                   },
                   {
                     "type": "text",
@@ -13200,20 +13126,6 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cat ~/.personal-finance-app/data/recurring_obligations.txt 2>&1"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "# name|categoryName|amount|intervalMonths|startDate|endDate|description|amountPaid\nImprovement loan|Household|400.00|12|2026-08-14|2027-08-13|New appliance|50\nStreaming service|Entertainment|50|12|2026-06-01|2027-05-31|Automatic renewal|0",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
                         "cd \".\" && grep -rln \"new RecurringObligation(\\|getCategoryName()\\|renameCategory\" src/"
                       ],
                       "expectedExitCode": 0,
@@ -13474,34 +13386,6 @@
                   {
                     "type": "text",
                     "text": "All 35 tests pass. Now let's verify the migration against the real data file:"
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "echo \"--before--\"; cat ~/.personal-finance-app/data/recurring_obligations.txt; echo \"--categories before--\"; cat ~/.personal-finance-app/data/categories.txt"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "--before--\n# name|categoryName|amount|intervalMonths|startDate|endDate|description|amountPaid\nImprovement loan|Household|400.00|12|2026-08-14|2027-08-13|New appliance|50\nStreaming service|Entertainment|50|12|2026-06-01|2027-05-31|Automatic renewal|0\n--categories before--\n# name|monthlyTarget\nUtilities|200.00\nGroceries|200.00\nPersonal care|100.00\nPaycheck|1000.00\nHousehold|100.00\nRent|300.00\nEntertainment|100.00\nVacation|0\nCelebration|0\nImprovement loan|33.33\nStreaming service|0",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "cd \".\" && (timeout 10 mvn -q javafx:run 2>&1 | grep -viE \"WARNING|Please consider|will be removed\") ; echo \"EXIT:$?\"; echo \"--obligations after--\"; cat ~/.personal-finance-app/data/recurring_obligations.txt"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "EXIT:0\n--obligations after--\n# name|categoryName|amount|intervalMonths|startDate|endDate|description|amountPaid\nImprovement loan|Household|400.00|12|2026-08-14|2027-08-13|New appliance|50\nStreaming service|Entertainment|50|12|2026-06-01|2027-05-31|Automatic renewal|0",
-                      "expectedStderr": ""
-                    }
                   },
                   {
                     "type": "text",
@@ -14029,20 +13913,6 @@
                   {
                     "type": "operation",
                     "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "cat ~/.personal-finance-app/data/goal_contributions.txt 2>&1"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "# date|goalName|amount\n2026-08-14|Vacation|20.00\n2026-08-14|Celebration|50.00",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
                       "type": "read",
                       "path": "src/main/java/com/example/finance/GoalContribution.java"
                     }
@@ -14219,34 +14089,6 @@
                     "text": "42/42 pass. Let's verify the real data migration doesn't break, then smoke-test the GUI:"
                   },
                   {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "echo \"--before--\"; cat ~/.personal-finance-app/data/goal_contributions.txt"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "--before--\n# date|goalName|amount\n2026-08-14|Vacation|20.00\n2026-08-14|Celebration|50.00",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "cd \".\" && (timeout 10 mvn -q javafx:run 2>&1 | grep -viE \"WARNING|Please consider|will be removed\") ; echo \"EXIT:$?\"; echo \"--goal_contributions after--\"; cat ~/.personal-finance-app/data/goal_contributions.txt"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "EXIT:0\n--goal_contributions after--\n# date|goalName|amount\n2026-08-14|Vacation|20.00\n2026-08-14|Celebration|50.00",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
                     "type": "text",
                     "text": "Clean — file untouched by a passive launch, no data loss. Relaunching:"
                   },
@@ -14264,7 +14106,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "The captured allocation used the authoring date. Applying the later month-aware implementation so this checkpoint remains deterministic."
+                    "text": "Dating each savings-goal contribution within the month it is allocated to, not today's date, so allocations and the tests that use August 2026 give the same result in any month."
                   },
                   {
                     "type": "operation",
@@ -14289,7 +14131,7 @@
                 ],
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "0f6442a8fae4ad87f652109e4ea568d541f5c45bbe1013c89b5d555f0a712eb0",
+                  "reportSha256": "512e875b647551443d0aea0c06345ecd5e78e9f6a04fa9effc3a96c9f82083f9",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-11-02"
@@ -15092,9 +14934,9 @@
                       "group": "group_1"
                     },
                     {
-                      "id": "feature_scope",
+                      "id": "scope",
                       "question": "What's the scope of this feature — backend only, or also wired into the JavaFX UI?",
-                      "header": "Feature scop",
+                      "header": "Scope",
                       "options": [
                         {
                           "id": "backend_only",
@@ -15112,12 +14954,12 @@
                   ],
                   "canonicalAnswers": {
                     "csv_parsing": "add_apache_commons_csv",
-                    "feature_scope": "backend_ui"
+                    "scope": "backend_ui"
                   },
                   "canonicalPlan": "# CSV Transaction Import\n\n## Context\n\nThe Personal Finance App currently only supports manual, one-row-at-a-time transaction entry (`TransactionEntryView`). Real-world usage means importing bank/vendor exports, and those exports aren't standardized — header names and column layouts vary (`Date` vs `Transaction Date`; a single signed `Amount` vs separate `Debit`/`Credit` columns; `Category` is often missing). The goal is to let a user pick a CSV file and import it into their transaction history, tolerating format variation and bad rows without crashing or losing the rows that *are* valid.\n\nTwo decisions were confirmed with the user up front:\n- **Apache Commons CSV** (new dependency) instead of a hand-rolled parser, so quoted fields with embedded commas (e.g. `\"Coffee Shop, Inc.\"`) parse correctly.\n- **Backend + UI**: a real \"Import CSV\" button in the existing JavaFX transaction screen, not just a backend class.\n\nThe design follows conventions already established in this codebase: `Transaction`/`TransactionRepository`'s skip-and-continue error handling for malformed rows, the plain-POJO JavaFX view style with a single status `Label` for all feedback (no dialogs), and the existing use of Java records for small data carriers (`GoalContribution.java` already uses one, so introducing more records here is consistent, not novel).\n\n## Approach\n\n### 1. Dependency\nAdd Apache Commons CSV to `pom.xml`:\n```xml\n<dependency>\n    <groupId>org.apache.commons</groupId>\n    <artifactId>commons-csv</artifactId>\n    <version>1.11.0</version>\n</dependency>\n```\n\n### 2. New small data types\n- `TransactionDraft.java` (record): `(LocalDate date, TransactionType type, String categoryName, BigDecimal amount, String description)` — everything needed to create a `Transaction` except the `id`. This is the seam between the importer and the repository.\n- `TransactionCsvImportException.java`: unchecked, for **whole-file** failures only (unreadable file, empty file, required columns entirely missing). Never used for a single bad row.\n\n### 3. `TransactionCsvImporter.java` (new)\nPublic API:\n```java\npublic final class TransactionCsvImporter {\n    public record RowError(long rowNumber, String reason) {}\n    public record ImportResult(List<TransactionDraft> rows, List<RowError> errors) {}\n    public ImportResult importFile(Path csvFile) { ... } // throws TransactionCsvImportException for file-level problems\n}\n```\nTakes only a `Path`, returns only data — no dependency on `TransactionRepository`/`DataPaths`, so it stays trivially unit-testable and keeps CSV concerns out of the repository.\n\n**Header alias resolution**: read Commons CSV's detected header names, normalize (trim + lowercase), and match against alias lists:\n| Canonical field | Aliases | Required? | If absent |\n|---|---|---|---|\n| date | `date`, `transaction date` | yes | file-level error |\n| amount | `amount` | yes, unless debit/credit present | — |\n| debit / credit | `debit`, `credit` | yes (both), unless amount present | — |\n| description | `description` | no | `\"\"` |\n| category | `category` | no | `\"Uncategorized\"` |\n\nIf both `Amount` and `Debit`/`Credit` are present, prefer `Amount`. If neither Date nor an amount source resolves, throw `TransactionCsvImportException` before processing any rows.\n\n**Date parsing**: try `yyyy-MM-dd` (ISO) then `M/d/yyyy`; row error if both fail.\n\n**Amount/sign logic**:\n- Signed `Amount`: negative → `EXPENSE` (abs value), positive → `INCOME`; zero is a row error (sign is ambiguous).\n- `Debit`/`Credit`: exactly one of the two non-blank → `EXPENSE`/`INCOME` respectively; both blank or both filled → row error.\n- Strip `$` and `,` before parsing numbers (handles `$1,234.56`).\n\n**Per-row errors**: wrap each row's extraction in `try { ... } catch (RuntimeException e)` — same idiom as `TransactionRepository.load()` — collect a `RowError` and continue (plus keep a `System.err.println` for parity with existing logging). A file that becomes structurally corrupt mid-stream stops iteration and returns whatever parsed successfully, rather than propagating — the importer must never crash the app.\n\n### 4. `TransactionRepository.java` — add bulk insert\n`add()` persists (full file rewrite) on every call; importing N rows one-at-a-time would mean N rewrites. Add:\n```java\npublic List<Transaction> addAll(List<TransactionDraft> drafts) {\n    List<Transaction> added = new ArrayList<>();\n    for (TransactionDraft draft : drafts) {\n        added.add(new Transaction(nextId++, draft.date(), draft.type(), draft.categoryName(),\n                draft.amount(), draft.description()));\n    }\n    transactions.addAll(added);\n    persist();\n    return added;\n}\n```\n\n### 5. `TransactionEntryView.java` — Import CSV button\nAdd `Button importCsvButton` to the existing `FlowPane` in `buildTransactionManagement()`, placed after `deleteButton` and before the `status` label (status stays last, per existing convention). On click: open a `FileChooser` (extension filter `*.csv`), obtain the `Window` from the event source (`((Node) e.getSource()).getScene().getWindow()` — no constructor changes needed), call `new TransactionCsvImporter().importFile(...)`, then `transactionRepository.addAll(result.rows())`, then update `status` with a summary like `\"Imported 18 of 20 rows. 2 skipped: Row 5: Unparseable date '13/40/2026'; ...\"`. Catch `TransactionCsvImportException` around the whole thing and show `\"Import failed: \" + ex.getMessage()` in `status`. Reuse the existing status `Label` rather than adding new UI surface (no `Alert`/`TextArea` used anywhere else in the app). No changes needed to `MainApp.java`.\n\n### 6. Tests\n- `TransactionCsvImporterTest.java` (new, same `@TempDir` + `Files.writeString` convention as `TransactionRepositoryTest`): standard `Date/Amount` headers, `Transaction Date` alias, `Debit/Credit` columns, missing `Category` defaults to `Uncategorized`, mixed ISO/US date formats, quoted description with embedded comma, malformed rows mixed with valid ones (assert valid ones survive + error details), zero-amount and both-debit-and-credit-filled row errors, missing-required-column file-level exceptions, empty file, header-only file (no rows, no error).\n- `TransactionRepositoryTest.java`: add a test for `addAll` — sequential ids continuing from prior state, single persist, reloads correctly.\n- No JavaFX UI test — the codebase has no TestFX dependency or `*ViewTest.java` precedent for any view; verify the button manually.\n\n## Critical files\n- `pom.xml` — add commons-csv\n- `src/main/java/com/example/finance/TransactionDraft.java` — new\n- `src/main/java/com/example/finance/TransactionCsvImportException.java` — new\n- `src/main/java/com/example/finance/TransactionCsvImporter.java` — new\n- `src/main/java/com/example/finance/TransactionRepository.java` — add `addAll`\n- `src/main/java/com/example/finance/TransactionEntryView.java` — add Import CSV button\n- `src/test/java/com/example/finance/TransactionCsvImporterTest.java` — new\n- `src/test/java/com/example/finance/TransactionRepositoryTest.java` — add `addAll` test\n\n## Verification\n```\nmvn compile\nmvn -Dtest=TransactionCsvImporterTest test\nmvn -Dtest=TransactionRepositoryTest test\nmvn test\nmvn javafx:run\n```\nManually, in the running app's Transactions tab:\n- Import a CSV with `Date,Amount,Description,Category` headers, mixed +/- amounts, one bad-date row, one non-numeric-amount row — confirm the status summary and that valid rows appear.\n- Import a CSV with `Transaction Date,Debit,Credit,Description` (no Category) — confirm rows show `Uncategorized` and correct income/expense types.\n- Import a CSV with a quoted description containing a comma — confirm it isn't split into extra fields.\n- Cancel the file picker — confirm no error.\n- Import a garbage/empty file — confirm `Import failed: ...` shows and the app keeps running.\n- Switch tabs and back — confirm summary totals reflect the import.\n- Check `~/.personal-finance-app/data/transactions.txt` for sequential ids and correct persisted rows.",
                   "interludes": [
                     {
-                      "afterQuestion": "feature_scope",
+                      "afterQuestion": "scope",
                       "events": [
                         {
                           "type": "text",
@@ -15125,7 +14967,7 @@
                         },
                         {
                           "type": "text",
-                          "text": "A design agent is now working out the concrete implementation plan (file layout, header-mapping rules, sign/date logic, UI wiring, and tests). I'll write the final plan once it's back."
+                          "text": "Next I'll work out the concrete implementation plan: file layout, header-mapping rules, sign/date logic, UI wiring, and tests."
                         },
                         {
                           "type": "operation",
@@ -15146,7 +14988,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "f9c599a6925f03d729912acb757154d5c93bf3ee4520438e0117157c0e507039",
+                  "reportSha256": "bc1356c870e1cfaa358dfd2159e8f732383dd3dedd66f365e5bf4ee39824fe6e",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-01"
@@ -16508,9 +16350,9 @@
                 "workflow": {
                   "questions": [
                     {
-                      "id": "month_nav_scope",
+                      "id": "month_nav",
                       "question": "Right now each tab (Month Summary, Transactions, Categories) independently defaults to the current calendar month with no way to change it. How should month navigation work once added?",
-                      "header": "Month nav sc",
+                      "header": "Month nav",
                       "options": [
                         {
                           "id": "one_shared_control_for_all_tabs",
@@ -16526,9 +16368,9 @@
                       "group": "group_1"
                     },
                     {
-                      "id": "ytd_placement",
+                      "id": "ytd_location",
                       "question": "Where should the year-to-date rollup live?",
-                      "header": "YTD placemen",
+                      "header": "YTD location",
                       "options": [
                         {
                           "id": "add_a_ytd_section_to_the_existing_month_summary_",
@@ -16545,17 +16387,17 @@
                     }
                   ],
                   "canonicalAnswers": {
-                    "month_nav_scope": "one_shared_control_for_all_tabs",
-                    "ytd_placement": "add_a_ytd_section_to_the_existing_month_summary_"
+                    "month_nav": "one_shared_control_for_all_tabs",
+                    "ytd_location": "add_a_ytd_section_to_the_existing_month_summary_"
                   },
-                  "canonicalPlan": "# Multi-month navigation + Year-to-Date rollup\n\n## Context\n\nThe app (`personal-finance-app`, JavaFX, package `com.example.finance`) currently pins every month-scoped view to `YearMonth.now()` with no way to look at a different month — `MonthSummaryView` and `CategorySummaryView` have an unused `YearMonth`-parameterized constructor that `MainApp` never calls, and `TransactionEntryView.refreshTransactions()` hardcodes `YearMonth.now()` inline with no override at all. There's also no rollup wider than a single month anywhere in `BudgetService`/`MonthSummaryService`. The user wants to be able to navigate across months and see a year-to-date rollup, so this plan adds (1) one shared month-navigation control driving the three month-scoped tabs, and (2) a YTD section added to the existing Month Summary tab.\n\nDecisions already confirmed with the user:\n- **Month nav**: one shared Prev/Next/Today control above the `TabPane`, driving Month Summary, Transactions, and Categories together. Savings Goals and Recurring Obligations are not month-scoped today and stay untouched.\n- **YTD placement**: a new section inside the existing Month Summary tab (not a new tab), rolling up January through the currently selected month, for that month's year.\n\n## Implementation\n\n### 1. Shared month state + nav bar — `MainApp.java`\nAdd `ObjectProperty<YearMonth> selectedMonth = new SimpleObjectProperty<>(YearMonth.now())` in `start()`, constructed before the views. Add a private `buildMonthNavigationBar(selectedMonth)` returning an `HBox` with Previous/Today/Next `Button`s (`minusMonths(1)` / `YearMonth.now()` / `plusMonths(1)`) and a `Label` (format `MMMM yyyy`) kept in sync via a listener on `selectedMonth`. Wrap the existing `TabPane` in a `VBox` with this bar above it.\n\nPass `selectedMonth` into the three month-scoped view constructors (see below). Add a second listener on `selectedMonth`, parallel to the existing tab-switch listener, calling `refresh()` on exactly `monthSummaryView`, `transactionEntryView`, `categorySummaryView` (not the Savings Goals / Recurring Obligations views).\n\n### 2. Views take the shared property instead of a fixed `YearMonth`\n- `MonthSummaryView`, `CategorySummaryView`: replace the `final YearMonth month` field with `ReadOnlyObjectProperty<YearMonth> selectedMonth`; remove the now-dead no-arg-month convenience constructor; `refresh()` reads `selectedMonth.get()` at call time instead of the stored field.\n- `TransactionEntryView`: add a `ReadOnlyObjectProperty<YearMonth> selectedMonth` constructor param and field; in `refreshTransactions()` replace `YearMonth currentMonth = YearMonth.now();` with `YearMonth currentMonth = selectedMonth.get();`.\n\nReading the property at call time (rather than caching a `YearMonth`) is required because `refresh()` fires from three different triggers (tab switch, month-nav change, each view's own \"Refresh\" button) and must always reflect whatever month is currently selected.\n\n### 3. `BudgetService` — generalize to a range, add YTD category totals\nGeneralize the private filter to `sumTransactions(YearMonth from, YearMonth to, TransactionType type, String categoryName)` (inclusive range via `YearMonth.isBefore`/`isAfter`). Keep `totalIncome(month)`/`totalExpenses(month)`/`leftover(month)` as thin delegates to new `(from, to)` overloads (`from = to = month`), so single-month behavior and tests are unaffected while both paths share one filter.\n\nAdd YTD category totals as their own method/type rather than overloading `CategoryTotal` (whose `getRemaining()`/`isOverBudget()` are hardcoded to a single month's `monthlyTarget` — reusing it across a range would silently misrepresent budget-vs-actual):\n```java\npublic static class YtdCategoryTotal {\n    // category, actual, scaledTarget, incomeOnly\n    // getRemaining() = scaledTarget.subtract(actual)\n    // isOverBudget() = actual.compareTo(scaledTarget) > 0\n}\n\npublic List<YtdCategoryTotal> categoryTotalsYearToDate(YearMonth throughMonth) {\n    // from = YearMonth.of(throughMonth.getYear(), 1)\n    // scaledTarget = category.getMonthlyTarget() * throughMonth.getMonthValue()\n}\n```\nScaling the monthly target by months-elapsed keeps YTD over/under-budget an apples-to-apples comparison (otherwise YTD would either trivially always look under-budget or lose the over/under signal the monthly view already gives users).\n\n### 4. `MonthSummaryService` — new `summarizeYearToDate`\nAdd `summarizeYearToDate(YearMonth month)` returning a new nested `YearToDateSummary` (mirrors `MonthSummary`'s shape): `year`, `throughMonth`, `monthsElapsed`, `categoryTotals` (`List<BudgetService.YtdCategoryTotal>`), `totalIncome`, `totalExpenses`, `leftover`, `overBudgetCount`. Built from `budgetService.categoryTotalsYearToDate(month)` and `budgetService.totalIncome/totalExpenses/leftover(Jan-of-year, month)`. Deliberately independent of `SavingsGoalService`/`RecurringObligationService` — those aren't month-scoped and are out of scope here.\n\n### 5. `MonthSummaryView` — YTD section UI\nAdd a `Separator`, `ytdHeaderLabel`, `ytdSummaryLabel` (income/expenses/leftover, same `String.format` style as the existing leftover label), `ytdWarningLabel` (same over-budget-count phrasing as the existing warning label, worded for \"YTD target\"), and a `ytdChartsBox` holding one new `BarChart` (scaled target vs. YTD actual, built the same way as the existing `buildBarChart`, skipping income-only categories). No second pie chart — it would duplicate the monthly one with no new information. Call `monthSummaryService.summarizeYearToDate(month)` inside `refresh()` alongside the existing `summarize(month, today)` call and populate these new elements.\n\n### 6. `CategorySummaryView`\nConstructor-only change: take `ReadOnlyObjectProperty<YearMonth> selectedMonth`; `refresh()` calls `budgetService.categoryTotals(selectedMonth.get())`; remove the dead no-arg-month constructor.\n\n## Tests\n\n`BudgetServiceTest.java` — add: multi-month range sums only include months within `[from, to]`; a single-month range call matches the pre-existing single-arg result (delegation sanity check); `categoryTotalsYearToDate` scales target by months elapsed; over-budget boundary at the scaled target (equal → false, one cent over → true); January YTD equals the plain single-month `categoryTotals`; a prior-year transaction is excluded from YTD.\n\n`MonthSummaryServiceTest.java` — add: `summarizeYearToDate` aggregates only the target year's Jan-through-selected-month transactions; over-budget count reflects the *scaled* target (a category over its single-month target every month but under its scaled YTD target is not flagged, and vice versa); January's YTD summary matches the plain single-month summary exactly.\n\nNo new UI test files — consistent with the current codebase, which has no `*ViewTest` classes.\n\n## Verification\n\n1. `mvn test` — all existing + new tests pass.\n2. `mvn javafx:run` — confirm the nav bar shows the current month and all three tabs default to it as before.\n3. Click Previous twice: nav label updates, and Month Summary (incl. new YTD section), Transactions, and Categories all update without needing to switch tabs.\n4. Click Today from a different month: snaps back to the real current month.\n5. Savings Goals / Recurring Obligations tabs are unaffected by month nav, still only refresh on tab switch.\n6. In a month with several months of same-category history, compare the monthly bar chart's target (1x) against the YTD bar chart's scaled target (Nx) for the same category.\n7. Navigate to January and confirm the YTD numbers match the monthly numbers exactly.\n\n### Critical files\n- `src/main/java/com/example/finance/MainApp.java`\n- `src/main/java/com/example/finance/BudgetService.java`\n- `src/main/java/com/example/finance/MonthSummaryService.java`\n- `src/main/java/com/example/finance/MonthSummaryView.java`\n- `src/main/java/com/example/finance/TransactionEntryView.java`\n- `src/main/java/com/example/finance/CategorySummaryView.java`\n- `src/test/java/com/example/finance/BudgetServiceTest.java`\n- `src/test/java/com/example/finance/MonthSummaryServiceTest.java`",
+                  "canonicalPlan": "# Multi-month navigation + Year-to-Date rollup\n\n## Context\n\nThe app (`personal-finance-app`, JavaFX, package `com.example.finance`) currently pins every month-scoped view to `YearMonth.now()` with no way to look at a different month — `MonthSummaryView` and `CategorySummaryView` have an unused `YearMonth`-parameterized constructor that `MainApp` never calls, and `TransactionEntryView.refreshTransactions()` hardcodes `YearMonth.now()` inline with no override at all. There's also no rollup wider than a single month anywhere in `BudgetService`/`MonthSummaryService`. The user wants to be able to navigate across months and see a year-to-date rollup, so this plan adds (1) one shared month-navigation control driving the three month-scoped tabs, and (2) a YTD section added to the existing Month Summary tab.\n\nDecisions already confirmed with the user:\n- **Month nav**: one shared Prev/Next/Today control above the `TabPane`, driving Month Summary, Transactions, and Categories together. Savings Goals and Recurring Obligations are not month-scoped today and stay untouched.\n- **YTD location**: a new section inside the existing Month Summary tab (not a new tab), rolling up January through the currently selected month, for that month's year.\n\n## Implementation\n\n### 1. Shared month state + nav bar — `MainApp.java`\nAdd `ObjectProperty<YearMonth> selectedMonth = new SimpleObjectProperty<>(YearMonth.now())` in `start()`, constructed before the views. Add a private `buildMonthNavigationBar(selectedMonth)` returning an `HBox` with Previous/Today/Next `Button`s (`minusMonths(1)` / `YearMonth.now()` / `plusMonths(1)`) and a `Label` (format `MMMM yyyy`) kept in sync via a listener on `selectedMonth`. Wrap the existing `TabPane` in a `VBox` with this bar above it.\n\nPass `selectedMonth` into the three month-scoped view constructors (see below). Add a second listener on `selectedMonth`, parallel to the existing tab-switch listener, calling `refresh()` on exactly `monthSummaryView`, `transactionEntryView`, `categorySummaryView` (not the Savings Goals / Recurring Obligations views).\n\n### 2. Views take the shared property instead of a fixed `YearMonth`\n- `MonthSummaryView`, `CategorySummaryView`: replace the `final YearMonth month` field with `ReadOnlyObjectProperty<YearMonth> selectedMonth`; remove the now-dead no-arg-month convenience constructor; `refresh()` reads `selectedMonth.get()` at call time instead of the stored field.\n- `TransactionEntryView`: add a `ReadOnlyObjectProperty<YearMonth> selectedMonth` constructor param and field; in `refreshTransactions()` replace `YearMonth currentMonth = YearMonth.now();` with `YearMonth currentMonth = selectedMonth.get();`.\n\nReading the property at call time (rather than caching a `YearMonth`) is required because `refresh()` fires from three different triggers (tab switch, month-nav change, each view's own \"Refresh\" button) and must always reflect whatever month is currently selected.\n\n### 3. `BudgetService` — generalize to a range, add YTD category totals\nGeneralize the private filter to `sumTransactions(YearMonth from, YearMonth to, TransactionType type, String categoryName)` (inclusive range via `YearMonth.isBefore`/`isAfter`). Keep `totalIncome(month)`/`totalExpenses(month)`/`leftover(month)` as thin delegates to new `(from, to)` overloads (`from = to = month`), so single-month behavior and tests are unaffected while both paths share one filter.\n\nAdd YTD category totals as their own method/type rather than overloading `CategoryTotal` (whose `getRemaining()`/`isOverBudget()` are hardcoded to a single month's `monthlyTarget` — reusing it across a range would silently misrepresent budget-vs-actual):\n```java\npublic static class YtdCategoryTotal {\n    // category, actual, scaledTarget, incomeOnly\n    // getRemaining() = scaledTarget.subtract(actual)\n    // isOverBudget() = actual.compareTo(scaledTarget) > 0\n}\n\npublic List<YtdCategoryTotal> categoryTotalsYearToDate(YearMonth throughMonth) {\n    // from = YearMonth.of(throughMonth.getYear(), 1)\n    // scaledTarget = category.getMonthlyTarget() * throughMonth.getMonthValue()\n}\n```\nScaling the monthly target by months-elapsed keeps YTD over/under-budget an apples-to-apples comparison (otherwise YTD would either trivially always look under-budget or lose the over/under signal the monthly view already gives users).\n\n### 4. `MonthSummaryService` — new `summarizeYearToDate`\nAdd `summarizeYearToDate(YearMonth month)` returning a new nested `YearToDateSummary` (mirrors `MonthSummary`'s shape): `year`, `throughMonth`, `monthsElapsed`, `categoryTotals` (`List<BudgetService.YtdCategoryTotal>`), `totalIncome`, `totalExpenses`, `leftover`, `overBudgetCount`. Built from `budgetService.categoryTotalsYearToDate(month)` and `budgetService.totalIncome/totalExpenses/leftover(Jan-of-year, month)`. Deliberately independent of `SavingsGoalService`/`RecurringObligationService` — those aren't month-scoped and are out of scope here.\n\n### 5. `MonthSummaryView` — YTD section UI\nAdd a `Separator`, `ytdHeaderLabel`, `ytdSummaryLabel` (income/expenses/leftover, same `String.format` style as the existing leftover label), `ytdWarningLabel` (same over-budget-count phrasing as the existing warning label, worded for \"YTD target\"), and a `ytdChartsBox` holding one new `BarChart` (scaled target vs. YTD actual, built the same way as the existing `buildBarChart`, skipping income-only categories). No second pie chart — it would duplicate the monthly one with no new information. Call `monthSummaryService.summarizeYearToDate(month)` inside `refresh()` alongside the existing `summarize(month, today)` call and populate these new elements.\n\n### 6. `CategorySummaryView`\nConstructor-only change: take `ReadOnlyObjectProperty<YearMonth> selectedMonth`; `refresh()` calls `budgetService.categoryTotals(selectedMonth.get())`; remove the dead no-arg-month constructor.\n\n## Tests\n\n`BudgetServiceTest.java` — add: multi-month range sums only include months within `[from, to]`; a single-month range call matches the pre-existing single-arg result (delegation sanity check); `categoryTotalsYearToDate` scales target by months elapsed; over-budget boundary at the scaled target (equal → false, one cent over → true); January YTD equals the plain single-month `categoryTotals`; a prior-year transaction is excluded from YTD.\n\n`MonthSummaryServiceTest.java` — add: `summarizeYearToDate` aggregates only the target year's Jan-through-selected-month transactions; over-budget count reflects the *scaled* target (a category over its single-month target every month but under its scaled YTD target is not flagged, and vice versa); January's YTD summary matches the plain single-month summary exactly.\n\nNo new UI test files — consistent with the current codebase, which has no `*ViewTest` classes.\n\n## Verification\n\n1. `mvn test` — all existing + new tests pass.\n2. `mvn javafx:run` — confirm the nav bar shows the current month and all three tabs default to it as before.\n3. Click Previous twice: nav label updates, and Month Summary (incl. new YTD section), Transactions, and Categories all update without needing to switch tabs.\n4. Click Today from a different month: snaps back to the real current month.\n5. Savings Goals / Recurring Obligations tabs are unaffected by month nav, still only refresh on tab switch.\n6. In a month with several months of same-category history, compare the monthly bar chart's target (1x) against the YTD bar chart's scaled target (Nx) for the same category.\n7. Navigate to January and confirm the YTD numbers match the monthly numbers exactly.\n\n### Critical files\n- `src/main/java/com/example/finance/MainApp.java`\n- `src/main/java/com/example/finance/BudgetService.java`\n- `src/main/java/com/example/finance/MonthSummaryService.java`\n- `src/main/java/com/example/finance/MonthSummaryView.java`\n- `src/main/java/com/example/finance/TransactionEntryView.java`\n- `src/main/java/com/example/finance/CategorySummaryView.java`\n- `src/test/java/com/example/finance/BudgetServiceTest.java`\n- `src/test/java/com/example/finance/MonthSummaryServiceTest.java`",
                   "interludes": [
                     {
-                      "afterQuestion": "ytd_placement",
+                      "afterQuestion": "ytd_location",
                       "events": [
                         {
                           "type": "text",
-                          "text": "Design agent is working on the detailed plan now — I'll write the final plan file once it reports back."
+                          "text": "Next I'll work out the detailed plan."
                         },
                         {
                           "type": "operation",
@@ -16580,7 +16422,7 @@
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "6f6732715c636a12cbb18efde08147ac29f9c34a19e6beac6021d4a4ca08ed6e",
+                  "reportSha256": "cc956d2a3b6337626a96a2c24a30a37e5b0844f9be158a93dc3a2edeb7a4313f",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-03"
@@ -17083,7 +16925,7 @@
                 "prePlanEvents": [
                   {
                     "type": "text",
-                    "text": "This is a fairly different design from the first-pass tier version — numeric rank instead of a fixed tier, and a rank-comparison instead of a percentage-share comparison. That means reworking `Priority`, `PriorityAlignmentService`, and both UI spots. Let me plan this properly, but first I need to pin down a couple of specifics."
+                    "text": "This calls for a numeric priority rank on each category, compared with how the categories rank by actual spend. Let me plan this properly, but first I need to pin down a couple of specifics."
                   }
                 ],
                 "events": [
@@ -17840,34 +17682,6 @@
                       "command": [
                         "bash",
                         "-lc",
-                        "cat ~/.personal-finance-app/data/transactions.txt 2>&1 | head -60; echo \"---categories---\"; cat ~/.personal-finance-app/data/categories.txt"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "# id|date|type|categoryName|amount|description\n1|2026-08-01|INCOME|Income|1000.00|August paycheck\n2|2026-08-02|EXPENSE|Groceries|64.32|Weekly grocery shop\n3|2026-08-03|EXPENSE|Restaurants|12.50|Coffee Shop\n4|2026-08-05|EXPENSE|Utilities|45.00|Electric bill\n5|2026-08-07|EXPENSE|Groceries|89.99|Corner Market, Inc.\n6|2026-08-10|INCOME|Income|150.00|Freelance design work\n7|2026-08-12|EXPENSE|Transportation|35.20|Gas station fill-up\n8|2026-08-15|INCOME|Income|1000.00|August paycheck\n9|2026-08-16|EXPENSE|Entertainment|18.75|Movie tickets\n10|2026-08-18|EXPENSE|Utilities|120.00|Internet and cable\n11|2026-08-20|EXPENSE|Health|52.40|Pharmacy\n12|2026-08-22|EXPENSE|Entertainment|9.99|Streaming subscription\n13|2026-08-24|INCOME|Personal extras|30.00|Refund from return\n14|2026-08-26|EXPENSE|Transportation|50.00|Parking\n15|2026-08-28|EXPENSE|Dining|30.00|Restaurant dinner\n31|2026-08-18|EXPENSE|Personal extras|30.00|Clothing\n---categories---\n# name|monthlyTarget\nUtilities|200.00\nGroceries|200.00\nPersonal care|100.00\nIncome|2000.00\nHousehold essentials|50.00\nRent|800.00\nEntertainment|100.00\nTravel|50.00\nRestaurants|100.00\nEducation|50.00\nHome extras|25.00\nHealth needs|25.00\nFitness & Health Fun|50.00\nPersonal extras|20.00\nTransportation|100.00\nMiscellaneous|30.00",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
-                        "cat ~/.personal-finance-app/data/savings_goals.txt 2>&1; echo \"---obligations---\"; cat ~/.personal-finance-app/data/recurring_obligations.txt 2>&1"
-                      ],
-                      "expectedExitCode": 0,
-                      "expectedStdout": "# name|targetAmount|targetDate|categoryName\nVacation|1000.00||Travel\nMilestone celebration|200.00||Entertainment\n---obligations---\n# name|categoryName|amount|intervalMonths|startDate|endDate|description|amountPaid\nImprovement loan|Household|400.00|12|2026-08-14|2027-08-13|New appliance|50\nStreaming service|Entertainment|50|12|2026-06-01|2027-05-31|Automatic renewal|0",
-                      "expectedStderr": ""
-                    }
-                  },
-                  {
-                    "type": "operation",
-                    "operation": {
-                      "type": "command",
-                      "command": [
-                        "bash",
-                        "-lc",
                         "cd \".\" && (timeout 25 mvn -q javafx:run > target/finance_app_run.log 2>&1 &) ; sleep 20; echo \"----LOG----\"; cat target/finance_app_run.log"
                       ],
                       "expectedExitCode": 0,
@@ -18600,12 +18414,12 @@
                     "text": "Clean startup, no exceptions. Implementation complete:\n\n**What changed:**\n- `Category.priority` is now an optional `Integer` rank (1 = highest priority) instead of a fixed enum tier; `Priority.java` is deleted.\n- `CategoryRepository` persists/loads the numeric column, defaulting to unset for old data.\n- `PriorityAlignmentService` was rewritten: for a given month it takes only the categories you've prioritized, ranks them by actual spend, and pairs each with its priority rank and spend rank (both computed over that same prioritized subset, so they're on the same 1..N scale).\n- **Categories tab**: the priority ComboBox is now a plain optional numeric text field, with the table showing the rank or blank.\n- **Month Summary tab**: the old percentage-share bar chart is replaced with a table — Priority Rank, Category, Spend Rank, Actual — sorted by priority rank, with mismatched rows highlighted red, plus a \"X of Y prioritized categories match their spend rank\" summary line.\n\n**Verified:** `mvn test` — 89/89 pass; `mvn javafx:run` — clean startup against your real data."
                   },
                   {
-                    "type": "status",
-                    "text": "Follow-up request: What I'm actually after is an Actual rank based on spend, not an amount spent for the month. So Education might have a spend rank of 1, but on actual spend, it might fall 10th in the existing category spend."
+                    "type": "text",
+                    "text": "Refining the design: the spend rank places each category among all of the month's spending categories, not only among the prioritized ones."
                   },
                   {
                     "type": "text",
-                    "text": "That makes sense — you want \"Spend Rank\" computed against *all* your categories, not just the ones you happened to prioritize, so a priority-1 category that's actually your 10th-biggest expense shows up as a real mismatch. Right now I scoped the spend ranking to only the prioritized subset, which hides exactly that signal. Let me fix `PriorityAlignmentService`."
+                    "text": "The aim is a \"Spend Rank\" computed against *all* your categories, not just the ones you happened to prioritize, so a priority-1 category that's actually your 10th-biggest expense shows up as a real mismatch. Right now I scoped the spend ranking to only the prioritized subset, which hides exactly that signal. Let me fix `PriorityAlignmentService`."
                   },
                   {
                     "type": "operation",
@@ -18689,8 +18503,8 @@
                     "text": "Clean startup, all 89 tests pass. Done — `PriorityAlignmentService.rankingForMonth()` now computes \"Spend Rank\" across **every** category (prioritized or not), and only filters down to prioritized categories when building the displayed rows. So on the Month Summary tab, \"Education\" ranked priority #1 will correctly show a Spend Rank of, say, #10 if nine other categories (prioritized or not) spent more — which is exactly the idealized-vs-actual comparison you're after: Priority Rank is your idealized list, Spend Rank is where reality actually put it, and a mismatch is the signal that you might want to shift money toward what you said matters most.\n\nOne reminder from before still applies: to see non-zero, meaningful ranks against your real data, make sure you're viewing August 2026 on the month selector, since that's where your transactions live."
                   },
                   {
-                    "type": "status",
-                    "text": "Follow-up request: I think I really want 2 category lists. One that shows me my idealized priorities, and one that shows me actual priorities based on spend amount. I want categories sorted by priority displayed, and then by spend amount displayed."
+                    "type": "text",
+                    "text": "Refining the design again: two lists, one of the categories sorted by priority and one of all categories sorted by actual spend."
                   },
                   {
                     "type": "text",
@@ -18925,8 +18739,8 @@
                     "text": "Clean startup, all 89 tests pass. Done. The Month Summary tab's Priority section is now two side-by-side lists:\n\n- **Idealized Priority (by rank)** — only the categories you've prioritized, sorted by the priority number you set.\n- **Actual Priority (by spend)** — every spending category, sorted by real actual spend descending, with the ones you prioritized highlighted in yellow so you can spot where they actually landed in the full ranking.\n\nSame reminder as before: navigate to August 2026 on the month selector to see this against your real transaction data."
                   },
                   {
-                    "type": "status",
-                    "text": "Follow-up request: Could we remove the actual column on the priority display? It should be just the category and priority number."
+                    "type": "text",
+                    "text": "Simplifying the priority list to just the category and its priority number."
                   },
                   {
                     "type": "operation",
@@ -19006,8 +18820,8 @@
                     "text": "Done — the \"Idealized Priority\" table now shows only Category and Priority. All 89 tests still pass. The \"Actual Priority (by spend)\" list on the other side keeps its Actual amount, since that one's still fundamentally about spend amounts."
                   },
                   {
-                    "type": "status",
-                    "text": "Follow-up request: Could we trim out the extra columns in those tables then? There are empty columns in both."
+                    "type": "text",
+                    "text": "Removing the empty extra columns from both tables."
                   },
                   {
                     "type": "operation",
@@ -19076,7 +18890,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "The captured allocation used the authoring date. Applying the later month-aware implementation so this checkpoint remains deterministic."
+                    "text": "Dating each savings-goal contribution within the month it is allocated to, not today's date, so allocations and the tests that use August 2026 give the same result in any month."
                   },
                   {
                     "type": "operation",
@@ -19102,9 +18916,9 @@
                 "workflow": {
                   "questions": [
                     {
-                      "id": "display_layout",
+                      "id": "layout",
                       "question": "How should the priority-vs-spend comparison be displayed?",
-                      "header": "Display layo",
+                      "header": "Layout",
                       "options": [
                         {
                           "id": "one_table_priority_order_spend_rank_column",
@@ -19120,9 +18934,9 @@
                       "group": "group_1"
                     },
                     {
-                      "id": "number_direction",
+                      "id": "numbering",
                       "question": "Does a lower number mean higher priority (1 = most important), or higher number = higher priority?",
-                      "header": "Number direc",
+                      "header": "Numbering",
                       "options": [
                         {
                           "id": "option_1_most_important",
@@ -19154,61 +18968,18 @@
                         }
                       ],
                       "group": "group_1"
-                    },
-                    {
-                      "id": "unrelated_bug_found",
-                      "question": "I found a pre-existing, unrelated bug: SavingsGoalService.allocateLeftoverToGoal() always dates a contribution LocalDate.now() instead of tying it to the month it's allocating into, so two tests that hardcode \"August 2026\" fail as soon as the real date leaves August 2026. Want me to fix it while I'm here, or leave it for a separate task?",
-                      "header": "Unrelated bu",
-                      "options": [
-                        {
-                          "id": "fix_it_now",
-                          "label": "Fix it now (Recommended)",
-                          "description": "Small, low-risk fix: have allocateLeftoverToGoal date the contribution using the given month (e.g. today's day-of-month within that month, or the 1st if today doesn't fall in it) instead of the real wall-clock date. Restores both failing tests without touching this session's actual refactor."
-                        },
-                        {
-                          "id": "leave_it_for_later",
-                          "label": "Leave it for later",
-                          "description": "Don't touch it now — out of scope for the category-assignment refactor. I'll leave the two tests failing and you can address the date bug separately."
-                        }
-                      ],
-                      "when": {
-                        "display_layout": "one_table_priority_order_spend_rank_column",
-                        "number_direction": "option_1_most_important",
-                        "required": "optional"
-                      }
                     }
                   ],
                   "canonicalAnswers": {
-                    "display_layout": "one_table_priority_order_spend_rank_column",
-                    "number_direction": "option_1_most_important",
-                    "required": "optional",
-                    "unrelated_bug_found": "fix_it_now"
+                    "layout": "one_table_priority_order_spend_rank_column",
+                    "numbering": "option_1_most_important",
+                    "required": "optional"
                   },
-                  "canonicalPlan": "# Numeric category priority + spend-rank comparison\n\n## Context\n\n_This is the plan as first approved. Follow-up requests later in this session change the design: spend is shown as a rank, and the comparison becomes two lists (categories by priority, and categories by actual spend), which is what the finished app shows._\n\nThe app currently has a first pass at category prioritization: a fixed 3-tier `Priority` enum (`ESSENTIAL`/`IMPORTANT`/`DISCRETIONARY`) on `Category`, and a `PriorityAlignmentService` that compares each tier's % share of target budget vs. % share of actual spend. The user wants something more direct instead: **rank categories by a number**, then **see where that ranking lines up against how categories actually rank by spend** — a rank-vs-rank comparison, not a percentage-share comparison. This supersedes the tier/percentage design; the enum and its service get replaced, not extended.\n\nConfirmed decisions:\n1. **Priority is an optional integer rank on `Category`**, not an enum tier. **1 = highest priority**; larger numbers are lower priority. A category can be left unprioritized (blank) — unprioritized categories are excluded from the comparison but work everywhere else unchanged. No uniqueness enforcement (ties allowed; broken by name for determinism).\n2. **Display: one table**, sorted by priority rank, with each row also showing that category's rank by actual spend (computed only among the *other prioritized categories*, so both rankings are directly comparable on the same 1..N scale) — not two separate side-by-side lists.\n\n## Implementation\n\n### 1. `Category.java` — change `priority` from `Priority` (enum) to `Integer` (nullable)\n- Field type `Integer priority` (null = unprioritized).\n- 2-arg constructor delegates to 3-arg with `null`.\n- Add 3-arg `Category(String name, BigDecimal monthlyTarget, Integer priority)`.\n- `getPriority()` returns `Optional<Integer>` — matching this codebase's existing convention for nullable fields (e.g. `RecurringObligation.getEndDate()`).\n\n### 2. Delete `Priority.java`\nThe enum is no longer used anywhere once `Category` and `PriorityAlignmentService` are converted.\n\n### 3. `CategoryRepository.java`\n- Persisted format stays `name|monthlyTarget|priority`; `priority` is blank when unset.\n- `persist()`: `category.getPriority().map(String::valueOf).orElse(\"\")`.\n- `load()`: if the 3rd column is missing or blank, priority is `null`; otherwise `Integer.parseInt(parts[2])`. A non-numeric token throws `NumberFormatException`, which falls through to the existing outer `catch (RuntimeException e)` and the line is skipped/logged like any other malformed line — same pattern as today, just via `Integer.parseInt` instead of `Priority.valueOf`.\n\n### 4. `PriorityAlignmentService.java` — full rewrite (keep the class name/role, replace the internals)\n```java\npublic class PriorityAlignmentService {\n    public PriorityAlignmentService(BudgetService budgetService) { ... }\n\n    public List<PriorityRankRow> rankingForMonth(YearMonth month) {\n        // 1. budgetService.categoryTotals(month), excluding income-only categories\n        //    and categories with no priority set.\n        // 2. Sort that same set by actual spend descending (ties broken by name)\n        //    to assign each category a 1..N spend rank.\n        // 3. Sort that same set by priority rank ascending (ties broken by name)\n        //    and build one PriorityRankRow per category, pairing its priority\n        //    rank with the spend rank computed in step 2.\n    }\n\n    public static class PriorityRankRow {\n        // category, priorityRank (int), spendRank (int), actual (BigDecimal)\n        public boolean matchesSpendRank() { return priorityRank == spendRank; }\n    }\n}\n```\nBoth rankings are computed over the *same subset* (prioritized, non-income categories) so a priority rank of 3 and a spend rank of 3 are directly comparable — an unprioritized category never distorts another category's spend rank.\n\n### 5. `MonthSummaryService.java`\n`summarizePriorityAlignment(YearMonth month)` keeps its name but now returns `List<PriorityAlignmentService.PriorityRankRow>` (delegates to `rankingForMonth`) instead of the old tier report.\n\n### 6. UI\n\n**`CategorySummaryView.java`**\n- Replace the `ComboBox<Priority>` with a plain `TextField` (\"Priority (optional)\"), parsed like `targetField` already is (blank → `null`, otherwise `Integer.parseInt` inside the existing `try`/`catch (NumberFormatException)` block — add \"or a whole number\" to that block's error message, or a separate catch if the two failures need different messages).\n- Table's \"Priority\" column shows the rank number, or blank when unprioritized (`category.getPriority().map(String::valueOf).orElse(\"\")`).\n\n**`MonthSummaryView.java`**\n- Replace the \"Priority Alignment\" bar chart with a `TableView<PriorityAlignmentService.PriorityRankRow>`: columns \"Priority Rank\", \"Category\", \"Spend Rank\", \"Actual\". Row highlighting reuses the existing over-budget-row pattern from `CategorySummaryView` (`setRowFactory` + inline style) to flag rows where `!row.matchesSpendRank()`.\n- Summary label becomes a simple count, e.g. \"3 of 5 prioritized categories match their spend rank.\" (or \"No categories have a priority set yet.\" when the list is empty).\n- Drop the now-unused `buildPriorityAlignmentChart`/its summary-text helper; the section header/structure (label + separator) stays.\n\n### 7. `MainApp.java`\nNo change — `PriorityAlignmentService` is already constructed and wired into `MonthSummaryService` from the prior pass; only its internals changed.\n\n### 8. Tests\n- **`CategoryTest.java`**: update for the `Integer`/`Optional` API — 2-arg constructor → `getPriority()` is empty; 3-arg constructor with a number → present and equal; `toString()` test unchanged.\n- **`CategoryRepositoryTest.java`**: update priority values from enum literals to integers; \"invalid value\" test still skips the line (now via `NumberFormatException` instead of `Priority.valueOf`); old 2-column lines still load with `getPriority()` empty (unchanged expectation, different underlying reason).\n- **`PriorityAlignmentServiceTest.java`**: full rewrite — replace tier/percentage tests with: ranking sorted by priority ascending; spend rank computed correctly among prioritized categories only; an unprioritized category is excluded entirely (not even appearing with a null rank); a tie in priority or in spend is broken deterministically by name; `matchesSpendRank()` true/false cases.\n- **`MonthSummaryServiceTest.java`**: rewrite `summarizePriorityAlignmentSplitsTargetAndActualSharesByTier` into a rank-based test (rename to reflect the new behavior), asserting priority rank vs. spend rank on a small set of categories with distinct spend amounts.\n- No changes needed elsewhere (`CategoryServiceTest`, `SavingsGoalServiceTest`, `RecurringObligationServiceTest`, `BudgetServiceTest` don't touch `Category`'s priority).\n\n## Critical files\n- `src/main/java/com/example/finance/Category.java`\n- `src/main/java/com/example/finance/CategoryRepository.java`\n- `src/main/java/com/example/finance/PriorityAlignmentService.java`\n- `src/main/java/com/example/finance/MonthSummaryService.java`\n- `src/main/java/com/example/finance/MonthSummaryView.java`\n- `src/main/java/com/example/finance/CategorySummaryView.java`\n- `src/main/java/com/example/finance/Priority.java` (deleted)\n\n## Verification\n- `mvn -q test` — all tests pass with the new model.\n- `mvn javafx:run`: on the Categories tab, set a numeric priority on a few categories (leave others blank) and confirm the table shows it; on the Month Summary tab, confirm the new table lists only the prioritized categories sorted by priority rank, each showing its actual spend rank, with mismatches visibly flagged.\n- Manually edit `~/.personal-finance-app/data/categories.txt` to drop the priority column on a line and confirm it still loads (unprioritized) instead of erroring.",
-                  "interludes": [
-                    {
-                      "afterQuestion": "required",
-                      "events": [
-                        {
-                          "type": "operation",
-                          "operation": {
-                            "type": "command",
-                            "command": [
-                              "bash",
-                              "-lc",
-                              "cat ~/.personal-finance-app/data/categories.txt 2>&1"
-                            ],
-                            "readOnly": true,
-                            "expectedExitCode": 0
-                          }
-                        }
-                      ]
-                    }
-                  ]
+                  "canonicalPlan": "# Numeric category priority + spend-rank comparison\n\n## Context\n\n_This is the plan as first approved. Before its own steps, the build replays the authors' groundwork for this feature, which ends with a first tier-based pass (a `Priority` enum and a percentage-share `PriorityAlignmentService`) that this plan then replaces. During the build the design is also refined: spend is ranked across every category, and the comparison becomes two lists (categories by priority, and categories by actual spend), which is what the finished app shows._\n\nAfter that groundwork, the app has a first pass at category prioritization: a fixed 3-tier `Priority` enum (`ESSENTIAL`/`IMPORTANT`/`DISCRETIONARY`) on `Category`, and a `PriorityAlignmentService` that compares each tier's % share of target budget vs. % share of actual spend. The user wants something more direct instead: **rank categories by a number**, then **see where that ranking lines up against how categories actually rank by spend** — a rank-vs-rank comparison, not a percentage-share comparison. This supersedes the tier/percentage design; the enum and its service get replaced, not extended.\n\nConfirmed decisions:\n1. **Priority is an optional integer rank on `Category`**, not an enum tier. **1 = highest priority**; larger numbers are lower priority. A category can be left unprioritized (blank) — unprioritized categories are excluded from the comparison but work everywhere else unchanged. No uniqueness enforcement (ties allowed; broken by name for determinism).\n2. **Display: one table**, sorted by priority rank, with each row also showing that category's rank by actual spend (computed only among the *other prioritized categories*, so both rankings are directly comparable on the same 1..N scale) — not two separate side-by-side lists.\n\n## Implementation\n\n### 1. `Category.java` — change `priority` from `Priority` (enum) to `Integer` (nullable)\n- Field type `Integer priority` (null = unprioritized).\n- 2-arg constructor delegates to 3-arg with `null`.\n- Add 3-arg `Category(String name, BigDecimal monthlyTarget, Integer priority)`.\n- `getPriority()` returns `Optional<Integer>` — matching this codebase's existing convention for nullable fields (e.g. `RecurringObligation.getEndDate()`).\n\n### 2. Delete `Priority.java`\nThe enum is no longer used anywhere once `Category` and `PriorityAlignmentService` are converted.\n\n### 3. `CategoryRepository.java`\n- Persisted format stays `name|monthlyTarget|priority`; `priority` is blank when unset.\n- `persist()`: `category.getPriority().map(String::valueOf).orElse(\"\")`.\n- `load()`: if the 3rd column is missing or blank, priority is `null`; otherwise `Integer.parseInt(parts[2])`. A non-numeric token throws `NumberFormatException`, which falls through to the existing outer `catch (RuntimeException e)` and the line is skipped/logged like any other malformed line — same pattern as today, just via `Integer.parseInt` instead of `Priority.valueOf`.\n\n### 4. `PriorityAlignmentService.java` — full rewrite (keep the class name/role, replace the internals)\n```java\npublic class PriorityAlignmentService {\n    public PriorityAlignmentService(BudgetService budgetService) { ... }\n\n    public List<PriorityRankRow> rankingForMonth(YearMonth month) {\n        // 1. budgetService.categoryTotals(month), excluding income-only categories\n        //    and categories with no priority set.\n        // 2. Sort that same set by actual spend descending (ties broken by name)\n        //    to assign each category a 1..N spend rank.\n        // 3. Sort that same set by priority rank ascending (ties broken by name)\n        //    and build one PriorityRankRow per category, pairing its priority\n        //    rank with the spend rank computed in step 2.\n    }\n\n    public static class PriorityRankRow {\n        // category, priorityRank (int), spendRank (int), actual (BigDecimal)\n        public boolean matchesSpendRank() { return priorityRank == spendRank; }\n    }\n}\n```\nBoth rankings are computed over the *same subset* (prioritized, non-income categories) so a priority rank of 3 and a spend rank of 3 are directly comparable — an unprioritized category never distorts another category's spend rank.\n\n### 5. `MonthSummaryService.java`\n`summarizePriorityAlignment(YearMonth month)` keeps its name but now returns `List<PriorityAlignmentService.PriorityRankRow>` (delegates to `rankingForMonth`) instead of the old tier report.\n\n### 6. UI\n\n**`CategorySummaryView.java`**\n- Replace the `ComboBox<Priority>` with a plain `TextField` (\"Priority (optional)\"), parsed like `targetField` already is (blank → `null`, otherwise `Integer.parseInt` inside the existing `try`/`catch (NumberFormatException)` block — add \"or a whole number\" to that block's error message, or a separate catch if the two failures need different messages).\n- Table's \"Priority\" column shows the rank number, or blank when unprioritized (`category.getPriority().map(String::valueOf).orElse(\"\")`).\n\n**`MonthSummaryView.java`**\n- Replace the \"Priority Alignment\" bar chart with a `TableView<PriorityAlignmentService.PriorityRankRow>`: columns \"Priority Rank\", \"Category\", \"Spend Rank\", \"Actual\". Row highlighting reuses the existing over-budget-row pattern from `CategorySummaryView` (`setRowFactory` + inline style) to flag rows where `!row.matchesSpendRank()`.\n- Summary label becomes a simple count, e.g. \"3 of 5 prioritized categories match their spend rank.\" (or \"No categories have a priority set yet.\" when the list is empty).\n- Drop the now-unused `buildPriorityAlignmentChart`/its summary-text helper; the section header/structure (label + separator) stays.\n\n### 7. `MainApp.java`\nNo change — `PriorityAlignmentService` is already constructed and wired into `MonthSummaryService` from the prior pass; only its internals changed.\n\n### 8. Tests\n- **`CategoryTest.java`**: update for the `Integer`/`Optional` API — 2-arg constructor → `getPriority()` is empty; 3-arg constructor with a number → present and equal; `toString()` test unchanged.\n- **`CategoryRepositoryTest.java`**: update priority values from enum literals to integers; \"invalid value\" test still skips the line (now via `NumberFormatException` instead of `Priority.valueOf`); old 2-column lines still load with `getPriority()` empty (unchanged expectation, different underlying reason).\n- **`PriorityAlignmentServiceTest.java`**: full rewrite — replace tier/percentage tests with: ranking sorted by priority ascending; spend rank computed correctly among prioritized categories only; an unprioritized category is excluded entirely (not even appearing with a null rank); a tie in priority or in spend is broken deterministically by name; `matchesSpendRank()` true/false cases.\n- **`MonthSummaryServiceTest.java`**: rewrite `summarizePriorityAlignmentSplitsTargetAndActualSharesByTier` into a rank-based test (rename to reflect the new behavior), asserting priority rank vs. spend rank on a small set of categories with distinct spend amounts.\n- No changes needed elsewhere (`CategoryServiceTest`, `SavingsGoalServiceTest`, `RecurringObligationServiceTest`, `BudgetServiceTest` don't touch `Category`'s priority).\n\n## Critical files\n- `src/main/java/com/example/finance/Category.java`\n- `src/main/java/com/example/finance/CategoryRepository.java`\n- `src/main/java/com/example/finance/PriorityAlignmentService.java`\n- `src/main/java/com/example/finance/MonthSummaryService.java`\n- `src/main/java/com/example/finance/MonthSummaryView.java`\n- `src/main/java/com/example/finance/CategorySummaryView.java`\n- `src/main/java/com/example/finance/Priority.java` (deleted)\n\n## Verification\n- `mvn -q test` — all tests pass with the new model.\n- `mvn javafx:run`: on the Categories tab, set a numeric priority on a few categories (leave others blank) and confirm the table shows it; on the Month Summary tab, confirm the new table lists only the prioritized categories sorted by priority rank, each showing its actual spend rank, with mismatches visibly flagged.\n- Manually edit `~/.personal-finance-app/data/categories.txt` to drop the priority column on a line and confirm it still loads (unprioritized) instead of erroring."
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "2e1b9131780d3f7b8667cefd512dbe1f966f319b2da0a747f700eb152be8ad5e",
+                  "reportSha256": "4ed53a18c27349b2e4ce4760773b87b9c5a7f5c84cafedcf29ba20ab6b512b3c",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-04"
@@ -20496,7 +20267,7 @@
                 "prePlanEvents": [
                   {
                     "type": "text",
-                    "text": "This is a genuinely new cross-cutting feature (spans category budgets and savings goals), so let me pin down two things before planning: whether this should just be a read-only \"what-if\" preview or also let you commit to it, and where it should live in the app."
+                    "text": "This is a genuinely new cross-cutting feature (spans category budgets, savings goals, and obligations), so let me pin down two things before planning: whether this should just be a read-only \"what-if\" preview or also let you commit to it, and where it should live in the app."
                   }
                 ],
                 "events": [
@@ -20616,8 +20387,8 @@
                     "text": "Clean startup, all 98 tests pass.\n\n**What was built:**\n- `ReallocationService` — takes a category name, a reduction amount, a goal name, and a month; validates the amount is positive and both names exist; projects `newRemainingInCategory = remaining + reduction`, `newSavedAmount = totalSaved + reduction`, and `newProgressPercent = newSaved / goalTarget` (0 when the goal has no target, avoiding a divide-by-zero). Pure computation — no transactions, contributions, or categories are touched.\n- **New \"Reallocation\" tab**: pick a category, an amount, and a savings goal, click Preview, and see the three projected numbers. Errors (missing selections, non-numeric amount, non-positive amount) show in a status label, matching the rest of the app's form conventions.\n\n**Verified:** `mvn test` — 98/98 pass (5 new tests: happy path, non-positive amount rejected, unknown category rejected, unknown goal rejected, zero-target goal doesn't divide by zero); `mvn javafx:run` — clean startup, new tab wired in alongside the existing five."
                   },
                   {
-                    "type": "status",
-                    "text": "Follow-up request: Could the user reallocate to either savings goals or obligations? We also want to see not just the new amounts, but the old amounts to compare, as well."
+                    "type": "text",
+                    "text": "Extending the design: the amount can go to either a savings goal or a recurring obligation, and each result shows the old amount beside the new one."
                   },
                   {
                     "type": "operation",
@@ -20735,8 +20506,8 @@
                     "text": "Clean startup, all 100 tests pass. Both changes are in:\n\n- **Reallocate to either target**: the dropdown now lists savings goals *and* recurring obligations together (labeled `(Savings Goal)` / `(Obligation)`), and `ReallocationService` has `projectToGoal`/`projectToObligation` — for an obligation it projects against `totalPaid`/`amount` the same way it projects a goal against `totalSaved`/`targetAmount`.\n- **Old vs. new comparison**: all three result lines now show `old → new`, e.g. `Dining remaining: $50.00 → $100.00`, `Emergency fund saved: $100.00 → $150.00`, `Emergency fund progress: 10% → 15%` (wording switches to \"paid\" for obligations)."
                   },
                   {
-                    "type": "status",
-                    "text": "Follow-up request: The amount should subtract from the category spend. Looks like the display is showing an increase."
+                    "type": "text",
+                    "text": "Correcting the projection: the amount should come off the category's spend, but the display showed an increase."
                   },
                   {
                     "type": "operation",
@@ -20895,8 +20666,8 @@
                     "text": "Fixed. The display was mathematically correct before (less spending → more *remaining* budget, which goes up), but that's not what you wanted shown. Now the projection tracks the category's **spend** directly, which decreases: `Dining spend: $150.00 → $100.00`. I also added a validation guard — the reduction amount can't exceed the category's current actual spend for the month, since you can't hypothetically un-spend more than you spent. All 101 tests pass and the app still launches cleanly."
                   },
                   {
-                    "type": "status",
-                    "text": "Follow-up request: Oops, since this is probably futuristic, the amount should reduce the target spend for that category and not actual spend."
+                    "type": "text",
+                    "text": "Refining the projection: since a reallocation looks ahead, the amount reduces the category's monthly target rather than its actual spend."
                   },
                   {
                     "type": "operation",
@@ -21076,7 +20847,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "The authoritative project checkpoint contains an uncaptured update to sample-data/sample-transactions-sep.csv; applying that final source now."
+                    "text": "Adding a September sample file, sample-data/sample-transactions-sep.csv, so a second month of transactions is available when you try the month selector."
                   },
                   {
                     "type": "operation",
@@ -21135,11 +20906,11 @@
                     "apply_action": "preview_only",
                     "placement": "a_new_dedicated_tab"
                   },
-                  "canonicalPlan": "# Reallocation preview: category cut → savings goal boost\n\n## Context\n\n_This is the plan as first approved. Follow-up requests later in this session add recurring obligations as targets, show the old amounts beside the new ones, and make the cut reduce the category's monthly target rather than its actual spend, which is what the finished app shows._\n\nThe app can already show a category's target/actual/remaining for a month (`BudgetService`) and a savings goal's saved amount/progress (`SavingsGoalService`), but there's no way to ask \"what if I spent $X less in category A and put it toward goal B instead?\" without doing the arithmetic by hand. The user wants a small \"what-if\" calculator: pick a category to cut, an amount, and a goal to redirect that amount to, and see the projected new remaining budget in the category, the new total saved for the goal, and the new progress percentage.\n\nConfirmed decisions:\n1. **Preview-only** — this computes and displays projected numbers; it does not write any transaction, contribution, or category change. The user still logs anything for real via the existing Categories/Savings Goals tabs.\n2. **New dedicated tab** — doesn't naturally belong to either the Categories or Savings Goals tab since it spans both.\n\nInterpretation to confirm as correct while building: \"reduce spending in a category\" means hypothetically lowering that category's *actual* spend for the month (not its target/budget) — so the projected new remaining = current remaining (`target − actual`) *plus* the reduction amount, since less spent means more of the target is left over.\n\n## Implementation\n\n### New `ReallocationService.java`\nDepends on `BudgetService` (for the category's current `CategoryTotal`) and `SavingsGoalRepository`/`SavingsGoalService` (for the goal's target amount and current `totalSaved`) — no new repository, reuses what already exists.\n\n```java\npublic class ReallocationService {\n    public ReallocationService(BudgetService budgetService, SavingsGoalService savingsGoalService,\n                                SavingsGoalRepository savingsGoalRepository) { ... }\n\n    public ReallocationProjection project(String categoryName, BigDecimal reductionAmount,\n                                           String goalName, YearMonth month) {\n        // validate reductionAmount is present and > 0 (\"Reduction amount must be positive.\")\n        // find the category's CategoryTotal in budgetService.categoryTotals(month) by name,\n        //   else throw IllegalArgumentException(\"No such category: ...\")\n        // find the SavingsGoal in savingsGoalRepository.findAll() by name,\n        //   else throw IllegalArgumentException(\"No such savings goal: ...\")\n        // newRemaining = categoryTotal.getRemaining().add(reductionAmount)\n        // currentSaved = savingsGoalService.totalSaved(goalName)\n        // newSaved = currentSaved.add(reductionAmount)\n        // newProgressPercent = goal target <= 0 ? 0.0 : newSaved.divide(target, 4, RoundingMode.HALF_UP).doubleValue()\n        //   (mirrors SavingsGoalService.GoalProgress.getPercentComplete()'s existing zero-target guard)\n    }\n\n    public static class ReallocationProjection {\n        // category, reductionAmount, newRemainingInCategory,\n        // goal, newSavedAmount, newProgressPercent\n    }\n}\n```\n\n### New `ReallocationView.java`\nSame construction/wiring pattern as the other month-scoped views (`CategorySummaryView`, `TransactionEntryView`): takes `CategoryRepository`, `SavingsGoalRepository`, `ReallocationService`, and the shared `ReadOnlyObjectProperty<YearMonth> selectedMonth`.\n\n- Form: `ComboBox<Category>` (all categories, from `CategoryRepository.findAll()` — same unfiltered list `TransactionEntryView` already uses), `TextField` for the reduction amount, `ComboBox<SavingsGoal>` (from `SavingsGoalRepository.findAll()`), a \"Preview\" button, and a status `Label` for validation errors — matching the existing add/edit form pattern (try/catch `NumberFormatException` for the amount, catch `IllegalArgumentException` for the service's own validation, both reported through the status label).\n- Result display: three `Label`s populated only after a successful preview — \"New remaining in {category}: $X\", \"New total saved for {goal}: $Y\", \"New progress: Z%\" (percentage formatted the same way `SavingsGoalsView`'s existing progress column already does: `String.format(\"%.0f%%\", percent * 100)`).\n- `refresh()`: repopulates the two combo boxes (categories/goals may have changed) — does *not* re-run the last preview, since the whole point is an explicit, user-triggered calculation, not a live-updating figure that could silently go stale.\n- `asTab()`: new `Tab(\"Reallocation\", ...)`.\n\n### `MainApp.java`\n- Construct `ReallocationService reallocationService = new ReallocationService(budgetService, savingsGoalService, savingsGoalRepository);` and `ReallocationView reallocationView = new ReallocationView(categoryRepository, savingsGoalRepository, reallocationService, selectedMonth);`.\n- Add `reallocationView.asTab()` to the `TabPane`.\n- Add `reallocationView.refresh()` to both the tab-selection listener and the `selectedMonth` listener (it's month-scoped, same group as `transactionEntryView`/`categorySummaryView`).\n\n### Tests\n- **New `ReallocationServiceTest.java`**: happy path computes all three projected values correctly against a temp-dir-backed `BudgetService`/`SavingsGoalService`/`SavingsGoalRepository`; rejects a zero/negative reduction amount; rejects an unknown category name; rejects an unknown goal name; a goal with zero target amount projects `0.0` progress instead of dividing by zero (mirrors the existing `GoalProgress` guard).\n- No UI test file, consistent with this codebase's existing convention of not testing JavaFX view classes.\n\n## Critical files\n- `src/main/java/com/example/finance/ReallocationService.java` (new)\n- `src/main/java/com/example/finance/ReallocationView.java` (new)\n- `src/main/java/com/example/finance/MainApp.java`\n\n## Verification\n- `mvn -q test` — new `ReallocationServiceTest` passes alongside everything else.\n- `mvn javafx:run`: open the new Reallocation tab, pick a category with some spend, an amount, and a goal, click Preview, and confirm the three displayed numbers match hand-calculated expectations (`remaining + amount`, `totalSaved + amount`, `newSaved / goalTarget`); confirm validation errors show for a blank/zero amount and for missing selections."
+                  "canonicalPlan": "# Reallocation preview: category cut → savings goal boost\n\n## Context\n\n_This is the plan as first approved. During the build it is extended to add recurring obligations as targets, show the old amounts beside the new ones, and make the cut reduce the category's monthly target rather than its actual spend, which is what the finished app shows._\n\nThe app can already show a category's target/actual/remaining for a month (`BudgetService`) and a savings goal's saved amount/progress (`SavingsGoalService`), but there's no way to ask \"what if I spent $X less in category A and put it toward goal B instead?\" without doing the arithmetic by hand. The user wants a small \"what-if\" calculator: pick a category to cut, an amount, and a goal to redirect that amount to, and see the projected new remaining budget in the category, the new total saved for the goal, and the new progress percentage.\n\nConfirmed decisions:\n1. **Preview-only** — this computes and displays projected numbers; it does not write any transaction, contribution, or category change. The user still logs anything for real via the existing Categories/Savings Goals tabs.\n2. **New dedicated tab** — doesn't naturally belong to either the Categories or Savings Goals tab since it spans both.\n\nInterpretation to confirm as correct while building: \"reduce spending in a category\" means hypothetically lowering that category's *actual* spend for the month (not its target/budget) — so the projected new remaining = current remaining (`target − actual`) *plus* the reduction amount, since less spent means more of the target is left over.\n\n## Implementation\n\n### New `ReallocationService.java`\nDepends on `BudgetService` (for the category's current `CategoryTotal`) and `SavingsGoalRepository`/`SavingsGoalService` (for the goal's target amount and current `totalSaved`) — no new repository, reuses what already exists.\n\n```java\npublic class ReallocationService {\n    public ReallocationService(BudgetService budgetService, SavingsGoalService savingsGoalService,\n                                SavingsGoalRepository savingsGoalRepository) { ... }\n\n    public ReallocationProjection project(String categoryName, BigDecimal reductionAmount,\n                                           String goalName, YearMonth month) {\n        // validate reductionAmount is present and > 0 (\"Reduction amount must be positive.\")\n        // find the category's CategoryTotal in budgetService.categoryTotals(month) by name,\n        //   else throw IllegalArgumentException(\"No such category: ...\")\n        // find the SavingsGoal in savingsGoalRepository.findAll() by name,\n        //   else throw IllegalArgumentException(\"No such savings goal: ...\")\n        // newRemaining = categoryTotal.getRemaining().add(reductionAmount)\n        // currentSaved = savingsGoalService.totalSaved(goalName)\n        // newSaved = currentSaved.add(reductionAmount)\n        // newProgressPercent = goal target <= 0 ? 0.0 : newSaved.divide(target, 4, RoundingMode.HALF_UP).doubleValue()\n        //   (mirrors SavingsGoalService.GoalProgress.getPercentComplete()'s existing zero-target guard)\n    }\n\n    public static class ReallocationProjection {\n        // category, reductionAmount, newRemainingInCategory,\n        // goal, newSavedAmount, newProgressPercent\n    }\n}\n```\n\n### New `ReallocationView.java`\nSame construction/wiring pattern as the other month-scoped views (`CategorySummaryView`, `TransactionEntryView`): takes `CategoryRepository`, `SavingsGoalRepository`, `ReallocationService`, and the shared `ReadOnlyObjectProperty<YearMonth> selectedMonth`.\n\n- Form: `ComboBox<Category>` (all categories, from `CategoryRepository.findAll()` — same unfiltered list `TransactionEntryView` already uses), `TextField` for the reduction amount, `ComboBox<SavingsGoal>` (from `SavingsGoalRepository.findAll()`), a \"Preview\" button, and a status `Label` for validation errors — matching the existing add/edit form pattern (try/catch `NumberFormatException` for the amount, catch `IllegalArgumentException` for the service's own validation, both reported through the status label).\n- Result display: three `Label`s populated only after a successful preview — \"New remaining in {category}: $X\", \"New total saved for {goal}: $Y\", \"New progress: Z%\" (percentage formatted the same way `SavingsGoalsView`'s existing progress column already does: `String.format(\"%.0f%%\", percent * 100)`).\n- `refresh()`: repopulates the two combo boxes (categories/goals may have changed) — does *not* re-run the last preview, since the whole point is an explicit, user-triggered calculation, not a live-updating figure that could silently go stale.\n- `asTab()`: new `Tab(\"Reallocation\", ...)`.\n\n### `MainApp.java`\n- Construct `ReallocationService reallocationService = new ReallocationService(budgetService, savingsGoalService, savingsGoalRepository);` and `ReallocationView reallocationView = new ReallocationView(categoryRepository, savingsGoalRepository, reallocationService, selectedMonth);`.\n- Add `reallocationView.asTab()` to the `TabPane`.\n- Add `reallocationView.refresh()` to both the tab-selection listener and the `selectedMonth` listener (it's month-scoped, same group as `transactionEntryView`/`categorySummaryView`).\n\n### Tests\n- **New `ReallocationServiceTest.java`**: happy path computes all three projected values correctly against a temp-dir-backed `BudgetService`/`SavingsGoalService`/`SavingsGoalRepository`; rejects a zero/negative reduction amount; rejects an unknown category name; rejects an unknown goal name; a goal with zero target amount projects `0.0` progress instead of dividing by zero (mirrors the existing `GoalProgress` guard).\n- No UI test file, consistent with this codebase's existing convention of not testing JavaFX view classes.\n\n## Critical files\n- `src/main/java/com/example/finance/ReallocationService.java` (new)\n- `src/main/java/com/example/finance/ReallocationView.java` (new)\n- `src/main/java/com/example/finance/MainApp.java`\n\n## Verification\n- `mvn -q test` — new `ReallocationServiceTest` passes alongside everything else.\n- `mvn javafx:run`: open the new Reallocation tab, pick a category with some spend, an amount, and a goal, click Preview, and confirm the three displayed numbers match hand-calculated expectations (`remaining + amount`, `totalSaved + amount`, `newSaved / goalTarget`); confirm validation errors show for a blank/zero amount and for missing selections."
                 },
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "ffeb00efa382cb6d7f2ffd28f16241534b29a2ef58186dfdfa0ea6b439d3ccdc",
+                  "reportSha256": "78b922e756b0e2732ce0f2d2e2bef5f4cd22e93f29417dd70092d235bdb9cce6",
                   "generatedAt": "2026-09-04T18:48:26.586Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-06"

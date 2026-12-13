@@ -23,7 +23,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { basename, join, resolve as resolvePath } from "node:path";
+import { basename, join, relative, resolve as resolvePath } from "node:path";
 import type { Args } from "../cli";
 import { boolFlag, formatFlag, numberFlag, stringFlag } from "../cli";
 import { bookChoices, resolveScope } from "../books";
@@ -31,7 +31,7 @@ import { resolveContent } from "../content";
 import { exampleJson, finalResponse, report, resume, type Counts, type Resume } from "../exercises";
 import type { Content, Example } from "../content/types";
 import type { ProgressLog } from "../log/progress";
-import { companionFiles, exerciseWrites, responseFilePath } from "../exerciseFiles";
+import { companionFiles, fileList, responseFilePath, runWrites } from "../exerciseFiles";
 import { which } from "../agents/util";
 import { read, markIfNew } from "../log/progress";
 import { CliError, bold, cyan, dim, explanationBlock, glyph, green, json, out, red } from "../output";
@@ -184,6 +184,23 @@ export async function next(args: Args): Promise<void> {
     throw new CliError(message, "missing_runtime", hint);
   }
 
+  // Say what was written, and that a window is opening, before the program
+  // runs: a windowed program holds the terminal until it is closed, and the
+  // reader saw nothing until then (book run 7, py 8.14, java 10.13).
+  const workspace = workspacePathFor(content, ex);
+  if (format === "text") {
+    out();
+    out(`  ${bold(ex.title)}  ${dim(ex.id)}`);
+    out(`  ${dim(`${ex.bookTitle} ${glyph.bullet} ${ex.chapterTitle}`)}`);
+    printPreparedFileNotices(prepared, step.id);
+    const written = [path, ...prepared.scaffoldFiles.map((file) => resolvePath(cwd, file))];
+    out(dim(`  ${wrote || prepared.scaffoldFiles.length > 0 ? "Wrote" : "Using"} ${fileList(written)}.`));
+    if (step.execution.launch?.surface === "external") {
+      out();
+      out(`  ${cyan(glyph.arrow)} Opening the program window… close it to finish.`);
+    }
+  }
+
   let stdout = "";
   let stderr = "";
   let exitCode = 0;
@@ -258,24 +275,22 @@ export async function next(args: Args): Promise<void> {
     return;
   }
 
-  // Text output: show the exercise, the code, the run result, and what's next.
-  out();
-  out(`  ${bold(ex.title)}  ${dim(ex.id)}`);
-  out(`  ${dim(`${ex.bookTitle} ${glyph.bullet} ${ex.chapterTitle}`)}`);
-  printPreparedFileNotices(prepared, step.id);
+  // Text output: the code, the run result, and what's next (the header and
+  // the files were printed before the run).
   if (ex.description) {
     out();
     out(`  ${ex.description}`);
   }
   out();
-  out(`  ${cyan("Code")} ${dim(`(${ex.language})`)}`);
+  out(`  ${cyan("Code")} ${dim(`(${relative(workspace, path).split("\\").join("/")})`)}`);
   out(`\`\`\`${ex.language}`);
   out(step.response);
   out("```");
 
   if (ok && step.explanation) {
     out();
-    for (const line of explanationBlock(step.explanation)) out(line);
+    // It has just run, so no "run with:" hint (java-11-01's read "Use the guided replay…").
+    for (const line of explanationBlock(step.explanation, { ran: true })) out(line);
   }
 
   if (!useTty) {
@@ -333,7 +348,7 @@ function showNext(
   const step = finalResponse(ex);
   const into = stringFlag(args, "into");
   const workspace = workspacePathFor(content, ex);
-  const writes = into ? [resolvePath(into)] : exerciseWrites(ex, step).map((file) => join(workspace, file));
+  const writes = into ? [resolvePath(into)] : runWrites(ex, step).map((file) => join(workspace, file));
   const path = into ? resolvePath(into) : join(workspace, responseFilePath(ex, step));
   const runCommand = `aifirst run ${step.id}`;
 
@@ -387,7 +402,7 @@ function showNext(
     out("```");
   }
   out();
-  out(`  Running it writes ${writes.length === 1 ? writes[0] : writes.slice(0, 6).join(", ") + (writes.length > 6 ? `, and ${writes.length - 6} more` : "")}.`);
+  out(`  Running it writes ${fileList(writes)}.`);
   out(dim("  Nothing has been written, run or recorded yet."));
   out();
   out(`  ${cyan(glyph.arrow)} ${bold(runCommand)}    ${dim("write it, run it and record it when you are ready")}`);

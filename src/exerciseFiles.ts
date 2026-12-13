@@ -21,14 +21,46 @@ function safe(path: string): boolean {
   return !posix.isAbsolute(path) && !path.split(/[\\/]+/).includes("..");
 }
 
+/** Trailing-newline differences are not a difference in the code. */
+function sameCode(a: string, b: string): boolean {
+  return a.replace(/\r\n/g, "\n").replace(/\n+$/, "") === b.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+}
+
+/**
+ * The scaffold file that is this step's own file, when its captured replay
+ * writes the response into the project: py-9-01's `main.py` (the same code),
+ * java-11-01's `src/main/java/com/example/finance/Transaction.java` (the file
+ * `scaffold.responseFile` names, with its package line). Running such a step
+ * wrote a second copy under a title-derived name at the workspace root, which
+ * the replay never writes: `save_the_duckling.py`, and a `Transaction.java`
+ * with no package (book run 7, py 8.15, java 10.13). Relative to the
+ * scaffold's root; undefined for every other step.
+ */
+export function scaffoldResponseFile(step: Step): { path: string; content: string } | undefined {
+  const scaffold = step.scaffold as LayoutScaffold | undefined;
+  if (!scaffold || scaffold.projectRoot) return undefined;
+  const replayed = new Set(replayChangedFiles(step));
+  if (replayed.size === 0) return undefined;
+  const inline = (scaffold.files ?? []).filter((file): file is typeof file & { content: string } =>
+    safe(file.path) && replayed.has(posix.normalize(file.path)) && typeof file.content === "string");
+  const named = scaffold.responseFile
+    ? inline.filter((file) => posix.basename(file.path) === scaffold.responseFile)
+    : [];
+  const match = named.length === 1 ? named[0] : inline.find((file) => sameCode(file.content, step.response));
+  return match ? { path: posix.normalize(match.path), content: match.content } : undefined;
+}
+
 /** The exercise's own file, relative to the book workspace. */
 export function responseFilePath(example: Example, step: Step): string {
-  return exercisePath(example, step);
+  const own = scaffoldResponseFile(step);
+  if (!own) return exercisePath(example, step);
+  const directory = projectDirectory(example, step);
+  return directory ? posix.join(directory, own.path) : own.path;
 }
 
 /** The directory scaffold paths are relative to, relative to the book workspace ("" for the root). */
 export function projectDirectory(example: Example, step: Step): string {
-  const path = responseFilePath(example, step);
+  const path = exercisePath(example, step);
   const scaffold = step.scaffold as LayoutScaffold | undefined;
   let directory = posix.dirname(path);
   if (scaffold?.projectRoot && scaffold.responsePath) {
@@ -66,6 +98,46 @@ export function exerciseWrites(example: Example, step: Step): string[] {
 }
 
 /**
+ * Every file `aifirst run` (and `next --run`) writes for this step: what
+ * exerciseWrites names, plus the scaffold files it writes without the
+ * replay, such as py-9-01's nine generated images (book run 7, py 8.15).
+ */
+export function runWrites(example: Example, step: Step): string[] {
+  const directory = projectDirectory(example, step);
+  const scaffold = (step.scaffold?.files ?? [])
+    .filter((file) => safe(file.path))
+    .map((file) => directory ? posix.join(directory, file.path) : posix.normalize(file.path));
+  return [...new Set([...exerciseWrites(example, step), ...scaffold])];
+}
+
+/**
+ * A list of files for one line of text: a directory holding four or more of
+ * them is named once with its count (`assets/ (9 files)`), and the list
+ * stops after `limit` entries with how many more there are.
+ */
+export function fileList(files: string[], limit = 6): string {
+  const parent = (file: string) => file.replace(/\\/g, "/").replace(/\/[^/]*$/, "");
+  const counts = new Map<string, number>();
+  for (const file of files) counts.set(parent(file), (counts.get(parent(file)) ?? 0) + 1);
+  // The directory most files share is the workspace or project root, never grouped.
+  const root = [...counts].sort((a, b) => a[0].length - b[0].length)[0]?.[0];
+  const entries: string[] = [];
+  const grouped = new Set<string>();
+  for (const file of files) {
+    const directory = parent(file);
+    const count = counts.get(directory) ?? 0;
+    if (directory !== root && count >= 4 && directory !== file) {
+      if (!grouped.has(directory)) entries.push(`${directory}/ (${count} files)`);
+      grouped.add(directory);
+    } else {
+      entries.push(file);
+    }
+  }
+  if (entries.length === 1) return entries[0]!;
+  return entries.slice(0, limit).join(", ") + (entries.length > limit ? `, and ${entries.length - limit} more` : "");
+}
+
+/**
  * Why a file is shown beside the exercise's own code:
  * - `book`: the book prints it (a test written alongside, a second listing,
  *   a module of a multi-file project), so it is shown in full;
@@ -91,11 +163,6 @@ function languageOf(path: string): string | undefined {
   if (path.endsWith(".py")) return "python";
   if (path.endsWith(".java")) return "java";
   return undefined;
-}
-
-/** Trailing-newline differences are not a difference in the code. */
-function sameText(a: string, b: string): boolean {
-  return a.replace(/\r\n/g, "\n").replace(/\n+$/, "") === b.replace(/\r\n/g, "\n").replace(/\n+$/, "");
 }
 
 function stem(path: string): string {
@@ -155,6 +222,7 @@ export function exerciseCodeFiles(example: Example, step: Step, content?: Conten
   const directory = projectDirectory(example, step);
   const at = (path: string) => directory ? posix.join(directory, path) : posix.normalize(path);
   const replayed = replayChangedFiles(step);
+  const own = scaffoldResponseFile(step);
   const steps = () => content?.steps ?? resolveContent().content.steps;
   const files: CompanionFile[] = [];
   for (const raw of scaffold.files ?? []) {
@@ -166,7 +234,8 @@ export function exerciseCodeFiles(example: Example, step: Step, content?: Conten
       // A project replay: the files it writes or edits, other than the one
       // its response is (main.py, level_editor.py), then the modules it
       // builds on unchanged (py-9-03's assets_gen.py, from py-9-02).
-      if (file.content === undefined || sameText(file.content, step.response)) continue;
+      if (file.content === undefined || sameCode(file.content, step.response)) continue;
+      if (own && posix.normalize(file.path) === own.path) continue;
       const changed = replayed.includes(file.path.replace(/^\.\//, ""));
       const from = (step as ReplayStep).replay?.initialState?.fromExercise;
       if (changed) files.push({ path: at(file.path), language, code: file.content, role: "book" });
@@ -179,8 +248,8 @@ export function exerciseCodeFiles(example: Example, step: Step, content?: Conten
       files.push({ path: at(file.path), language, code, role: "carried", from: file.fromExercise });
       continue;
     }
-    if (file.content === undefined || sameText(file.content, step.response)) continue;
-    const earlier = file.printed ? undefined : steps().find((candidate) => candidate.id !== step.id && sameText(candidate.response, file.content!));
+    if (file.content === undefined || sameCode(file.content, step.response)) continue;
+    const earlier = file.printed ? undefined : steps().find((candidate) => candidate.id !== step.id && sameCode(candidate.response, file.content!));
     files.push({
       path: at(file.path),
       language,
@@ -200,13 +269,13 @@ export function exerciseCodeFiles(example: Example, step: Step, content?: Conten
   // The program the run launches, when it is not the exercise's own file, is
   // a helper, unless the book prints it.
   const entry = runEntryStem(step);
-  const own = stem(responseFilePath(example, step));
+  const ownStem = stem(responseFilePath(example, step));
   const prompt = step.prompt ?? "";
   const printed = new Set((scaffold.files as ScaffoldEntry[]).filter((file) => file.printed).map((file) => at(file.path)));
   for (const file of files) {
     // A file the prompt asks for by name is the book's even when it is what
     // runs (java-8-01's PlaylistApp.java beside Song.java).
-    if (file.role === "book" && entry && entry !== own && stem(file.path) === entry && !printed.has(file.path) &&
+    if (file.role === "book" && entry && entry !== ownStem && stem(file.path) === entry && !printed.has(file.path) &&
       !isTestFile(file.path) && !prompt.includes(posix.basename(file.path))) {
       file.role = "helper";
     }
@@ -236,15 +305,12 @@ export function companionFiles(example: Example, step: Step, content?: Content):
   return exerciseCodeFiles(example, step, content).filter((file) => file.role === "book");
 }
 
-/** The scaffold file a project replay's response is (main.py, level_editor.py), relative to the book workspace. */
+/**
+ * The scaffold file a project replay's response is (main.py, level_editor.py),
+ * relative to the book workspace; see scaffoldResponseFile.
+ */
 export function replayResponseFile(example: Example, step: Step): string | undefined {
-  if (replayChangedFiles(step).length === 0) return undefined;
-  const directory = projectDirectory(example, step);
-  const file = (step.scaffold?.files ?? []).find((candidate) =>
-    safe(candidate.path) && candidate.content !== undefined && sameText(candidate.content, step.response)
-  );
-  if (!file) return undefined;
-  return directory ? posix.join(directory, file.path) : posix.normalize(file.path);
+  return scaffoldResponseFile(step) ? responseFilePath(example, step) : undefined;
 }
 
 /**

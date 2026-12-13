@@ -3,12 +3,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { markdownStreamBlocks, prewrapMarkdown, streamChunks, streamDelayMs } from "../src/tui/streaming";
-import { codeRows } from "../src/tui/session";
+import { SyntaxStyle } from "@opentui/core";
+import { createTestRenderer } from "@opentui/core/testing";
+import { codePanel } from "../src/tui/session";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
 const DRIVER = join(import.meta.dir, "fixtures", "native-tui-driver.py");
 const STREAM_DRIVER = join(import.meta.dir, "fixtures", "tui-stream-driver.ts");
 const CODE_DRIVER = join(import.meta.dir, "fixtures", "tui-code-preview-driver.ts");
+const TRANSIENT_DRIVER = join(import.meta.dir, "fixtures", "tui-transient-driver.ts");
 const PROMPT_DRIVER = join(import.meta.dir, "fixtures", "tui-prompt-driver.ts");
 const PLAN_DRIVER = join(import.meta.dir, "fixtures", "tui-plan-stream-driver.ts");
 const SCROLL_DRIVER = join(import.meta.dir, "fixtures", "tui-scroll-follow-driver.ts");
@@ -336,6 +339,32 @@ for seen, queued, expected in (
     }
   }, 25_000);
 
+  test("removes Browse's empty-chapter header once another list or exercise opens (book run 7, py 8.12)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "aifirst-tui-transient-"));
+    const scenario = join(root, "scenario.json");
+    writeFileSync(scenario, JSON.stringify({
+      columns: 100,
+      rows: 30,
+      timeoutSeconds: 15,
+      actions: [{ wait: "Finished?", enter: true }],
+    }));
+    const proc = Bun.spawn(["python3", DRIVER, scenario, process.execPath, "run", TRANSIENT_DRIVER], {
+      cwd: root,
+      env: { ...process.env, TERM: "xterm-256color", NO_COLOR: "", AIFIRST_TUI: "1" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+    try {
+      expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
+      const visible = stdout.replace(/\x1b(?:\][\s\S]*?(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\|_[^\x1b]*\x1b\\|\[[0-?]*[ -/]*[@-~])/g, "").replace(/\s+/g, "");
+      expect(visible).toContain("TRANSIENTreplaced:truecleared:truekept:true");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 25_000);
+
   test("streams incrementally and does not leak Enter into the following picker", async () => {
     const root = mkdtempSync(join(tmpdir(), "aifirst-tui-stream-"));
     const scenario = join(root, "scenario.json");
@@ -396,6 +425,33 @@ describe("prose wrapping in the transcript (py 4.6, java 6.25)", () => {
     expect(wrapped.replace(/ {2}\n {2}/g, " ")).toBe(markdown);
   });
 
+  test("splits a code span longer than a row at a space outside its {…} placeholders (book run 7, py 2.2)", () => {
+    const code = 'print(f"Name: {name}\\nTop Speed: {top_speed_kmh}km/h\\nLifespan: {lifespan_years} years")';
+    const markdown = `- \`${code}\` — The f before the quote lets each value in.`;
+    const wrapped = prewrapMarkdown(markdown, 60);
+    const rows = wrapped.split("\n");
+    expect(rows.length).toBeGreaterThan(1);
+    // Every row's code spans are closed, and no row ends inside a placeholder.
+    for (const row of rows) {
+      expect((row.match(/`/g) ?? []).length % 2).toBe(0);
+      expect(row.trimEnd()).not.toMatch(/\{[^}]*$/);
+      // The TUI's own wrap never has to break a row (it broke after a `{`).
+      expect(row.replace(/`/g, "").trimEnd().length).toBeLessThanOrEqual(60);
+    }
+    expect(wrapped).toContain("{lifespan_years} years");
+    // Joining the pieces gives the code back.
+    const spans = [...wrapped.matchAll(/`([^`]+)`/g)].map((match) => match[1]);
+    expect(spans.join(" ")).toBe(code);
+  });
+
+  test("keeps a short quoted literal such as \" 25 \" on one row (book run 7, java 4.1)", () => {
+    const markdown = "- `x` — trim() first removes stray spaces so a value like \" 25 \" still works today.";
+    for (let width = 40; width <= 90; width++) {
+      const rows = prewrapMarkdown(markdown, width).split("\n");
+      expect(rows.some((row) => row.includes('" 25 "'))).toBe(true);
+    }
+  });
+
   test("leaves code blocks, headings, tables and short lines alone", () => {
     const long = "word ".repeat(30).trim();
     const markdown = ["## " + long, "", "```python", long, "```", "", "| " + long + " |", "", "short line"].join("\n");
@@ -403,8 +459,43 @@ describe("prose wrapping in the transcript (py 4.6, java 6.25)", () => {
   });
 });
 
-describe("code panel rows", () => {
-  test("counts a long line as the rows it wraps to", () => {
-    expect(codeRows(["a".repeat(25), "", "b"], 10)).toBe(5);
+describe("code panel wrapping (book run 7, py 2.1, java 7.4)", () => {
+  test("wraps a long line at word boundaries inside the code column, keeping the gutter and both borders", async () => {
+    const { renderer, renderOnce, captureCharFrame } = await createTestRenderer({ width: 72, height: 20 });
+    const syntaxStyle = SyntaxStyle.fromStyles({ default: { fg: "#ffffff" } });
+    const palette = { border: "#888888", accent: "#ffffff", text: "#ffffff", muted: "#888888", selection: "#333333", selectionText: "#ffffff" };
+    try {
+      const source = [
+        'name = "Samantha"',
+        'print(f"Name: {name}\\nTop Speed: {top_speed_kmh}km/h\\nLifespan: {lifespan_years} years and then some more words")',
+        "done = True",
+      ].join("\n");
+      renderer.root.add(codePanel(renderer, { path: "giraffe.py", language: "python", source, palette, syntaxStyle }).panel);
+      let frame = "";
+      for (let pass = 0; pass < 20; pass++) {
+        await renderOnce();
+        frame = captureCharFrame();
+        if (frame.includes("done = True")) break;
+        await Bun.sleep(20);
+      }
+      const rows = frame.split("\n").filter((row) => row.trimStart().startsWith("│"));
+      expect(rows.length).toBe(4);
+      // Every row, continuation rows included, keeps both borders.
+      for (const row of rows) expect(row.trimEnd().endsWith("│")).toBe(true);
+      const body = rows.map((row) => row.trim().slice(1, -1));
+      expect(body[0]).toMatch(/^\s+1\s+name = "Samantha"/);
+      expect(body[1]).toMatch(/^\s+2\s+print\(f"Name:/);
+      // The continuation rows have a blank gutter and start in the code column.
+      const column = body[1]!.indexOf("print");
+      expect(body[2]!.slice(0, column).trim()).toBe("");
+      expect(body[2]![column]).not.toBe(" ");
+      expect(body[3]).toMatch(/^\s+3\s+done = True/);
+      // Words are not split mid-word.
+      expect(frame).not.toMatch(/Lifespa\s*\n/);
+      expect(body.join(" ")).toContain("Lifespan:");
+    } finally {
+      renderer.destroy();
+      syntaxStyle.destroy();
+    }
   });
 });

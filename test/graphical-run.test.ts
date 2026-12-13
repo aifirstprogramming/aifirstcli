@@ -15,6 +15,7 @@ const DRIVER = join(import.meta.dir, "fixtures", "native-tui-driver.py");
 const PROGRAM_DRIVER = join(import.meta.dir, "fixtures", "tui-program-driver.ts");
 const CANCEL_DRIVER = join(import.meta.dir, "fixtures", "tui-program-cancel-driver.ts");
 const INTERACTIVE_DRIVER = join(import.meta.dir, "fixtures", "tui-interactive-program-driver.ts");
+const STOP_DRIVER = join(import.meta.dir, "fixtures", "tui-program-stop-driver.ts");
 let root = "";
 
 afterEach(() => {
@@ -86,7 +87,7 @@ describe("graphical exercise runs", () => {
     const example = content.examples.find((candidate) => candidate.id === pocketCfo.exampleId)!;
 
     expect(mavenJavaFxCommand(pocketCfo)).toEqual(["mvn", "javafx:run"]);
-    expect(commandsFor(example, pocketCfo, "Transaction.java")).toEqual([["mvn", "-B", "-Dstyle.color=never", "javafx:run"]]);
+    expect(commandsFor(example, pocketCfo, "Transaction.java")).toEqual([["mvn", "-B", "-ntp", "-Dstyle.color=never", "javafx:run"]]);
     expect(opensExternalWindow(pocketCfo)).toBe(true);
   });
 
@@ -96,7 +97,7 @@ describe("graphical exercise runs", () => {
     const example = content.examples.find((candidate) => candidate.id === thermostat.exampleId)!;
 
     expect(commandsFor(example, thermostat, "Thermostat.java")).toEqual([
-      ["mvn", "-B", "-Dstyle.color=never", "-q", "-DskipTests", "compile"],
+      ["mvn", "-B", "-ntp", "-Dstyle.color=never", "-q", "-DskipTests", "compile"],
     ]);
     expect(commandsFor(
       { ...example, scaffold: undefined },
@@ -199,6 +200,31 @@ suite("retained graphical run status", () => {
 });
 
 suite("embedded terminal program", () => {
+  test("a program stopped before any output leaves no \"Waiting for output...\" box (book run 7, java 7.3)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-tui-program-stop-"));
+    const scenario = join(root, "scenario.json");
+    writeFileSync(scenario, JSON.stringify({
+      columns: 100,
+      rows: 30,
+      timeoutSeconds: 15,
+      actions: [
+        { wait: "Waiting for output", escape: true },
+        { wait: "PROGRAM_STOPPED" },
+      ],
+    }));
+    const proc = Bun.spawn(["python3", DRIVER, scenario, process.execPath, "run", STOP_DRIVER], {
+      cwd: root,
+      env: { ...process.env, TERM: "xterm-256color", NO_COLOR: "", AIFIRST_TUI: "1" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
+    const visible = stdout.replace(/\x1b(?:\][\s\S]*?(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\|_[^\x1b]*\x1b\\|\[[0-?]*[ -/]*[@-~])/g, "").replace(/\s+/g, "");
+    expect(visible).toContain("PROGRAM_STOPPED:trueWAITING_LEFT:false");
+  }, 25_000);
+
   test("streams output and accepts reader input without leaving the TUI", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-tui-interactive-program-"));
     const scenario = join(root, "scenario.json");

@@ -172,7 +172,8 @@ describe("explanation text as the learner sees it", () => {
       expect(written("py-9-02")).toContain(`\`${file}\``);
       expect(written("py-9-03")).toContain(`\`${file === "assets_gen.py" ? "level.py" : file}\``);
     }
-    expect(written("py-10-02")).toBe("Running this exercise writes `level_editor.py`.");
+    // py-10-02's code is level_editor.py itself (book run 7, py 8.15).
+    expect(written("py-10-02")).toBe("Running this exercise writes it to `level_editor.py`.");
     for (const file of ["level.py", "assets_gen.py", "main.py"]) expect(written("py-10-01")).toContain(`\`${file}\``);
     expect(written("java-12-01")).toContain("`pom.xml`");
     expect(written("java-12-01")).toContain("TransactionRepository.java`");
@@ -264,6 +265,16 @@ describe("explanation text as the learner sees it", () => {
       expect(at).toBeGreaterThanOrEqual(0);
       expect(lines[at + 1]).toBe("");
       expect(lines[at + 2]).toBe("if random.random() > 0.5:");
+    }
+  });
+
+  it("never wraps plain-mode prose inside a short quoted literal or a {…} placeholder (book run 7, py 2.2, java 4.1)", () => {
+    const markdown = "Use trim() so a value like \" 25 \" still works, and {lifespan_years} years prints the age today.";
+    for (let columns = 30; columns <= 80; columns++) {
+      const text = terminalBlocks(markdown, { noAnimation: true, color: false, columns })
+        .flatMap((block) => block.fragments.map((fragment) => fragment.text))
+        .join("");
+      expect(text).toContain('" 25 "');
     }
   });
 

@@ -16,7 +16,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 import { exercisePath, resolve, runCommand } from "@aifirst/content";
 import type { Content } from "../content/types";
 import { which } from "../agents/util";
@@ -26,6 +26,7 @@ import { resolveContent } from "../content";
 import { backupPath, scaffoldFileData, writeScaffoldFiles, type EditedFileChoice } from "../content/scaffold";
 import type { Example, Execution, ExecutionMode, Step } from "../content/types";
 import { GeneratedFileStore } from "../generatedFiles";
+import { scaffoldResponseFile } from "../exerciseFiles";
 import { bookFileOwner, normalProjectPath, projectStateAt, safeProjectPath } from "../projectState";
 import { preflightDependencies } from "./dependencies";
 import type { PythonRuntime } from "../dependencies";
@@ -158,7 +159,7 @@ export function runTargetLabel(step: Step, commands: string[][], responsePath: s
 
 /**
  * A command as a reader would type it: without the flags AI First adds only
- * for readable output (UTF-8 pinning, Maven batch mode and colour).
+ * for readable output (UTF-8 pinning, Maven batch mode, transfer progress and colour).
  */
 export function readableCommand(argv: string[]): string {
   const shown: string[] = [];
@@ -169,7 +170,7 @@ export function readableCommand(argv: string[]): string {
       continue;
     }
     if (/^-D(?:file|stdout|stderr)\.encoding=UTF-8$/.test(argument)) continue;
-    if (isMaven(argv) && (argument === "-B" || argument === "-Dstyle.color=never")) continue;
+    if (isMaven(argv) && (argument === "-B" || argument === "-ntp" || argument === "-Dstyle.color=never")) continue;
     shown.push(argument);
   }
   return shown.join(" ");
@@ -464,21 +465,36 @@ export function prepareExerciseFiles(
     removedFiles.push(display(target));
   }
 
-  const response = writeResponseFile(content, example, path, body, editedChoice, generatedFiles);
+  // When the response is one of the project's files, the scaffold writes it,
+  // as the book has it (java-11-01's Transaction.java with its package line);
+  // a separate response file would be a stray copy (book run 7, java 10.13).
+  const own = scaffoldResponseFile(step);
+  const ownPath = own && resolvePath(projectRoot, own.path) === path ? own.path : undefined;
+  const response = ownPath
+    ? { wrote: false }
+    : writeResponseFile(content, example, path, body, editedChoice, generatedFiles);
   const scaffoldReport = writeScaffoldFiles(projectRoot, step, content, {
     generatedFiles,
     owner: example.id,
     force: options.force,
-    choices: options.editedFiles,
+    choices: ownPath && editedChoice ? { ...options.editedFiles, [path]: editedChoice } : options.editedFiles,
   });
+  if (ownPath) {
+    response.wrote = scaffoldReport.written.includes(ownPath);
+    const saved = scaffoldReport.saved.find((file) => file.path === ownPath);
+    if (saved) Object.assign(response, { backup: saved.backup });
+    scaffoldReport.saved = scaffoldReport.saved.filter((file) => file.path !== ownPath);
+    scaffoldReport.kept = scaffoldReport.kept.filter((file) => file !== ownPath);
+    scaffoldReport.keptByChoice = scaffoldReport.keptByChoice.filter((file) => file !== ownPath);
+  }
   keptFiles.push(...scaffoldReport.kept.map((file) => ({ path: file, reason: "needed" as const })));
   keptFiles.push(...scaffoldReport.keptByChoice.map((file) => ({ path: file, reason: "chosen" as const })));
   return {
     path,
     cwd: projectRoot,
     ...response,
-    scaffoldFiles: scaffoldReport.written,
-    updatedFiles: scaffoldReport.updated,
+    scaffoldFiles: scaffoldReport.written.filter((file) => file !== ownPath),
+    updatedFiles: scaffoldReport.updated.filter((file) => file !== ownPath),
     removedFiles,
     keptFiles,
     ...(editedChoice === "keep" ? { keptResponse: true } : {}),
@@ -691,8 +707,13 @@ function exerciseLayout(
 ): { path: string; projectRoot: string; scaffold: ExerciseScaffold | undefined } {
   const path = resolvePath(into ?? exercisePath(example, step));
   const scaffold = step.scaffold as ExerciseScaffold | undefined;
-  const responseDirectory = scaffold?.responsePath ? dirname(scaffold.responsePath) : ".";
-  const projectRoot = scaffold?.projectRoot
+  // The response is one of the project's own files (py-9-01 main.py, java-11-01
+  // src/main/java/…/Transaction.java): the project root is above it.
+  const own = scaffoldResponseFile(step);
+  const responseDirectory = scaffold?.responsePath
+    ? dirname(scaffold.responsePath)
+    : own && path.split(sep).join("/").endsWith(`/${own.path}`) ? dirname(own.path) : ".";
+  const projectRoot = scaffold?.projectRoot || responseDirectory !== "."
     ? resolvePath(dirname(path), ...responseDirectory.split(/[\\/]+/).filter((part) => part && part !== ".").map(() => ".."))
     : dirname(path);
   return { path, projectRoot, scaffold };
@@ -855,6 +876,8 @@ export function editedResponseFile(
   if (!existsSync(path)) return undefined;
   const existing = readFileSync(path, "utf8");
   if (sameCode(existing, step.response) || canonicalOwner(existing, content)) return undefined;
+  const own = scaffoldResponseFile(step);
+  if (own && sameCode(existing, own.content)) return undefined;
   return (options.generatedFiles ?? new GeneratedFileStore()).matches(path) ? undefined : path;
 }
 
@@ -1025,7 +1048,8 @@ export async function run(args: Args): Promise<void> {
   // any error message. Before 0.3.1, `--force` skipped the refusal without writing,
   // so a previous exercise's file ran and was recorded as this one passing.
   const onDisk = readFileSync(path, "utf8");
-  if (!sameCode(onDisk, body)) {
+  const projectVersion = scaffoldResponseFile(step)?.content;
+  if (!sameCode(onDisk, body) && !(projectVersion !== undefined && sameCode(onDisk, projectVersion))) {
     throw new CliError(
       `${path} does not contain ${step.id}'s code, so running it would prove nothing`,
       "stale_file",
@@ -1137,7 +1161,7 @@ export async function run(args: Args): Promise<void> {
     );
     if (step.explanation) {
       out();
-      for (const line of explanationBlock(step.explanation)) out(line);
+      for (const line of explanationBlock(step.explanation, { ran: true })) out(line);
     }
     out();
     return;

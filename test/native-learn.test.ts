@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
 import { editDiff, exerciseIntroduction, postLessonState, preparedDisplay, preparedRunLines, replayOperationFailed, rerunsBuiltProject } from "../src/learn/native";
+import { authoredReplayState } from "../src/learn/replayState";
+import { GeneratedFileStore } from "../src/generatedFiles";
 import type { ReplayStep } from "../src/content/types";
+import { seedScaffold } from "./helpers/scaffold";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
 const ENTRY = join(import.meta.dir, "..", "src", "index.ts");
@@ -617,7 +620,58 @@ suite("built-in learning", () => {
     expect(readFileSync(join(workspace, "basket_of_fruits.py.mine"), "utf8")).toBe(learnerCode);
   }, 35_000);
 
-  test("keeps the latest project when an earlier step would roll it back", async () => {
+  test("offers the book's version, not Keep, for a changed file of a finished multi-file project (book run 7, py 9.19)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-9-19-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const content = resolveContent().content;
+    const book = content.books.find((candidate) => candidate.tag === "py")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { py: workspace } }));
+    seedScaffold(workspace, content.steps.find((candidate) => candidate.id === "py-9-01")!, content);
+    const constants = join(workspace, "constants.py");
+    const edited = readFileSync(constants, "utf8").replace("PLAYER_SPEED = 180.0", "PLAYER_SPEED = 240.0");
+    writeFileSync(constants, edited);
+    // The dependency check only imports pygame and Pillow; nothing here runs the game.
+    const modules = join(root, "modules");
+    for (const name of ["pygame", "PIL"]) {
+      mkdirSync(join(modules, name), { recursive: true });
+      writeFileSync(join(modules, name, "__init__.py"), "");
+    }
+
+    // 2 = cancel at the file question, then the stopped menu: 2 = menu, 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["9.2", "2", "2", "6"]),
+        PYTHONPATH: modules,
+        NO_COLOR: "1",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toContain("constants.pydiffersfromthebook'spy-9-01version");
+    expect(flat).toContain("Yourworkspacealreadyhas5filesthisexercisewrites");
+    expect(flat).toContain("Keepingyourversionisn'toffered");
+    expect(flat).toContain("Usethebook'sversion(yoursissavedasconstants.py.mine)");
+    expect(flat).not.toContain("Keepmyversion");
+    expect(flat).toContain("Leftconstants.pyasitis;nothingwasrunorrecorded");
+    // Cancel means nothing was written, not even the step's new image.
+    expect(existsSync(join(workspace, "assets", "fox.png"))).toBe(false);
+    expect(readFileSync(constants, "utf8")).toBe(edited);
+  }, 35_000);
+
+  test("keeps the latest project when an earlier step would roll it back, and prepares the step in a temporary copy (10.11)", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-older-step-"));
     const state = join(root, "state");
     const home = join(root, "home");
@@ -641,10 +695,11 @@ suite("built-in learning", () => {
     const file = join(workspace, "WelcomeNameInput.java");
     const latest = readFileSync(file, "utf8");
 
-    // 1 = keep the latest project (review), then Lesson paused: 2 = menu, 6 = exit.
+    // 1 = keep the latest project (temporary copy), then "Your program is
+    // ready": 4 = menu, 6 = exit.
     const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
       cwd: root,
-      env: { ...env, AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-2-10", "1", "2", "6"]) },
+      env: { ...env, AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-2-10", "1", "4", "6"]) },
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -655,10 +710,15 @@ suite("built-in learning", () => {
     const flat = stdout.replace(/\s+/g, "");
     expect(flat).toContain("java-2-10isanearlierstep");
     expect(flat).toContain("WelcomeNameInput.java(nowfromjava-2-12)");
-    expect(flat).toContain("Keepthelatestprojectandjustreviewthisstep");
-    expect(flat).toContain("Keptthelatestproject");
+    expect(flat).toContain("Keepthelatestprojectandrunthisstepinatemporarycopy");
+    expect(flat).toContain("Keptthelatestproject.java-2-10runsinatemporarycopy");
     expect(stdout).not.toContain("replay stopped");
+    expect(stdout).toContain("Your program is ready");
     expect(readFileSync(file, "utf8")).toBe(latest);
+    // The book's java-2-10 version is what runs, outside the workspace.
+    const copy = join(state, "earlier-step", "java-2-10", "WelcomeNameInput.java");
+    const step = content.steps.find((candidate) => candidate.id === "java-2-10")!;
+    expect(readFileSync(copy, "utf8").trimEnd()).toBe(step.response.trimEnd());
   }, 35_000);
 
   test("names the exercise that restores the latest shared project when offering to go back (6.21b)", async () => {
@@ -689,7 +749,9 @@ suite("built-in learning", () => {
     const app = join(workspace, "chapter-6-testing", "src", "main", "java", "ThermostatApp.java");
     const latest = readFileSync(app, "utf8");
 
-    // 1 = keep the latest project (review), then 2 = menu, 6 = exit.
+    // 1 = keep the latest project: java-6-03 runs in a temporary copy (the
+    // book's chapter 10 walkthrough re-runs java-8-01 this way for Fig 10-5,
+    // book run 7, java 10.11). Then Lesson complete: 2 = menu, 6 = exit.
     const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
       cwd: root,
       env: { ...env, AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-6-03", "1", "2", "6"]) },
@@ -703,10 +765,111 @@ suite("built-in learning", () => {
     const flat = stdout.replace(/\s+/g, "");
     expect(flat).toContain("src/main/java/ThermostatApp.java(nowfromjava-6-13)");
     expect(flat).toContain("Gobacktothisstep(rerunjava-6-15toreturn)");
-    expect(stdout).toContain("Stopped; nothing was run");
-    expect(stdout).not.toContain("Lesson complete");
+    expect(stdout).toContain("$ mvn test");
+    expect(stdout).toContain("Lesson complete");
+    expect(stdout).not.toContain("Stopped; nothing was run");
     expect(readFileSync(app, "utf8")).toBe(latest);
+    const copy = join(state, "earlier-step", "java-6-03", "chapter-6-testing");
+    expect(existsSync(join(copy, "src", "test", "java", "ThermostatTest.java"))).toBe(true);
+    expect(existsSync(join(copy, "src", "main", "java", "TemperatureSensor.java"))).toBe(false);
   }, 60_000);
+
+  test("asks before re-running java-11-01 over java-11-02's project, and keeping it changes nothing (book run 7, java 11.23)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-replay-go-back-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const content = resolveContent().content;
+    const book = content.books.find((candidate) => candidate.tag === "java")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { java: workspace } }));
+    // The project as java-11-02's lesson leaves it, recorded as its output.
+    const store = new GeneratedFileStore(join(state, "generated-files"));
+    const second = content.steps.find((candidate) => candidate.id === "java-11-02") as ReplayStep;
+    const files = authoredReplayState(content, second);
+    for (const [path, text] of files) {
+      const target = join(workspace, path);
+      mkdirSync(join(target, ".."), { recursive: true });
+      writeFileSync(target, text);
+      store.record(target, "java-11-02");
+    }
+
+    // Typed by id from the main menu, as the reader did; 1 = keep, then the
+    // stopped menu: 2 = learning menu, 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        NO_COLOR: "1",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-11-01", "1", "2", "6"]),
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toMatch(/java-11-01isanearlierstep:goingbackreplaces\d+newerfileswiththeversionsfromjava-11-01andremoves\d+fileslaterexercisesadded/);
+    expect(flat).toContain("Keepthelatestprojectandjustreadthisstep(nothingruns)");
+    expect(flat).toContain("Gobacktothisstepandrunit(rerunjava-11-02toreturn)");
+    expect(flat).toContain("Keptthelatestproject;nothingwaschanged,runorrecorded");
+    expect(stdout).toContain("Stopped; nothing was run");
+    for (const [path, text] of files) expect(readFileSync(join(workspace, path), "utf8"), path).toBe(text);
+  }, 60_000);
+
+  test("after going back, offers the latest step first and continues in book order (book run 7, java 6.4)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-after-go-back-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const book = resolveContent().content.books.find((candidate) => candidate.tag === "java")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { java: workspace } }));
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "mvn"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(bin, "mvn"), 0o755);
+    const env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      AIFIRST_STATE_DIR: state,
+      AIFIRST_HOME_OVERRIDE: join(root, "home"),
+      AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+      NO_COLOR: "1",
+    };
+    for (let index = 1; index <= 15; index++) {
+      const id = `java-6-${String(index).padStart(2, "0")}`;
+      const applied = Bun.spawnSync([process.execPath, "run", ENTRY, "apply", id], { cwd: root, env });
+      expect(applied.exitCode, applied.stderr.toString()).toBe(0);
+    }
+    const app = join(workspace, "chapter-6-testing", "src", "main", "java", "ThermostatApp.java");
+    const latest = readFileSync(app, "utf8");
+
+    // 2 = go back to java-6-03; then 1 = return to the latest step (java-6-15
+    // runs again); then that lesson's menu: 2 = learning menu, 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: { ...env, AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-6-03", "2", "1", "2", "6"]) },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    // Not "Continue to the next exercise", which went to java-7-01 with the ch6 project rolled back.
+    expect(flat).toContain("Lessoncomplete1)Returntothelateststep(rerunjava-6-15)2)Continuewithjava-6-04:");
+    expect(flat).toContain("java-6-15:");
+    // Running java-6-15 again put the latest project back.
+    expect(readFileSync(app, "utf8")).toBe(latest);
+    expect(existsSync(join(workspace, "java-7"))).toBe(false);
+  }, 90_000);
 
   test("offers Keep / Use the book's version / Cancel for an edited prerequisite file (6.22)", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-edited-prerequisite-"));
@@ -835,7 +998,7 @@ suite("built-in learning", () => {
     expect(stdout).not.toContain("Your program is ready");
     expect(stdout).not.toContain("Run the program");
     expect(stdout).not.toContain("Build and verification finished");
-    expect(readFileSync(mavenLog, "utf8").trim()).toBe("-B -Dstyle.color=never -q -DskipTests compile");
+    expect(readFileSync(mavenLog, "utf8").trim()).toBe("-B -ntp -Dstyle.color=never -q -DskipTests compile");
     const progress = JSON.parse(readFileSync(join(state, "progress.json"), "utf8"));
     expect(progress.exercises["java-6-01"].status).toBe("done");
   }, 35_000);
@@ -892,7 +1055,7 @@ suite("built-in learning", () => {
     await proc.exited;
 
     expect(proc.exitCode, stderr).toBe(0);
-    expect(readFileSync(mavenLog, "utf8")).toContain("-B -Dstyle.color=never test");
+    expect(readFileSync(mavenLog, "utf8")).toContain("-B -ntp -Dstyle.color=never test");
     expect(stdout).toContain("Test results");
     expect(stdout).toContain("Running ThermostatTest");
     // The command the book would type is named once, without AI First's output flags (java r3 1.2).
