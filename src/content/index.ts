@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { loadFromDirectory, loadFromRaw } from "@aifirst/content";
 import { contentDir } from "../paths";
 import { EMBEDDED_BOOKS, EMBEDDED_PACK_VERSION } from "./embedded.generated";
-import type { Content, RawEntry, Replay, ReplayStep } from "./types";
+import type { Content, Example, RawEntry, Replay, ReplayStep } from "./types";
 
 export type ContentSource = "embedded" | "pack" | "override";
 
@@ -97,6 +97,22 @@ export function resolveContent(): ResolvedContent {
   return cached;
 }
 
+type NotInBook = Example & { bookPrompt?: false };
+
+/**
+ * Whether the book prints this exercise's prompt. A step the tool adds
+ * between book prompts (java-6-16 "Traffic light class", which sets up the
+ * class the next book prompt tests) is marked `bookPrompt: false`.
+ */
+export function inBook(example: Example): boolean {
+  return (example as NotInBook).bookPrompt !== false;
+}
+
+/** " (not in the book)" after a non-book exercise's title in a list; "" otherwise. */
+export function notInBookNote(example: Example): string {
+  return inBook(example) ? "" : " (not in the book)";
+}
+
 /** Test seam: forget the memoized content. */
 export function resetContentCache(): void {
   cached = undefined;
@@ -123,6 +139,10 @@ function withReplays(content: Content, entries: RawEntry[]): Content {
             prompts?: Array<{ id: string; replay?: Replay }>;
           };
           const normalizedExample = content.examples.find((candidate) => candidate.id === example.id);
+          // The loader drops this flag; lists and C.N shorthand need it (book run 7, java 6.2).
+          if ((example as { bookPrompt?: false }).bookPrompt === false && normalizedExample) {
+            (normalizedExample as NotInBook).bookPrompt = false;
+          }
           if (replayExample.dependencies) {
             if (normalizedExample) normalizedExample.dependencies = replayExample.dependencies;
             for (const normalizedStep of normalizedExample?.steps ?? []) {
