@@ -129,6 +129,22 @@ describe("replay execution", () => {
     expect(existsSync(join(root, "two.txt"))).toBe(false);
   });
 
+  it("treats a forced remove of a missing file as done, and keeps it inside the workspace (book run 7, java R.4)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-replay-remove-force-"));
+    writeFileSync(join(root, "Stale.java"), "class Stale {}\n");
+    const remove = (path: string) => executeReplayOperationAsync({
+      type: "command",
+      command: ["bash", "-lc", `rm -f "${path}"`],
+      portableCommand: ["<shell>", `rm -f "${path}"`],
+      expectedExitCode: 0,
+    }, root);
+
+    expect((await remove("Stale.java")).ok).toBe(true);
+    expect(existsSync(join(root, "Stale.java"))).toBe(false);
+    expect((await remove("Stale.java")).ok).toBe(true);
+    expect((await remove("../outside.txt")).ok).toBe(false);
+  });
+
   it("materializes privacy-safe workspace placeholders before executing commands", () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-replay-workspace-"));
     const result = executeReplayOperation({
