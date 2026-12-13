@@ -138,7 +138,8 @@ async function skillCheck(args: Args): Promise<void> {
     if (r.skill.state === "current") {
       out(`  ${green(glyph.done)} ${r.label} ${dim(r.skill.kind === "plugin" ? `plugin ${r.skill.version}` : r.skill.version)}`);
     } else if (r.skill.state === "drift") {
-      out(`  ${yellow(glyph.todo)} ${r.label} ${dim(`${r.skill.version ?? "unknown"} → ${r.skill.expected}`)}`);
+      const kind = r.skill.kind === "plugin" ? "plugin " : "";
+      out(`  ${yellow(glyph.todo)} ${r.label} ${dim(`${kind}${r.skill.version ?? "unknown"} → ${r.skill.expected}`)}`);
     } else {
       out(`  ${dim(`${glyph.todo} ${r.label} — not installed`)}`);
     }
