@@ -1405,22 +1405,25 @@ describe("which files a run shows and runs (book run 7, A3/A4/A7)", () => {
     return { step, example: content.examples.find((candidate) => candidate.id === step.exampleId)! };
   };
 
+  // The run lines join paths with the platform separator; compare them POSIX-style.
+  const slashes = (lines: string[]) => lines.map((line) => line.replaceAll("\\", "/"));
+
   test("names main.py when it runs beside the level editor, not level_editor.py (py 10.18)", () => {
     const { example, step } = exercise("py-10-01");
     const prepared = { path: "/ws/py/level_editor.py", cwd: "/ws/py", wrote: false };
-    expect(preparedRunLines(example, step, prepared, content, "main.py")).toEqual(["using /ws/py/main.py"]);
-    expect(preparedRunLines(example, step, prepared, content)).toEqual(["using /ws/py/level_editor.py"]);
+    expect(slashes(preparedRunLines(example, step, prepared, content, "main.py"))).toEqual(["using /ws/py/main.py"]);
+    expect(slashes(preparedRunLines(example, step, prepared, content))).toEqual(["using /ws/py/level_editor.py"]);
   });
 
   test("names the run helper that runs, labelled as not in the book (java 8.22a, 9.6a)", () => {
     const { example, step } = exercise("java-9-04");
-    const lines = preparedRunLines(example, step, { path: "/ws/java/java-9/src/main/java/FarmersMarketApp.java", cwd: "/ws/java/java-9", wrote: true }, content);
+    const lines = slashes(preparedRunLines(example, step, { path: "/ws/java/java-9/src/main/java/FarmersMarketApp.java", cwd: "/ws/java/java-9", wrote: true }, content));
     expect(lines).toEqual([
       "wrote /ws/java/java-9/src/main/java/FarmersMarketApp.java",
       "running /ws/java/java-9/src/main/java/FarmersMarketBookRun.java (not in the book, used to run FarmersMarketApp.java)",
     ]);
     const tests = exercise("py-7-05");
-    expect(preparedRunLines(tests.example, tests.step, { path: "/ws/py/py-7-05/pet_talents.py", cwd: "/ws/py/py-7-05", wrote: false }, content))
+    expect(slashes(preparedRunLines(tests.example, tests.step, { path: "/ws/py/py-7-05/pet_talents.py", cwd: "/ws/py/py-7-05", wrote: false }, content)))
       .toEqual(["running /ws/py/py-7-05/run_tests.py (not in the book, used to run pet_talents.py)"]);
   });
 
