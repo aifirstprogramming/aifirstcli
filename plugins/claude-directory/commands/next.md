@@ -14,4 +14,4 @@ reveal the book's answer until I ask or I've tried. When I'm ready to run it, ru
 which writes the code, runs it, and records the exercise. Present the code, then the
 exercise's `Explanation:`, then the real output it produced.
 
-If `aifirst` is not found, or `aifirst compat 0.16.0` fails, use `npx -y aifirst@0.16.0` in its place.
+If `aifirst` is not found, or `aifirst compat 0.17.0` fails, use `npx -y aifirst@0.17.0` in its place.
