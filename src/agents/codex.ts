@@ -13,6 +13,14 @@ import { codex as paths } from "../paths";
 import { CODEX_BEGIN, CODEX_END, codexRuleBlock } from "../permissions";
 import { commandFiles, parseSkillVersion, skillMarkdown } from "../skills/content";
 import { VERSION } from "../version";
+import {
+  CODEX_PLUGIN_ID,
+  codexPlugin,
+  installCodexPlugin,
+  pluginCodexBin,
+  uninstallCodexPlugin,
+  updateCodexPlugin,
+} from "./codexPlugin";
 import type { Agent, Detection, InstallResult, PermissionResult, PermissionState, SkillState } from "./types";
 import { captureVersion, readIfExists, removeIfExists, run, which, writeFileTree } from "./util";
 
@@ -35,14 +43,51 @@ export const codexAgent: Agent = {
   },
 
   async install(): Promise<InstallResult> {
-    const written = [writeFileTree(skillFile(), skillMarkdown())];
+    let plugin = codexPlugin();
+    const notes: string[] = [];
+
+    // Prefer Codex's own plugin system; fall back to the raw skill whenever
+    // that route is unavailable, so an offline or older Codex still gets set up.
+    if (plugin && plugin.version !== VERSION) {
+      const bin = pluginCodexBin();
+      if (bin && (await updateCodexPlugin(bin, plugin.id))) {
+        notes.push("Updated the plugin; restart Codex to load it.");
+        plugin = codexPlugin() ?? plugin;
+      }
+    }
+    if (!plugin) {
+      const bin = pluginCodexBin();
+      if (bin && (which("aifirst") || which("npx"))) {
+        const result = await installCodexPlugin(bin);
+        if (result.ok) plugin = codexPlugin() ?? { id: CODEX_PLUGIN_ID };
+        else notes.push(`Plugin install skipped (${result.reason}); installed the skill directly.`);
+      }
+    }
+
+    // Slash commands come from prompts/ either way: the plugin carries none.
+    const written: string[] = [];
     for (const cmd of commandFiles()) {
       written.push(writeFileTree(promptFile(cmd.name), cmd.body));
     }
-    return { written, notes: [`Slash commands: ${commandFiles().map((c) => `/${c.name}`).join(", ")}`] };
+    const commandsNote = `Slash commands: ${commandFiles().map((c) => `/${c.name}`).join(", ")}`;
+
+    if (plugin) {
+      // The plugin owns the skill now; the raw copy would load it twice.
+      written.push(...removeIfExists(paths.skill()));
+      return { written, notes: [...notes, `Installed as the ${plugin.id} plugin.`, commandsNote] };
+    }
+    written.unshift(writeFileTree(skillFile(), skillMarkdown()));
+    return { written, notes: [...notes, commandsNote] };
   },
 
   async check(): Promise<SkillState> {
+    const plugin = codexPlugin();
+    if (plugin) {
+      const version = plugin.version ?? "unknown";
+      return version === VERSION
+        ? { state: "current", version, kind: "plugin" }
+        : { state: "drift", version, expected: VERSION, kind: "plugin" };
+    }
     const text = readIfExists(skillFile());
     if (!text) return { state: "missing" };
     const version = parseSkillVersion(text);
@@ -50,7 +95,11 @@ export const codexAgent: Agent = {
   },
 
   async remove(): Promise<string[]> {
-    const removed = removeIfExists(paths.skill());
+    const removed: string[] = [];
+    const plugin = codexPlugin();
+    const bin = plugin ? pluginCodexBin() ?? which("codex") : undefined;
+    if (plugin && bin && (await uninstallCodexPlugin(bin, plugin.id))) removed.push(plugin.id);
+    removed.push(...removeIfExists(paths.skill()));
     // Only our own prompt files, never the whole prompts directory — a learner
     // may well have written their own.
     for (const cmd of commandFiles()) removed.push(...removeIfExists(promptFile(cmd.name)));

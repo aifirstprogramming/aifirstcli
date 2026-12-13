@@ -72,6 +72,31 @@ unless `AIFIRST_CLAUDE_PLUGIN=1`. Every `claude plugin` call runs with
 `CLAUDE_CONFIG_DIR` set to the managed config, so an override can never reach a
 real `~/.claude`.
 
+## How `aifirst init` installs it (Codex)
+
+`src/agents/codex.ts` and `src/agents/codexPlugin.ts` follow the same order as
+Claude Code:
+
+1. **Plugin already installed** (`[plugins."aifirst@<marketplace>"]` in
+   `~/.codex/config.toml` with `enabled` not false):
+   - Adopt it, and remove the raw skill folder.
+   - If it comes from our marketplace and is older than the CLI, run
+     `codex plugin marketplace upgrade aifirst` and `codex plugin add aifirst@aifirst`.
+2. **Otherwise**, when `codex` is on PATH and `aifirst` or `npx` is reachable,
+   run `codex plugin marketplace add aifirstprogramming/aifirstcli` and
+   `codex plugin add aifirst@aifirst`.
+3. **If that fails, or with `--no-plugin`**, write the raw skill.
+
+Notes on the Codex route:
+
+- The `/aifirst-*` prompt commands are written to `~/.codex/prompts/` either
+  way, because the Codex package carries none.
+- The installed version comes from the newest folder under
+  `~/.codex/plugins/cache/<marketplace>/aifirst/`.
+- Commands run with `CODEX_HOME` set to the managed folder, and time out after
+  90 seconds, since Codex can stall fetching a remote marketplace.
+- Under a home override the route is off unless `AIFIRST_CODEX_PLUGIN=1`.
+
 ## Catalog rules the tests enforce
 
 These come from Tracetoon's submissions to the same catalogs (see
