@@ -21,8 +21,77 @@ const DESCRIPTION =
   "an AI First book, asks what exercise comes next, asks about their progress through the book, or asks to mark an " +
   "exercise complete. Skip for general Python or Java questions unrelated to the books.";
 
+/**
+ * Where the skill's CLI comes from.
+ *
+ * - `local`: written by `aifirst init` on this machine, so it can call the CLI by
+ *   an exact command (Claude's launcher script) and give the installer URLs.
+ * - `package`: a text-only plugin package for a marketplace or directory. It can
+ *   carry no launcher, so it calls `aifirst` on PATH and falls back to the npm
+ *   package pinned at exactly `version`. `replayHook` says whether the package
+ *   also ships the replay prompt hook; directory packages may not.
+ */
+export type SkillRuntime =
+  | { kind: "local"; cliCommand?: string }
+  | { kind: "package"; version: string; replayHook: boolean };
+
+function asRuntime(runtime: string | SkillRuntime): SkillRuntime {
+  return typeof runtime === "string" ? { kind: "local", cliCommand: runtime } : runtime;
+}
+
+/** The pinned npm form a package falls back to. */
+export function npxCommand(version: string): string {
+  return `npx -y aifirst@${version}`;
+}
+
+function runningSection(version: string): string {
+  return `## Running the CLI
+
+This skill drives the \`aifirst\` command-line tool. Once per session, before the
+first command, check that the installed CLI is new enough:
+
+\`\`\`bash
+aifirst compat ${version}
+\`\`\`
+
+If that succeeds, run every command below exactly as written. If \`aifirst\` is
+not found, or the check fails, run the same commands through npm instead by
+replacing \`aifirst\` with \`${npxCommand(version)}\`, for example
+\`${npxCommand(version)} next --format json\`. If neither works, see the last
+gotcha below.
+
+`;
+}
+
+const LOCAL_INSTALL_GOTCHA = `- If \`aifirst\` is missing, use the installer for the environment where Claude
+  Code is running rather than reconstructing examples from memory:
+  - Native Windows, including Claude Code using Git Bash: ask the learner to run
+    \`irm ${INSTALL_HOST}/install.ps1 | iex\` in PowerShell. Do not run
+    \`install.sh\` from Git Bash.
+  - macOS, Linux, or WSL: \`curl -fsSL ${INSTALL_HOST}/install.sh | bash\`.
+  After installation, fully restart Claude Code and its terminal or editor host
+  so ordinary shell commands also inherit the updated PATH.
+`;
+
+/**
+ * Directory reviewers hold a packaged skill that carries URLs, environment
+ * variables or install commands for things the package does not declare, so the
+ * package form says it in words and leaves the commands to the README.
+ */
+const PACKAGE_INSTALL_GOTCHA = `- If neither \`aifirst\` nor \`npx\` works, do not reconstruct examples from
+  memory. Tell the learner that this plugin needs the AI First CLI, and that the
+  plugin's README gives the one-line installer for their system, with npm as the
+  alternative when Node.js is installed. After installing, they should fully
+  restart their agent and its terminal or editor host so it finds the new
+  command.
+`;
+
 /** Body shared by every target, without frontmatter. */
-function body(cliCommand = "aifirst"): string {
+function body(runtimeArg: string | SkillRuntime = "aifirst"): string {
+  const runtime = asRuntime(runtimeArg);
+  const cliCommand = runtime.kind === "local" ? (runtime.cliCommand ?? "aifirst") : "aifirst";
+  const pkg = runtime.kind === "package" ? runtime : undefined;
+  const replay = !pkg || pkg.replayHook;
   return `# AI First book companion
 
 The AI First books print a prompt and the exact code that prompt produces. Readers
@@ -41,7 +110,7 @@ reproduce it **verbatim** — same characters, same spacing, same names, same or
 program, and records the exercise only if it actually ran. That is what "done"
 means here. Never call \`aifirst done\` on your own initiative.
 
-## Exercise workspace
+${pkg ? runningSection(pkg.version) : ""}## Exercise workspace
 
 All AI First files belong in the same per-book workspace used by the built-in
 learner: \`~/aifirst/py\` or \`~/aifirst/java\` by default. Before any Write,
@@ -112,7 +181,7 @@ a multi-step exercise.
 
 ## Workflows
 
-**A captured Claude Code replay**
+${replay ? `**A captured Claude Code replay**
 
 The prompt hook may attach an AI First replay before you answer. When it says the
 prompt is an exact replay, use its captured commentary verbatim and do not invent
@@ -147,7 +216,7 @@ When the hook reports an interactive planning workflow:
    using only the stable question and option ids supplied by the hook. Never put
    free-form learner text in the progress log.
 
-**They ask to work in a particular chapter** ("let's do chapter 7")
+` : ""}**They ask to work in a particular chapter** ("let's do chapter 7")
 \`${cliCommand} at <first id in that chapter>\`, then \`${cliCommand} next\`. The bookmark
 stays there, so asking what is next later continues in that chapter rather than
 jumping back.
@@ -243,27 +312,20 @@ The leading \`!\` runs it in their own shell and shows you the output.
   unchanged output that AI First previously generated, but never write over or
   delete a file after the learner changes it: they refuse, or keep it and say so.
   Pass that message on. Do not add \`--force\` on their behalf.
-- If \`aifirst\` is missing, use the installer for the environment where Claude
-  Code is running rather than reconstructing examples from memory:
-  - Native Windows, including Claude Code using Git Bash: ask the learner to run
-    \`irm ${INSTALL_HOST}/install.ps1 | iex\` in PowerShell. Do not run
-    \`install.sh\` from Git Bash.
-  - macOS, Linux, or WSL: \`curl -fsSL ${INSTALL_HOST}/install.sh | bash\`.
-  After installation, fully restart Claude Code and its terminal or editor host
-  so ordinary shell commands also inherit the updated PATH.
-
+${pkg ? PACKAGE_INSTALL_GOTCHA : LOCAL_INSTALL_GOTCHA}
 `;
 }
 
 /** SKILL.md with YAML frontmatter, the format all three agents read. */
-export function skillMarkdown(cliCommand = "aifirst"): string {
+export function skillMarkdown(runtime: string | SkillRuntime = "aifirst"): string {
+  const r = asRuntime(runtime);
   return `---
 name: ${SKILL_NAME}
 description: ${DESCRIPTION}
-version: ${VERSION}
+version: ${r.kind === "package" ? r.version : VERSION}
 ---
 
-${body(cliCommand)}`;
+${body(r)}`;
 }
 
 /** Parse the `version:` line back out, for drift detection in `aifirst doctor`. */
@@ -286,7 +348,17 @@ export interface CommandFile {
  * Small, single-purpose commands. Claude reads these from the skill's
  * `commands/`, Codex from `~/.codex/prompts/`; only the executable prefix varies.
  */
-export function commandFiles(cliCommand = "aifirst"): CommandFile[] {
+export function commandFiles(runtime: string | SkillRuntime = "aifirst"): CommandFile[] {
+  const r = asRuntime(runtime);
+  if (r.kind === "local") return localCommandFiles(r.cliCommand ?? "aifirst");
+  // A slash command can run before the skill loads, so each carries the fallback.
+  const footer =
+    `\nIf \`aifirst\` is not found, or \`aifirst compat ${r.version}\` fails, use ` +
+    `\`${npxCommand(r.version)}\` in its place.\n`;
+  return localCommandFiles("aifirst").map((cmd) => ({ ...cmd, body: cmd.body + footer }));
+}
+
+function localCommandFiles(cliCommand: string): CommandFile[] {
   return [
     {
       name: "aifirst-next",

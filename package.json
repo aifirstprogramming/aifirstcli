@@ -15,6 +15,7 @@
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.json",
     "sync-content": "bun scripts/sync-content.ts",
+    "plugins": "bun scripts/plugins.ts",
     "build": "bun scripts/build.ts",
     "build:local": "bun scripts/build.ts --local",
     "capture:claude-e2e": "bun scripts/capture-claude-showtail-e2e.ts",
@@ -24,7 +25,7 @@
     "explore:learn:native": "bun scripts/explore-native-learn.ts",
     "test:books": "bun scripts/walk-books.ts",
     "test:learn:live": "bun test test/duckling-learn-live.test.ts test/chapter10-learn-live.test.ts test/learn-confirmation-live.test.ts test/learn-interactive-regression.test.ts test/replay-learn-regression.test.ts",
-    "check": "bun scripts/sync-content.ts --check && tsc -p tsconfig.json && bun test"
+    "check": "bun scripts/sync-content.ts --check && bun scripts/plugins.ts --check && tsc -p tsconfig.json && bun test"
   },
   "//dependencies": [
     "Pinned to an exact content commit rather than a sibling path so `bun install` works in CI and",

@@ -10,6 +10,7 @@ import { at } from "./commands/at";
 import { book } from "./commands/book";
 import { bookMode } from "./commands/bookmode";
 import { claude } from "./commands/claude";
+import { compat } from "./commands/compat";
 import { diff } from "./commands/diff";
 import { dependencies } from "./commands/dependencies";
 import { doctor } from "./commands/doctor";
@@ -67,6 +68,8 @@ const COMMANDS: Record<string, Handler> = {
   replay,
   skill,
   skills: skill,
+  plugin: skill,
+  compat,
   update,
   workspace,
   home,
