@@ -271,7 +271,7 @@ export interface ReplayGoBack {
   remove: string[];
   /** Book files AI First did not record writing; recorded so the replay updates them instead of asking. */
   adopt: string[];
-  /** The project's exercises after this one in the book, whether or not their files are here. */
+  /** The project's exercises after this one in the book, whether or not their files are here (also when `newer` is empty). */
   later?: string[];
 }
 
@@ -381,7 +381,10 @@ export function replayGoBack(
     else if (recorded !== owner) plan.adopt.push(path);
   }
   const owners = plan.newer.map((file) => file.from).sort(later);
-  return owners.length > 0 ? { ...plan, latest: owners.at(-1), later: [...descendants].sort(later) } : none;
+  // `later` even when nothing is newer: a project at this step after going
+  // back is still behind its furthest completed step (book run 7, py R2.3).
+  const after = [...descendants].sort(later);
+  return owners.length > 0 ? { ...plan, latest: owners.at(-1), later: after } : { ...none, later: after };
 }
 
 /**
