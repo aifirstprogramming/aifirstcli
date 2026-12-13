@@ -7,6 +7,7 @@ import { resolveContent } from "../src/content";
 import type { ReplayStep } from "../src/content/types";
 import { replayCommandJson } from "../src/commands/replay";
 import { exampleIdHint, indentedLines, readableAifirstCommand, summarizeReplayExecute } from "../src/learn/native";
+import { errorLines, glyph } from "../src/output";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
 const ENTRY = join(import.meta.dir, "..", "src", "index.ts");
@@ -130,6 +131,22 @@ describe("learner polish", () => {
       expect(line.length).toBeLessThanOrEqual(50);
     }
     expect(lines.map((line) => line.trim()).join(" ")).toBe(goal);
+  });
+
+  test("wraps a CLI error hint at word boundaries under its own text (book run 7, py RECHECK2 R.1)", () => {
+    const hint = "Newer files: main.py (from py-10-03), assets_gen.py, constants.py, entities.py, level.py (from py-10-03). " +
+      "Keep the latest project and run this step in a temporary copy, or pass --force to go back to it.";
+    const plain = (line: string) => line.replace(/\x1b\[[0-9;]*m/g, "");
+    const lines = errorLines("py-9-01 is an earlier step: going back replaces 5 newer files", hint, 60).map(plain);
+    expect(lines[0]).toStartWith("error py-9-01");
+    expect(lines.length).toBeGreaterThan(3);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(60);
+    const hintStart = lines.findIndex((line) => line.startsWith(`  ${glyph.arrow} `));
+    expect(hintStart).toBeGreaterThan(0);
+    for (const line of lines.slice(hintStart + 1)) expect(line).toMatch(/^ {4}\S/);
+    expect(lines.slice(hintStart).map((line) => line.trim()).join(" ")).toBe(`${glyph.arrow} ${hint}`);
+    // Piped (no width): one line each, as before.
+    expect(errorLines("message", hint).map(plain)).toEqual(["error message", `  ${glyph.arrow} ${hint}`]);
   });
 
   test("suggests an exercise id from the reader's own book", () => {

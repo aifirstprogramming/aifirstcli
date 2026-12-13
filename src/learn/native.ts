@@ -17,7 +17,10 @@ import {
 } from "../dependencies";
 import { bookOrderCompare, bookOrdered, finalResponse, report, resume } from "../exercises";
 import { mark, read as readLog } from "../log/progress";
-import { bar, bold, cyan, dim, glyph, green, out, outMuted, red, yellow } from "../output";
+import { bar, bold, cyan, dim, glyph, green, indentedLines, out, outMuted, red, yellow } from "../output";
+
+// Moved to output so CLI errors wrap the same way; still exported from here for callers.
+export { indentedLines };
 import { choose, chooseOrInput, confirm, consumePromptInterrupt, isInteractive } from "../prompt";
 import { executeReplayOperationAsync, graphicalLaunchSkipped, type ReplayOperationExecution } from "../replay/executor";
 import type { NativeLearnAction } from "./actions";
@@ -65,6 +68,7 @@ import type { ProcessInput } from "../process";
 import { applyKnownEdit, applyReplayGoBack, ReplayStateGuard, replayGoBack } from "./replayState";
 import { stateDir } from "../paths";
 import { defaultExercisePath, ensureWorkspace as resolveWorkspace } from "../workspace";
+import { projectStateAt } from "../projectState";
 import { GeneratedFileStore } from "../generatedFiles";
 import { escapeMarkdownText, markdownCodeSpan } from "../markdownText";
 import { writeScaffold } from "../content/scaffold";
@@ -549,27 +553,6 @@ async function browseExercise(
   }
 }
 
-/**
- * Prose wrapped to the terminal with every line indented. The terminal's own
- * wrap put a long chapter goal's second line at column 1 (java r3 10.6).
- * A terminal that reports no size (0 columns) gets the usual 80.
- */
-export function indentedLines(text: string, indent = "  ", columns = process.stdout.columns || 80): string[] {
-  const width = Math.max(20, columns - indent.length - 4);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.trim().split(/\s+/)) {
-    if (line && line.length + 1 + word.length > width) {
-      lines.push(indent + line);
-      line = word;
-    } else {
-      line = line ? `${line} ${word}` : word;
-    }
-  }
-  if (line) lines.push(indent + line);
-  return lines;
-}
-
 /** An exercise id from the reader's own book, so a Java reader is not told to type py-2-06. */
 export function exampleIdHint(content: Content, scope: Scope): string {
   const books = scope.kind === "book" ? [scope.book] : content.books;
@@ -687,6 +670,34 @@ export function continueTarget(
 }
 
 /** The Continue option, labelled like Browse when the tool added the step (book run 7, java 6.2). */
+/**
+ * The furthest completed exercise of this step's project, when the project in
+ * the workspace is behind it: its files are at an earlier step (after going
+ * back, and Continue from there) rather than at that exercise's.
+ */
+export function latestStepAhead(content: Content, example: Example, step: Step): Example | undefined {
+  const later = bookOrderCompare(content);
+  // A replay-built project (py-9/10, java-12) by its replays, as driveExercise
+  // asks about going back; an `aifirst run` project (java-6) by its scaffold.
+  const goBack = (step as ReplayStep).replay
+    ? replayGoBack(content, step as ReplayStep, workspaceRoot(), new GeneratedFileStore(), later)
+    : undefined;
+  let members: string[];
+  let inFiles: string | undefined;
+  if (goBack?.later?.length) {
+    members = goBack.later;
+    inFiles = goBack.latest;
+  } else {
+    const state = projectStateAt(content, example, step);
+    if (!state) return undefined;
+    members = state.members;
+    const target = defaultExercisePath(content, example, step);
+    inFiles = newerBookFiles(content, example, step, { into: target }).map((file) => file.from).sort(later).at(-1);
+  }
+  const reached = furthestCompleted(content, members, inFiles ?? example.id);
+  return reached ? content.examples.find((candidate) => candidate.id === reached) : undefined;
+}
+
 export function continueLabel(target: Example): string {
   return `Continue with ${target.id}: ${target.title}${notInBookNote(target)}`;
 }
@@ -701,6 +712,14 @@ async function postLessonMenu(
   dependencies: DependencySession,
   renderOptions: TerminalRenderOptions,
 ): Promise<PostLessonAction> {
+  // After going back, the next unfinished exercise is usually in a later
+  // chapter, and continuing there left this project rolled back (book run 7,
+  // java 6.4): offer the way back to the latest step, then the step after
+  // this one in book order. Offered on every step while the project is
+  // behind, not only the one gone back to (book run 7, py R2.3, java R.3);
+  // on that one, the latest step its files held, even when not marked done.
+  const ahead = latestStepAhead(content, example, step)?.id ?? (wentBack?.stepId === step.id ? wentBack.latest : undefined);
+  const latest = ahead ? content.examples.find((candidate) => candidate.id === ahead) : undefined;
   while (true) {
     const { heading, retry, skipped } = postLessonState(readLog().exercises[example.id]?.status, result.failed, result.stopped === true);
     if (skipped) out(dim(`  ${example.id} ran, but it remains marked skipped in your progress.`));
@@ -711,12 +730,6 @@ async function postLessonMenu(
     // latest project instead (book run 7, java R.1).
     const runnable = !retry && !result.failed && !result.stopped && (result.readyToRun || rerunsBuiltProject(step));
     const targets = runnable && result.readyToRun ? alternateRunTargets(step) : [];
-    // After going back, the next unfinished exercise is usually in a later
-    // chapter, and continuing there left this project rolled back (book run 7,
-    // java 6.4): offer the way back to the latest step, then the step after
-    // this one in book order.
-    const back = wentBack?.stepId === step.id ? wentBack : undefined;
-    const latest = back?.latest ? content.examples.find((candidate) => candidate.id === back.latest) : undefined;
     // Continue goes on from the exercise just run, in book order, here too:
     // after a re-run (a finished book, or forward again after going back) the
     // next unfinished exercise was none or elsewhere, and Continue went to the
@@ -1083,7 +1096,13 @@ async function driveExercise(
   let undoGoBack: (() => void) | undefined;
   if (goBack.newer.length > 0) {
     const reached = furthestCompleted(content, goBack.later ?? [], goBack.latest ?? step.exampleId);
-    if (!(await chooseGoingBack(step, goBack.newer, reached ?? goBack.latest, "read"))) {
+    // The files the reader changed are never among the newer ones; name them
+    // here too, not only later at the edited-file question (book run 7, py RECHECK3).
+    const newerPaths = new Set(goBack.newer.map((file) => file.path));
+    const edited = existingProjectFiles(step, replayState, workspaceRoot(), content)
+      .filter((file) => file.edited && !newerPaths.has(file.shown))
+      .map((file) => file.shown);
+    if (!(await chooseGoingBack(step, goBack.newer, reached ?? goBack.latest, "read", edited))) {
       const text = `Kept the latest project; nothing was changed, run or recorded. Here is ${step.id} to read.`;
       if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", text, true);
       else out(dim(`  ${text}`));
@@ -1551,6 +1570,7 @@ async function chooseGoingBack(
   newer: NewerFile[],
   latest: string | undefined,
   keep: "temporary-copy" | "read" = "temporary-copy",
+  edited: string[] = [],
 ): Promise<boolean> {
   const key = `go-back:${step.id}`;
   const remembered = readerChoices.get(key);
@@ -1561,6 +1581,7 @@ async function chooseGoingBack(
   const [first, ...more] = indentedLines(`${title}: ${rest}, so the project is as the book has it at ${step.id}.`, "    ");
   out(`  ${yellow(glyph.todo)} ${first!.trimStart().replace(`${title}:`, `${bold(title!)}:`)}`);
   for (const line of more) out(line);
+  for (const path of edited) out(dim(`    ${path} (you changed it; you'll be asked before it's replaced)`));
   for (const file of newer.slice(0, 6)) out(dim(`    ${file.path} (${file.removed ? `added by ${file.addedBy ?? file.from}` : `now from ${file.from}`})`));
   if (newer.length > 6) out(dim(`    and ${newer.length - 6} more`));
   const picked = await choose("This is an earlier step", [

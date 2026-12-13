@@ -103,9 +103,49 @@ export function reportError(e: unknown, format: Format): void {
     process.stderr.write(JSON.stringify({ error: { code, message, hint, ...(details === undefined ? {} : { details }) } }, null, 2) + "\n");
     return;
   }
-  errLine(`${red("error")} ${message}`);
-  if (hint) errLine(dim(`  ${glyph.arrow} ${hint}`));
+  for (const line of errorLines(message, hint, process.stderr.isTTY ? process.stderr.columns : undefined)) errLine(line);
 }
+
+/**
+ * An error and its hint, wrapped at word boundaries under their own text when
+ * the terminal's width is known: the terminal broke a long hint mid-word
+ * (`…level.py (from py-10-03). Ke` / `ep the latest…`, book run 7, py RECHECK2 R.1).
+ * Piped output stays one line each.
+ */
+export function errorLines(message: string, hint: string | undefined, columns?: number): string[] {
+  const hanging = (text: string, lead: string, shown: string) => {
+    // A multi-line hint lays out commands itself; it is left as written.
+    if (!columns || text.includes("\n")) return [lead + text];
+    const indent = " ".repeat(shown.length);
+    return indentedLines(text, indent, columns).map((line, index) => (index === 0 ? lead + line.slice(indent.length) : line));
+  };
+  return [
+    ...hanging(message, `${red("error")} `, "error "),
+    ...(hint ? hanging(hint, `  ${glyph.arrow} `, `  ${glyph.arrow} `).map((line) => dim(line)) : []),
+  ];
+}
+
+/**
+ * Prose wrapped to the terminal with every line indented. The terminal's own
+ * wrap put a long chapter goal's second line at column 1 (java r3 10.6).
+ * A terminal that reports no size (0 columns) gets the usual 80.
+ */
+export function indentedLines(text: string, indent = "  ", columns = process.stdout.columns || 80): string[] {
+  const width = Math.max(20, columns - indent.length - 4);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.trim().split(/\s+/)) {
+    if (line && line.length + 1 + word.length > width) {
+      lines.push(indent + line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  if (line) lines.push(indent + line);
+  return lines;
+}
+
 
 /** Render a fenced code block for terminal display. */
 export function codeBlock(code: string, language?: string): string {

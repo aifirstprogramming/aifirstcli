@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { fetchWithProgress } from "../src/commands/update";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { contentChangeLine, contentVersionOf, fetchWithProgress } from "../src/commands/update";
 
 /**
  * The buffered `arrayBuffer()`/`text()` reads this replaced went silent for
@@ -125,5 +128,34 @@ describe("fetchWithProgress", () => {
     // by the "no Content-Length" case above).
     expect(combined.split("\n").filter(Boolean).length).toBeGreaterThan(1);
     expect(combined).toMatch(/MB/);
+  });
+});
+
+// `aifirst update` from 0.17.0 to 0.17.1 moved the built-in content 2.4.0 →
+// 2.4.1 and said nothing about it (book run 7, py RECHECK3).
+describe("the content pack change after a CLI update", () => {
+  const plain = (text: string | undefined) => text?.replace(/\x1b\[[0-9;]*m/g, "");
+
+  it("names the new pack and the old one when it changed", () => {
+    expect(plain(contentChangeLine("2.4.0", "2.4.1"))).toContain("content pack 2.4.1 (was 2.4.0)");
+  });
+
+  it("says nothing when the pack is the same or unknown", () => {
+    expect(contentChangeLine("2.4.1", "2.4.1")).toBeUndefined();
+    expect(contentChangeLine("2.4.1", undefined)).toBeUndefined();
+  });
+
+  it("reads the new binary's pack version from its doctor report", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "aifirst-update-content-"));
+    try {
+      const fake = join(dir, "aifirst");
+      writeFileSync(fake, `#!/bin/sh\n[ "$1" = doctor ] && echo '{"cli":{"version":"0.17.1"},"content":{"version":"2.4.1"}}'\nexit 1\n`);
+      chmodSync(fake, 0o755);
+      expect(await contentVersionOf(fake)).toBe("2.4.1");
+      writeFileSync(fake, "#!/bin/sh\necho not json\n");
+      expect(await contentVersionOf(fake)).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

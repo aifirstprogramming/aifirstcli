@@ -777,6 +777,9 @@ suite("built-in learning", () => {
     expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
     const flat = stdout.replace(/\s+/g, "");
     expect(flat).toContain("py-9-02isanearlierstep");
+    // The notice names the reader's edited file, not only the newer ones (book run 7, py RECHECK3).
+    const notice = flat.slice(flat.indexOf("py-9-02isanearlierstep"), flat.indexOf("Thisisanearlierstep"));
+    expect(notice).toContain("constants.py(youchangedit;you'llbeaskedbeforeit'sreplaced)");
     expect(flat).toContain("Leftconstants.pyasitisandkeptthelatestproject;nothingwaschanged,runorrecorded");
     expect(flat).not.toContain("Runtheprogramagain");
     // Every file is as it was: the later steps' files are back, the reader's edit kept.
@@ -1006,7 +1009,7 @@ suite("built-in learning", () => {
       store.record(target, "java-12-04");
     }
 
-    // 1 = keep and read; the stopped menu: 2 = learning menu; 6 = exit.
+    // 1 = keep and read; the stopped menu: 3 = learning menu; 6 = exit.
     const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
       cwd: root,
       env: {
@@ -1015,7 +1018,7 @@ suite("built-in learning", () => {
         AIFIRST_HOME_OVERRIDE: join(root, "home"),
         AIFIRST_LEARN_CHARS_PER_SECOND: "0",
         NO_COLOR: "1",
-        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-12-03", "1", "2", "6"]),
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-12-03", "1", "3", "6"]),
       },
       stdout: "pipe",
       stderr: "pipe",
@@ -1027,6 +1030,8 @@ suite("built-in learning", () => {
     const flat = stdout.replace(/\s+/g, "");
     expect(flat).toContain("java-12-03isanearlierstep");
     expect(flat).toContain("Gobacktothisstepandrunit(rerunjava-12-06toreturn)");
+    // Kept at java-12-04, the project is still behind java-12-06 (book run 7, java R.3).
+    expect(flat).toContain("Stopped;nothingwasrun1)Returntothelateststep(rerunjava-12-06)2)Continuewithjava-12-04:");
     // The notice wraps under its own text, not at column 1 (book run 7, java R.2).
     const lines = stdout.split(/\r?\n/);
     const notice = lines.findIndex((line) => line.includes("java-12-03 is an earlier step:"));
@@ -1083,6 +1088,59 @@ suite("built-in learning", () => {
     expect(readFileSync(app, "utf8")).toBe(latest);
     expect(existsSync(join(workspace, "java-7"))).toBe(false);
   }, 90_000);
+
+  test("keeps offering the latest step after continuing on from a go-back (book run 7, py R2.3, java R.3)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-behind-latest-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const book = resolveContent().content.books.find((candidate) => candidate.tag === "java")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { java: workspace } }));
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "mvn"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(bin, "mvn"), 0o755);
+    const env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH ?? ""}`,
+      AIFIRST_STATE_DIR: state,
+      AIFIRST_HOME_OVERRIDE: join(root, "home"),
+      AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+      NO_COLOR: "1",
+    };
+    for (let index = 1; index <= 15; index++) {
+      const id = `java-6-${String(index).padStart(2, "0")}`;
+      const applied = Bun.spawnSync([process.execPath, "run", ENTRY, "apply", id], { cwd: root, env });
+      expect(applied.exitCode, applied.stderr.toString()).toBe(0);
+    }
+    const done = { status: "done", at: "2026-01-01T00:00:00.000Z", firstAt: "2026-01-01T00:00:00.000Z", via: "self" };
+    const finished = Array.from({ length: 15 }, (_, index) => [`java-6-${String(index + 1).padStart(2, "0")}`, done]);
+    writeFileSync(join(state, "progress.json"), JSON.stringify({ version: 1, exercises: Object.fromEntries(finished) }));
+    const app = join(workspace, "chapter-6-testing", "src", "main", "java", "ThermostatApp.java");
+    const latest = readFileSync(app, "utf8");
+
+    // 2 = go back to java-6-03; 2 = continue with java-6-04; then java-6-04's
+    // menu: 1 = return to the latest step; then java-6-15's: 2 = learning menu, 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: { ...env, AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-6-03", "2", "2", "1", "2", "6"]) },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toContain("Lessoncomplete1)Returntothelateststep(rerunjava-6-15)2)Continuewithjava-6-04:");
+    // java-6-04 is not the step gone back to, and the project is still behind.
+    expect(flat).toContain("Lessoncomplete1)Returntothelateststep(rerunjava-6-15)2)Continuewithjava-6-05:");
+    expect(readFileSync(app, "utf8")).toBe(latest);
+    // At the latest step again, it is no longer offered.
+    const after = flat.slice(flat.lastIndexOf("Lessoncomplete"));
+    expect(after).not.toContain("Returntothelateststep");
+  }, 120_000);
 
   test("offers Keep / Use the book's version / Cancel for an edited prerequisite file (6.22)", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-edited-prerequisite-"));

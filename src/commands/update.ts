@@ -346,6 +346,9 @@ async function updateBinary(format: Format, checkOnly: boolean): Promise<void> {
     );
   }
 
+  // The new binary may carry a newer built-in pack; it said nothing about
+  // that (book run 7, py RECHECK3: 0.17.1 moved content 2.4.0 → 2.4.1).
+  const contentBefore = resolveContent().version;
   const target = process.execPath;
   const tmp = `${target}.new`;
   writeFileSync(tmp, new Uint8Array(binary));
@@ -360,13 +363,43 @@ async function updateBinary(format: Format, checkOnly: boolean): Promise<void> {
   const refreshArgs = ["skill", "install", "--format", "json"];
   if (readConfig().permissionsOptOut) refreshArgs.push("--no-permissions");
   const refresh = await run(target, refreshArgs, 30_000);
+  const contentAfter = await contentVersionOf(target);
 
   if (format === "json") {
-    json({ updated: true, from: VERSION, to: available, skillsRefreshed: refresh.ok });
+    json({
+      updated: true,
+      from: VERSION,
+      to: available,
+      skillsRefreshed: refresh.ok,
+      ...(contentAfter ? { content: { from: contentBefore, to: contentAfter } } : {}),
+    });
     return;
   }
   out();
   out(`  ${green(glyph.done)} updated to aifirst ${bold(available)} ${dim(`(was ${VERSION})`)}`);
+  const contentLine = contentChangeLine(contentBefore, contentAfter);
+  if (contentLine) out(contentLine);
   out(dim(`      ${refresh.ok ? "refreshed installed skills" : "run aifirst skill install to refresh skills"}`));
   out();
+}
+
+/** The content pack version `executable` uses, from its `doctor --format json`; undefined if it can't say. */
+export async function contentVersionOf(executable: string, timeoutMs = 30_000): Promise<string | undefined> {
+  try {
+    const proc = Bun.spawn([executable, "doctor", "--format", "json"], { stdout: "pipe", stderr: "ignore" });
+    const timer = setTimeout(() => proc.kill(), timeoutMs);
+    const text = await new Response(proc.stdout).text();
+    await proc.exited;
+    clearTimeout(timer);
+    const version = (JSON.parse(text) as { content?: { version?: unknown } }).content?.version;
+    return typeof version === "string" ? version : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The line after "updated to aifirst …" when the content pack changed with it. */
+export function contentChangeLine(before: string, after: string | undefined): string | undefined {
+  if (!after || after === before) return undefined;
+  return `  ${green(glyph.done)} content pack ${bold(after)} ${dim(`(was ${before})`)}`;
 }
