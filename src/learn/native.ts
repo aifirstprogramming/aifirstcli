@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
-import { basename, extname, relative, resolve as resolvePath } from "node:path";
+import { copyFileSync, existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { basename, extname, isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import type { Args } from "../cli";
 import { boolFlag } from "../cli";
@@ -15,7 +15,7 @@ import {
   pythonRuntimeInstallPlan,
   resolvePythonRuntime,
 } from "../dependencies";
-import { finalResponse, report, resume } from "../exercises";
+import { bookOrderCompare, bookOrdered, finalResponse, report, resume } from "../exercises";
 import { mark, read as readLog } from "../log/progress";
 import { bar, bold, cyan, dim, glyph, green, out, outMuted, red, yellow } from "../output";
 import { choose, chooseOrInput, confirm, consumePromptInterrupt, isInteractive } from "../prompt";
@@ -35,7 +35,7 @@ import { chapterLabel, exerciseLabel, launchTarget, learnChapters, lookupExercis
 import { learnTextRate } from "./pacing";
 import { renderExercisePrompt, renderTerminalMarkdown, type TerminalRenderOptions } from "./terminalRenderer";
 import { unifiedPatch } from "../textdiff";
-import { mavenTestTotals } from "../maven";
+import { mavenTestSummary, mavenTestTotals, stripAnsiEscapes } from "../maven";
 import { currentTuiSession } from "../tui/session";
 import { runWithTui, shouldUseTui } from "../tui";
 import {
@@ -61,7 +61,8 @@ import {
 } from "../commands/run";
 import type { PythonRuntime } from "../dependencies";
 import type { ProcessInput } from "../process";
-import { applyKnownEdit, ReplayStateGuard } from "./replayState";
+import { applyKnownEdit, applyReplayGoBack, ReplayStateGuard, replayGoBack } from "./replayState";
+import { stateDir } from "../paths";
 import { defaultExercisePath, ensureWorkspace as resolveWorkspace } from "../workspace";
 import { GeneratedFileStore } from "../generatedFiles";
 import { escapeMarkdownText, markdownCodeSpan } from "../markdownText";
@@ -132,7 +133,8 @@ interface StoppedPreparation {
   content: string;
 }
 
-type PostLessonAction = "next" | "retry" | "menu" | "exit";
+/** `queue`: an exercise to start next (the latest step, or the next one after a go-back). */
+type PostLessonAction = "next" | "retry" | "menu" | "exit" | { queue: Example };
 
 /**
  * The workspace the learner is in, spelled the way it was configured.
@@ -335,6 +337,7 @@ export async function nativeLearn(args: Args): Promise<void> {
     if (post === "exit") return;
     if (post === "retry") queuedExample = example;
     if (post === "next") queuedExample = resume(content, readLog(), resolveScope(content)).example ?? undefined;
+    if (typeof post === "object") queuedExample = post.queue;
   }
 }
 
@@ -658,6 +661,13 @@ export function postLessonState(
   return { heading: "Lesson paused", retry: true, skipped: false };
 }
 
+/** The exercise after `example` in its book, in book order. */
+export function nextInBook(content: Content, example: Example): Example | undefined {
+  const book = bookOrdered(content).filter((candidate) => candidate.bookId === example.bookId);
+  const index = book.findIndex((candidate) => candidate.id === example.id);
+  return index >= 0 ? book[index + 1] : undefined;
+}
+
 async function postLessonMenu(
   example: Example,
   step: ReplayStep,
@@ -675,11 +685,21 @@ async function postLessonMenu(
     // (py 3.9), or the project's other program (main.py, py 10.2).
     const runnable = !retry && result.readyToRun && !result.failed;
     const targets = runnable ? alternateRunTargets(step) : [];
+    // After going back, the next unfinished exercise is usually in a later
+    // chapter, and continuing there left this project rolled back (book run 7,
+    // java 6.4): offer the way back to the latest step, then the step after
+    // this one in book order.
+    const back = wentBack?.stepId === step.id ? wentBack : undefined;
+    const latest = back?.latest ? content.examples.find((candidate) => candidate.id === back.latest) : undefined;
+    const following = back ? nextInBook(content, example) : undefined;
     const picked = await choose(heading, [
-      {
-        key: retry ? "retry" : "next",
-        label: retry ? "Try this exercise again" : "Continue to the next exercise",
-      },
+      ...(retry ? [{ key: "retry", label: "Try this exercise again" }] : []),
+      ...(latest ? [{ key: "latest", label: `Return to the latest step (rerun ${latest.id})` }] : []),
+      ...(retry
+        ? []
+        : following
+          ? [{ key: "following", label: `Continue with ${following.id}: ${following.title}` }]
+          : [{ key: "next", label: "Continue to the next exercise" }]),
       ...(runnable ? [{ key: "rerun", label: result.finishedWithoutRun ? "Run the program" : "Run the program again" }] : []),
       ...targets.map((target) => ({ key: target.key, label: target.label.replace(/ instead$/, "") })),
       { key: "menu", label: "Return to the learning menu" },
@@ -690,6 +710,8 @@ async function postLessonMenu(
     if (picked === "exit") return "exit";
     if (picked === "retry") return "retry";
     if (picked === "next") return "next";
+    if (picked === "latest" && latest) return { queue: latest };
+    if (picked === "following" && following) return { queue: following };
     if (picked === "rerun") {
       await runPreparedStep(example, step, renderOptions, result.preparedInto);
       continue;
@@ -881,6 +903,7 @@ async function driveExerciseSteps(
 ): Promise<WalkedExercise> {
   const steps = example.steps as ReplayStep[];
   readerChoices.clear();
+  wentBack = undefined;
   for (let index = 0; index < steps.length; index++) {
     const step = steps[index];
     const final = index === steps.length - 1;
@@ -996,6 +1019,21 @@ async function driveExercise(
   const generatedFiles = new GeneratedFileStore();
   const replayState = new ReplayStateGuard(content, step, generatedFiles);
   let scaffoldPrepared = false;
+  // Re-running an earlier step of a replay-built project asks first, as the
+  // `aifirst run` projects do, and going back removes the later steps' files
+  // instead of leaving them to break the build (book run 7, java 11.23).
+  const goBack = replayGoBack(content, step, workspaceRoot(), generatedFiles, bookOrderCompare(content));
+  if (goBack.newer.length > 0) {
+    if (!(await chooseGoingBack(step, goBack.newer, goBack.latest, "read"))) {
+      const text = `Kept the latest project; nothing was changed, run or recorded. Here is ${step.id} to read.`;
+      if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", text, true);
+      else out(dim(`  ${text}`));
+      const example = content.examples.find((candidate) => candidate.id === step.exampleId);
+      if (example) await readExercise(example, renderOptions);
+      return { failed: false, readyToRun: false, stopped: true };
+    }
+    applyReplayGoBack(goBack, workspaceRoot(), step.exampleId, generatedFiles);
+  }
   const existingFiles = existingProjectFiles(step, replayState, workspaceRoot(), content);
   noticeExistingProjectFiles(existingFiles);
 
@@ -1429,12 +1467,23 @@ async function chooseEditedFile(
   return picked;
 }
 
+/** The go-back the reader chose in this lesson: Continue and the menu after it offer the way back (java 6.4). */
+let wentBack: { stepId: string; latest?: string } | undefined;
+
 /**
  * Re-running an earlier checkpoint of a cumulative project would put older
  * book files back over newer ones and break the build (java r3 6.21). Ask
- * first; keeping the latest project is the default.
+ * first; keeping the latest project is the default. A step `aifirst run`
+ * prepares then still runs, in a temporary copy, so the reader sees its output
+ * (the book's chapter 10 walkthrough re-runs java-8-01 for Fig 10-5, book run
+ * 7, java 10.11); a replay-built project's step is only shown, and says so.
  */
-async function chooseGoingBack(step: Step, newer: NewerFile[], latest: string | undefined): Promise<boolean> {
+async function chooseGoingBack(
+  step: Step,
+  newer: NewerFile[],
+  latest: string | undefined,
+  keep: "temporary-copy" | "read" = "temporary-copy",
+): Promise<boolean> {
   const key = `go-back:${step.id}`;
   const remembered = readerChoices.get(key);
   if (remembered) return remembered === "back";
@@ -1444,15 +1493,36 @@ async function chooseGoingBack(step: Step, newer: NewerFile[], latest: string | 
   for (const file of newer.slice(0, 6)) out(dim(`    ${file.path} (${file.removed ? `added by ${file.addedBy ?? file.from}` : `now from ${file.from}`})`));
   if (newer.length > 6) out(dim(`    and ${newer.length - 6} more`));
   const picked = await choose("This is an earlier step", [
-    { key: "keep", label: "Keep the latest project and just review this step" },
-    { key: "back", label: latest ? `Go back to this step (rerun ${latest} to return)` : "Go back to this step" },
+    {
+      key: "keep",
+      label: keep === "temporary-copy"
+        ? "Keep the latest project and run this step in a temporary copy"
+        : "Keep the latest project and just read this step (nothing runs)",
+    },
+    {
+      key: "back",
+      label: `Go back to this step${keep === "read" ? " and run it" : ""}${latest ? ` (rerun ${latest} to return)` : ""}`,
+    },
   ]);
   const back = picked === "back";
   readerChoices.set(key, back ? "back" : "keep");
+  if (back) wentBack = { stepId: step.id, latest };
   return back;
 }
 
-type ReaderFileOptions = Pick<PrepareOptions, "editedResponse" | "editedFiles" | "goBack">;
+/**
+ * Where "Keep the latest project" runs an earlier step: a fresh copy of the
+ * project as the book has it at that step, outside the workspace, at the same
+ * place relative to it as `target`.
+ */
+function temporaryCopyTarget(step: Step, target: string): { base: string; into: string } {
+  const base = join(stateDir(), "earlier-step", step.id);
+  rmSync(base, { recursive: true, force: true });
+  const inside = relative(workspaceRoot(), target);
+  return { base, into: join(base, inside && !inside.startsWith("..") && !isAbsolute(inside) ? inside : basename(target)) };
+}
+
+type ReaderFileOptions = Pick<PrepareOptions, "editedResponse" | "editedFiles" | "goBack" | "into">;
 
 /** Ask the reader about edited and newer files before preparing; the options to prepare with, or a stop. */
 async function readerFileChoices(
@@ -1479,12 +1549,10 @@ async function readerFileChoices(
   if (newer.length > 0) {
     const latest = latestProjectExercise(content, example, step, newer, undefined, target);
     if (!(await chooseGoingBack(step, newer, latest))) {
-      return {
-        failed: true,
-        stopped: true,
-        review: true,
-        content: `Kept the latest project; nothing was changed, run or recorded. Here is ${step.id} to review.`,
-      };
+      // The reader's edits are in the workspace, not in the copy.
+      const { base, into } = temporaryCopyTarget(step, target);
+      out(`  ${green(glyph.done)} Kept the latest project. ${step.id} runs in a temporary copy, ${base}`);
+      return { into };
     }
     options.goBack = true;
   }
@@ -1813,7 +1881,7 @@ export function summarizeReplayExecute(stdout: string, exitCode: number): string
     const argv = failedCommand.command?.join(" ") ?? failedCommand.executable ?? "a command";
     lines.push(`Command ${failedCommand.index ?? "?"} did not give its captured result: ${argv}`);
     lines.push(failedCommand.timedOut ? "It timed out." : `It exited ${failedCommand.exitCode ?? "?"}.`);
-    const errorText = (failedCommand.stderr?.trim() || failedCommand.stdout?.trim() || "");
+    const errorText = failedCommandOutput(failedCommand.stdout ?? "", failedCommand.stderr ?? "");
     if (errorText) lines.push("", boundedCommandOutput(errorText, 15), "");
   }
   if (files.length > 0) lines.push(`Prepared ${files.length} file${files.length === 1 ? "" : "s"}: ${listFiles(files)}`);
@@ -1827,6 +1895,24 @@ export function summarizeReplayExecute(stdout: string, exitCode: number): string
   }
   lines.push(`exit code ${exitCode}`);
   return lines.join("\n");
+}
+
+/**
+ * What to show of a failed verification command. Maven's stderr can hold only
+ * colour-reset fragments while the compile errors are on stdout: the reader saw
+ * ` [0m [` and no cause (book run 7, java 11.23). Escapes are stripped, a Maven
+ * build shows its error and test summary, and stderr is preferred only when it
+ * says something.
+ */
+export function failedCommandOutput(stdout: string, stderr: string): string {
+  // Some fragments arrive without their ESC byte ("[0m"), so strip those too.
+  const plain = (text: string) => stripAnsiEscapes(text).replace(/\[[0-9;]+m/g, "").trim();
+  const plainOut = plain(stdout);
+  const plainErr = plain(stderr);
+  const maven = mavenTestSummary(`${plainOut}\n${plainErr}`);
+  if (maven && /\[ERROR\]|BUILD FAILURE|Tests run:/.test(maven)) return maven;
+  if (/[A-Za-z0-9]/.test(plainErr)) return plainErr;
+  return plainOut;
 }
 
 function summarizeReplayResult(

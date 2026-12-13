@@ -57,6 +57,11 @@ export function mavenTestTotals(output: string): string | undefined {
 
 const ANSI_ESCAPE = /\x1b(?:\][\s\S]*?(?:\x07|\x1b\\)|\[[0-?]*[ -/]*[@-~])/g;
 
+/** The text without terminal escape sequences (colour codes, OSC titles). */
+export function stripAnsiEscapes(output: string): string {
+  return output.replace(ANSI_ESCAPE, "");
+}
+
 /**
  * The part of a Maven test run a learner needs: which test classes ran, the
  * "Tests run:" counts, the names of failing tests, compile errors, and the build
