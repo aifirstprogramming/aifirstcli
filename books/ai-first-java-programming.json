@@ -12207,19 +12207,19 @@
                   },
                   {
                     "type": "text",
-                    "text": "All 28 tests pass. Now let's actually check whether the real data file has any goals missing categories, then relaunch:"
+                    "text": "All 28 tests pass. A goal created before this feature existed has no matching category, and the startup reconciliation should backfill it:"
                   },
                   {
                     "type": "text",
-                    "text": "That confirms it exactly — you have two goals (`Vacation`, `Celebration`) with no matching categories at all. The startup reconciliation will fix this on next launch. Let's relaunch and verify:"
+                    "text": "Any goal without a matching category gets one from the startup reconciliation on the next launch."
                   },
                   {
                     "type": "text",
-                    "text": "Confirmed fixed — `Vacation` and `Celebration` are now in `categories.txt`. Relaunching for you:"
+                    "text": "Relaunching for you:"
                   },
                   {
                     "type": "text",
-                    "text": "**What was missing:** your `Vacation` and `Celebration` goals were created before the auto-create-a-category feature existed, so they never got a matching category — and the code only created one for *new* goals going forward, not existing ones.\n\n**Fix:** the app now runs a one-time reconciliation pass on every startup that backfills a category (target $0) for any goal that doesn't have one yet. I confirmed it worked directly against your data file — both goals now appear in `categories.txt`. The app just relaunched; check the Categories tab and you should see them there now."
+                    "text": "**What was missing:** goals created before the auto-create-a-category feature existed never got a matching category — and the code only created one for *new* goals going forward, not existing ones.\n\n**Fix:** the app now runs a one-time reconciliation pass on every startup that backfills a category (target $0) for any goal that doesn't have one yet. The app just relaunched; check the Categories tab, and any goal that was missing a category should now have one there."
                   },
                   {
                     "type": "status",
@@ -12327,7 +12327,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Removed the automatic startup reconciliation entirely — the app no longer touches your existing goals/categories on its own. Your two options both already exist and work as explicit actions:\n\n- **Update goal** (even without renaming it) now creates the matching category if it's missing, as a direct result of you clicking Update.\n- **Delete + re-add** the goal also creates the matching category, since `addGoal` always ensures one exists.\n\nPick whichever you prefer for `Vacation` and `Celebration` in the running app. 27/27 tests still pass."
+                    "text": "Removed the automatic startup reconciliation entirely — the app no longer touches your existing goals/categories on its own. Your two options both already exist and work as explicit actions:\n\n- **Update goal** (even without renaming it) now creates the matching category if it's missing, as a direct result of you clicking Update.\n- **Delete + re-add** the goal also creates the matching category, since `addGoal` always ensures one exists.\n\nPick whichever you prefer for any goal that is missing its category in the running app. 27/27 tests still pass."
                   },
                   {
                     "type": "text",
@@ -12805,15 +12805,15 @@
                   },
                   {
                     "type": "text",
-                    "text": "All 32 tests pass. Let's verify the real data file (7 old columns, no `amountPaid`) still loads correctly, then smoke-test the GUI:"
+                    "text": "All 32 tests pass. Obligations saved before this change have 7 columns (no `amountPaid`), so let's check they still load, then smoke-test the GUI:"
                   },
                   {
                     "type": "text",
-                    "text": "Good, real-world case confirmed — both existing lines have exactly 7 columns (no `amountPaid`). Let's smoke-test that the app loads them without loss and writes the new column back out correctly:"
+                    "text": "Let's launch the app to check that it loads them without loss:"
                   },
                   {
                     "type": "text",
-                    "text": "Confirmed clean — the app didn't touch existing files just by launching (no silent background mutation, consistent with what you asked for last time). Relaunching:"
+                    "text": "Launching the app alone doesn't rewrite existing files (no silent background mutation, consistent with what you asked for last time). Relaunching:"
                   },
                   {
                     "type": "operation",
@@ -12831,7 +12831,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Done. Two things changed on the Obligations tab:\n\n1. **New optional \"Paid so far\" field** — a starting balance for money already paid before you started tracking it here (blank = $0). The table now shows a **Paid to date** column that's this baseline plus every expense transaction logged against the obligation's own category, so it climbs automatically as you log payments — no manual bookkeeping after the initial baseline.\n2. **Obligations now show up as categories** — adding or updating an obligation creates a matching category (mirroring what Savings Goals do), so you can pick that obligation by name when logging a transaction and have the payment count toward it specifically.\n\nOne consequence, consistent with what you asked for last time: your two *existing* obligations (`Improvement loan`, `Streaming service`) won't automatically get a matching category — I didn't add a silent backfill this time. Use Update (even without changing anything else) or delete-and-re-add on each to get their category created, same as you did for the savings goals.\n\n32/32 tests pass, and I verified directly against your data file that a plain launch doesn't touch anything — no unwanted mutation."
+                    "text": "Done. Two things changed on the Obligations tab:\n\n1. **New optional \"Paid so far\" field** — a starting balance for money already paid before you started tracking it here (blank = $0). The table now shows a **Paid to date** column that's this baseline plus every expense transaction logged against the obligation's own category, so it climbs automatically as you log payments — no manual bookkeeping after the initial baseline.\n2. **Obligations now show up as categories** — adding or updating an obligation creates a matching category (mirroring what Savings Goals do), so you can pick that obligation by name when logging a transaction and have the payment count toward it specifically.\n\nOne consequence, consistent with what you asked for last time: your *existing* obligations won't automatically get a matching category — I didn't add a silent backfill this time. Use Update (even without changing anything else) or delete-and-re-add on each to get their category created, same as you did for the savings goals.\n\n32/32 tests pass, and a plain launch doesn't modify existing data — no unwanted mutation."
                   },
                   {
                     "type": "status",
@@ -13117,7 +13117,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Let me check the current state of the real data file first, since I need to handle the format migration carefully:"
+                    "text": "Let me check where the obligation's category is used first, since I need to handle the format migration carefully:"
                   },
                   {
                     "type": "operation",
@@ -14086,15 +14086,15 @@
                   },
                   {
                     "type": "text",
-                    "text": "42/42 pass. Let's verify the real data migration doesn't break, then smoke-test the GUI:"
+                    "text": "42/42 pass. Let's check that the id migration keeps existing allocations, then smoke-test the GUI:"
                   },
                   {
                     "type": "text",
-                    "text": "Clean — file untouched by a passive launch, no data loss. Relaunching:"
+                    "text": "A passive launch leaves the data file untouched. Relaunching:"
                   },
                   {
                     "type": "text",
-                    "text": "Done. The \"Allocate leftover\" section on the Savings Goals tab is now a full management block, matching the pattern on every other tab: it shows a table of all individual allocations (date, goal, amount) below the form. Click a row to load it back into the form, edit the goal/date/amount and hit **Update allocation**, or **Delete selected** to remove it.\n\nA couple of implementation notes:\n- Allocations previously had no unique identity (just date/goal/amount), which made \"the one you clicked\" ambiguous if two allocations matched exactly. I gave `GoalContribution` an id (same pattern as transactions), with your existing two allocations migrating automatically on first load — verified directly against your data file that nothing was lost.\n- Editing an allocation's amount is validated the same way a new one is (can't exceed available leftover), except it credits back the allocation's *own* current amount first so editing isn't blocked by the very allocation you're replacing.\n\n42/42 tests pass and the app relaunched cleanly."
+                    "text": "Done. The \"Allocate leftover\" section on the Savings Goals tab is now a full management block, matching the pattern on every other tab: it shows a table of all individual allocations (date, goal, amount) below the form. Click a row to load it back into the form, edit the goal/date/amount and hit **Update allocation**, or **Delete selected** to remove it.\n\nA couple of implementation notes:\n- Allocations previously had no unique identity (just date/goal/amount), which made \"the one you clicked\" ambiguous if two allocations matched exactly. I gave `GoalContribution` an id (same pattern as transactions), with existing allocations migrating automatically on first load, without loss.\n- Editing an allocation's amount is validated the same way a new one is (can't exceed available leftover), except it credits back the allocation's *own* current amount first so editing isn't blocked by the very allocation you're replacing.\n\n42/42 tests pass and the app relaunched cleanly."
                   },
                   {
                     "type": "text",
@@ -14102,7 +14102,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "That's just the app window closing out from the last relaunch — no action needed. Looks like you've been trying things out in the app (renamed \"Celebration\" to \"Milestone celebration\", and the goal contribution file picked up the new id-based format from an actual edit). Let me know if anything looks off or if you want another change."
+                    "text": "That's just the app window closing out from the last relaunch — no action needed. Let me know if anything looks off or if you want another change."
                   },
                   {
                     "type": "text",
@@ -14131,7 +14131,7 @@
                 ],
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "4b68c9251842a94797fe90a28453d8a798d02777c8540f993d8d366ee8e3e08b",
+                  "reportSha256": "abd994463a26c52b7c12d73ed133fc76daf516132f73ed99c8cdf6bd8157b299",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-11-02"
@@ -16426,6 +16426,16 @@
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-03"
+                },
+                "verification": {
+                  "commands": [
+                    [
+                      "mvn",
+                      "-q",
+                      "clean",
+                      "test"
+                    ]
+                  ]
                 }
               },
               "dependencies": [
@@ -18983,6 +18993,16 @@
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-04"
+                },
+                "verification": {
+                  "commands": [
+                    [
+                      "mvn",
+                      "-q",
+                      "clean",
+                      "test"
+                    ]
+                  ]
                 }
               },
               "dependencies": [
@@ -20914,6 +20934,16 @@
                   "generatedAt": "2026-09-04T18:48:26.586Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-12-06"
+                },
+                "verification": {
+                  "commands": [
+                    [
+                      "mvn",
+                      "-q",
+                      "clean",
+                      "test"
+                    ]
+                  ]
                 }
               },
               "dependencies": [
