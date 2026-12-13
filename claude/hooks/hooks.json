@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "aifirst replay hook || npx -y aifirst@0.17.0 replay hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
