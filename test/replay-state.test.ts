@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { resolveContent } from "../src/content";
 import type { Content, ReplayOperation, ReplayStep } from "../src/content/types";
-import { ReplayStateGuard } from "../src/learn/replayState";
+import { applyReplayGoBack, authoredReplayState, ReplayStateGuard, replayGoBack } from "../src/learn/replayState";
+import { bookOrderCompare } from "../src/exercises";
 import { executeReplayAsync, executeReplayOperation } from "../src/replay/executor";
 import { seedScaffold } from "./helpers/scaffold";
 import { GeneratedFileStore } from "../src/generatedFiles";
@@ -207,5 +208,96 @@ describe("existing duckling files before the replay (py 9.16)", () => {
     }
     const second = content.steps.find((candidate) => candidate.id === "py-9-02") as ReplayStep;
     expect(existingProjectFiles(second, new ReplayStateGuard(content, second), root)).toEqual([]);
+  });
+});
+
+describe("going back to an earlier step of a replay-built project (book run 7, java 11.23)", () => {
+  function writeProject(at: string, files: Map<string, string>, store?: GeneratedFileStore, owner?: string): void {
+    for (const [path, text] of files) {
+      const target = join(at, path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, text);
+      store?.record(target, owner);
+    }
+  }
+
+  function filesUnder(at: string, skip: string): string[] {
+    const found: string[] = [];
+    const walk = (directory: string) => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, entry.name);
+        if (path === skip) continue;
+        if (entry.isDirectory()) walk(path);
+        else found.push(relative(at, path).split("\\").join("/"));
+      }
+    };
+    walk(at);
+    return found.sort();
+  }
+
+  test("finds java-11-02's files when java-11-01 runs again, and puts the project back at 11-01", () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-replay-go-back-"));
+    const workspace = join(root, "workspace");
+    const store = new GeneratedFileStore(join(root, "records"));
+    const content = resolveContent().content;
+    const first = content.steps.find((candidate) => candidate.id === "java-11-01") as ReplayStep;
+    const second = content.steps.find((candidate) => candidate.id === "java-11-02") as ReplayStep;
+    const atFirst = authoredReplayState(content, first);
+    const atSecond = authoredReplayState(content, second);
+    writeProject(workspace, atSecond, store, "java-11-02");
+
+    const plan = replayGoBack(content, first, workspace, store, bookOrderCompare(content));
+    expect(plan.latest).toBe("java-11-02");
+    const removed = plan.newer.filter((file) => file.removed).map((file) => file.path);
+    expect(removed.some((path) => path.endsWith("/CategoryService.java"))).toBe(true);
+    expect(removed.every((path) => !atFirst.has(path))).toBe(true);
+    const replaced = plan.newer.filter((file) => !file.removed);
+    expect(replaced.length).toBeGreaterThan(0);
+    expect(replaced.every((file) => file.from === "java-11-02" && atFirst.get(file.path) !== atSecond.get(file.path))).toBe(true);
+
+    // Going back, then the replay's own writes: exactly java-11-01's project.
+    applyReplayGoBack(plan, workspace, first.exampleId, store);
+    const guard = new ReplayStateGuard(content, first, store);
+    for (const operation of operations(first)) {
+      if (operation.type !== "write" && operation.type !== "edit") continue;
+      const decision = guard.decide(operation, workspace);
+      expect(decision.kind, operation.path).not.toBe("reject");
+      if (decision.kind === "execute") expect(executeReplayOperation(operation, workspace).ok).toBe(true);
+    }
+    expect(filesUnder(workspace, join(workspace, "records"))).toEqual([...atFirst.keys()].sort());
+    for (const [path, text] of atFirst) expect(readFileSync(join(workspace, path), "utf8"), path).toBe(text);
+  });
+
+  test("recognises the later step's exact files without a record, and never the reader's edits", () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-replay-go-back-unrecorded-"));
+    const store = new GeneratedFileStore(join(root, "records"));
+    const content = resolveContent().content;
+    const first = content.steps.find((candidate) => candidate.id === "java-11-01") as ReplayStep;
+    const second = content.steps.find((candidate) => candidate.id === "java-11-02") as ReplayStep;
+    const atSecond = authoredReplayState(content, second);
+    const workspace = join(root, "workspace");
+    writeProject(workspace, atSecond);
+    const service = [...atSecond.keys()].find((path) => path.endsWith("/CategoryService.java"))!;
+    appendFileSync(join(workspace, service), "\n// mine\n");
+
+    const plan = replayGoBack(content, first, workspace, store, bookOrderCompare(content));
+    expect(plan.newer.length).toBeGreaterThan(0);
+    expect(plan.newer.map((file) => file.path)).not.toContain(service);
+    // The replay writes these whole: recorded as the book's, so it updates them instead of asking.
+    expect(plan.adopt.length).toBe(plan.newer.filter((file) => !file.removed).length);
+    applyReplayGoBack(plan, workspace, first.exampleId, store);
+    expect(existsSync(join(workspace, service))).toBe(true);
+  });
+
+  test("asks nothing when the project is at this step or an earlier one", () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-replay-go-back-none-"));
+    const store = new GeneratedFileStore(join(root, "records"));
+    const content = resolveContent().content;
+    const first = content.steps.find((candidate) => candidate.id === "java-11-01") as ReplayStep;
+    const second = content.steps.find((candidate) => candidate.id === "java-11-02") as ReplayStep;
+    const workspace = join(root, "workspace");
+    writeProject(workspace, authoredReplayState(content, first), store, "java-11-01");
+    expect(replayGoBack(content, second, workspace, store, bookOrderCompare(content)).newer).toEqual([]);
+    expect(replayGoBack(content, first, workspace, store, bookOrderCompare(content)).newer).toEqual([]);
   });
 });

@@ -99,6 +99,28 @@ describe("learner polish", () => {
     expect(lines.at(-1)).toBe("exit code 1");
   });
 
+  test("shows Maven's compile errors, not colour fragments, when a replay build fails (book run 7, java 11.23)", () => {
+    const failed = summarizeReplayExecute(JSON.stringify({
+      ok: false,
+      files: ["pom.xml"],
+      commands: [{
+        index: 1,
+        executable: "mvn",
+        exitCode: 1,
+        matchesExpected: false,
+        command: ["mvn", "-B", "-Dstyle.color=never", "clean", "test"],
+        stdout: "[INFO] Building finance 1.0\n[INFO] -------------------------------------------------------------\n" +
+          "[ERROR] COMPILATION ERROR : \n" +
+          "[ERROR] /w/src/main/java/com/example/finance/CategoryService.java:[25,27] cannot find symbol\n" +
+          "[INFO] BUILD FAILURE\n",
+        stderr: "\u001b[0m\u001b[0m [0m [\n",
+      }],
+    }), 1)!;
+    expect(failed).toContain("CategoryService.java:[25,27] cannot find symbol");
+    expect(failed).toContain("BUILD FAILURE");
+    expect(failed).not.toContain("[0m");
+  });
+
   test("keeps a wrapped chapter goal indented (java r3 10.6)", () => {
     const goal = "Install an AI coding tool, connect it to the AI First skills, and continue your AI First workflow.";
     const lines = indentedLines(goal, "  ", 50);
