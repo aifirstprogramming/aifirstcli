@@ -135,7 +135,7 @@ interface StoppedPreparation {
 }
 
 /** `queue`: an exercise to start next (the latest step, or the next one after a go-back). */
-type PostLessonAction = "next" | "retry" | "menu" | "exit" | { queue: Example };
+type PostLessonAction = "retry" | "menu" | "exit" | { queue: Example };
 
 /**
  * The workspace the learner is in, spelled the way it was configured.
@@ -337,7 +337,6 @@ export async function nativeLearn(args: Args): Promise<void> {
     );
     if (post === "exit") return;
     if (post === "retry") queuedExample = example;
-    if (post === "next") queuedExample = resume(content, readLog(), resolveScope(content)).example ?? undefined;
     if (typeof post === "object") queuedExample = post.queue;
   }
 }
@@ -670,6 +669,28 @@ export function nextInBook(content: Content, example: Example): Example | undefi
   return index >= 0 ? book[index + 1] : undefined;
 }
 
+/**
+ * Where "Continue" goes after `example`: the next exercise in book order, or
+ * after the book's last exercise the next unfinished one. With none left there
+ * is no Continue: "Continue to the next exercise" on py-10-03 of a finished
+ * book opened the learning menu, which the menu already offers (book run 7,
+ * py R2.1).
+ */
+export function continueTarget(
+  content: Content,
+  example: Example,
+  log = readLog(),
+  scope: Scope = resolveScope(content),
+): Example | undefined {
+  const target = nextInBook(content, example) ?? resume(content, log, scope).example ?? undefined;
+  return target?.id === example.id ? undefined : target;
+}
+
+/** The Continue option, labelled like Browse when the tool added the step (book run 7, java 6.2). */
+export function continueLabel(target: Example): string {
+  return `Continue with ${target.id}: ${target.title}${notInBookNote(target)}`;
+}
+
 async function postLessonMenu(
   example: Example,
   step: ReplayStep,
@@ -700,15 +721,11 @@ async function postLessonMenu(
     // after a re-run (a finished book, or forward again after going back) the
     // next unfinished exercise was none or elsewhere, and Continue went to the
     // menu or skipped java-12-05 (book run 7, py R.3, java R.3).
-    const following = nextInBook(content, example);
+    const following = continueTarget(content, example);
     const picked = await choose(heading, [
       ...(retry ? [{ key: "retry", label: "Try this exercise again" }] : []),
       ...(latest ? [{ key: "latest", label: `Return to the latest step (rerun ${latest.id})` }] : []),
-      ...(retry
-        ? []
-        : following
-          ? [{ key: "following", label: `Continue with ${following.id}: ${following.title}` }]
-          : [{ key: "next", label: "Continue to the next exercise" }]),
+      ...(!retry && following ? [{ key: "following", label: continueLabel(following) }] : []),
       ...(runnable ? [{ key: "rerun", label: result.finishedWithoutRun ? "Run the program" : "Run the program again" }] : []),
       ...targets.map((target) => ({ key: target.key, label: target.label.replace(/ instead$/, "") })),
       { key: "menu", label: "Return to the learning menu" },
@@ -718,7 +735,6 @@ async function postLessonMenu(
     if (!picked || picked === "menu") return "menu";
     if (picked === "exit") return "exit";
     if (picked === "retry") return "retry";
-    if (picked === "next") return "next";
     if (picked === "latest" && latest) return { queue: latest };
     if (picked === "following" && following) return { queue: following };
     if (picked === "rerun") {

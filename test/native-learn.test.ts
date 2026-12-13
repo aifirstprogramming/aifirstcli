@@ -3,7 +3,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
-import { editDiff, exerciseIntroduction, nextInBook, postLessonState, preparedDisplay, preparedRunLines, replayOperationFailed, rerunsBuiltProject } from "../src/learn/native";
+import { exerciseDocument } from "../src/bookmode/render";
+import { continueLabel, continueTarget, editDiff, exerciseIntroduction, nextInBook, postLessonState, preparedDisplay, preparedRunLines, replayOperationFailed, rerunsBuiltProject } from "../src/learn/native";
 import { authoredReplayState } from "../src/learn/replayState";
 import { GeneratedFileStore } from "../src/generatedFiles";
 import type { ReplayStep } from "../src/content/types";
@@ -708,6 +709,23 @@ suite("built-in learning", () => {
     expect(flat).toContain(`Lessoncomplete1)Continuewith${following.id}:`);
     expect(flat).toContain(`Running${following.id}`);
   }, 35_000);
+
+  test("Continue after the book's last exercise names the next unfinished one, or is left out (book run 7, py R2.1)", () => {
+    const content = resolveContent().content;
+    const book = content.books.find((candidate) => candidate.tag === "py")!;
+    const scope = { kind: "book", book } as const;
+    const inBook = content.examples.filter((example) => example.bookId === book.id);
+    const done = { status: "done", at: "2026-01-01T00:00:00.000Z", firstAt: "2026-01-01T00:00:00.000Z", via: "self" } as const;
+    const finished = { version: 1, exercises: Object.fromEntries(inBook.map((example) => [example.id, done])) } as Parameters<typeof continueTarget>[2];
+    const byId = (id: string) => content.examples.find((example) => example.id === id)!;
+    // A finished book: nothing to continue with, so the menu offers no Continue.
+    expect(continueTarget(content, byId("py-10-03"), finished, scope)).toBeUndefined();
+    // Elsewhere Continue stays the next exercise in book order.
+    expect(continueTarget(content, byId("py-2-01"), finished, scope)?.id).toBe(nextInBook(content, byId("py-2-01"))!.id);
+    // An exercise left unfinished earlier in the book is named.
+    const { ["py-3-02"]: _left, ...rest } = finished!.exercises;
+    expect(continueTarget(content, byId("py-10-03"), { ...finished!, exercises: rest }, scope)?.id).toBe("py-3-02");
+  });
 
   test("Cancel at the edited-file question after going back puts the later steps' files back (book run 7, py R.2)", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-go-back-cancel-"));
@@ -1573,6 +1591,18 @@ describe("native replay result classification", () => {
     const example = content.examples.find((candidate) => candidate.id === "java-6-16")!;
     const introduction = exerciseIntroduction(example, example.steps.at(-1)!);
     expect(introduction).toContain(`java-6-16: ${example.title} (not in the book)`);
+  });
+
+  test("labels a step the tool adds in the Read view heading and on Continue (book run 7, java 6.2)", () => {
+    const content = resolveContent().content;
+    const added = content.examples.find((candidate) => candidate.id === "java-6-16")!;
+    const before = content.examples.find((candidate) => candidate.id === "java-6-10")!;
+    expect(nextInBook(content, before)?.id).toBe("java-6-16");
+    expect(continueLabel(added)).toBe(`Continue with java-6-16: ${added.title} (not in the book)`);
+    expect(continueLabel(before)).toBe(`Continue with java-6-10: ${before.title}`);
+    const heading = (example: typeof added) => (exerciseDocument(example)[0] as { text: string }).text.split("\n")[0];
+    expect(heading(added)).toBe(`**${added.title}** (not in the book)  ·  java-6-16`);
+    expect(heading(before)).toBe(`**${before.title}**  ·  java-6-10`);
   });
 
   test("renders a condensed unified diff instead of the full edited file", () => {
