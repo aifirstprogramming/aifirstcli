@@ -37,7 +37,7 @@ import { read, markIfNew } from "../log/progress";
 import { CliError, bold, cyan, dim, explanationBlock, glyph, green, json, out, red } from "../output";
 import { preflightDependencies } from "./dependencies";
 import { defaultExercisePath, workspacePathFor } from "../workspace";
-import { commandsFor, deliberateFailureText, executionMode, isDeliberateFailure, executionSuccessText, junitJar, prepareExerciseFiles, preparedFilesJson, printPreparedFileNotices, runTimeoutMs } from "./run";
+import { commandsFor, deliberateFailureText, executionMode, isDeliberateFailure, executionSuccessText, junitJar, prepareExerciseFiles, preparedFilesJson, printPreparedFileNotices, printWindowHint, runTimeoutMs } from "./run";
 
 export async function next(args: Args): Promise<void> {
   const format = formatFlag(args, ["text", "json"]);
@@ -195,10 +195,7 @@ export async function next(args: Args): Promise<void> {
     printPreparedFileNotices(prepared, step.id);
     const written = [path, ...prepared.scaffoldFiles.map((file) => resolvePath(cwd, file))];
     out(dim(`  ${wrote || prepared.scaffoldFiles.length > 0 ? "Wrote" : "Using"} ${fileList(written)}.`));
-    if (step.execution.launch?.surface === "external") {
-      out();
-      out(`  ${cyan(glyph.arrow)} Opening the program window… close it to finish.`);
-    }
+    printWindowHint(step);
   }
 
   let stdout = "";

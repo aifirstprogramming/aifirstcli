@@ -80,6 +80,50 @@ export function fitPanelTitle(title: string, width: number): string {
   return ` ${text.length > room ? `${text.slice(0, Math.max(1, room - 1)).join("").trimEnd()}…` : text.join("")} `;
 }
 
+/** Characters the Code panel's word wrap may break after (OpenTUI's native wrapper). */
+const WRAP_BREAK_AFTER = /[\s.,():;\-[\]{}!?/\\]/;
+/** Shown for a backslash the wrap would otherwise end a row on; copying maps it back. */
+export const ESCAPE_BACKSLASH = "\u2216";
+
+/** Where OpenTUI's word wrap ends each row of `line` at `width` columns: after the last break character that fits. */
+function wrapEnds(line: string, width: number): number[] {
+  const ends: number[] = [];
+  let start = 0;
+  while (line.length - start > width) {
+    let end = start + width;
+    for (let index = start + width - 1; index > start; index--) {
+      if (WRAP_BREAK_AFTER.test(line[index]!)) {
+        end = index + 1;
+        break;
+      }
+    }
+    ends.push(end);
+    start = end;
+  }
+  return ends;
+}
+
+/**
+ * The wrapper breaks after a backslash, so `…km/h\nLifespan` wrapped as
+ * `…km/h\` / `nLifespan`: the `\n` escape split, and the row ended in what
+ * looks like a line continuation (book run 7, py 2.1). A backslash a row would
+ * end on, with more code after it, is shown as a look-alike that is no break
+ * character, so the row breaks earlier and the escape stays whole.
+ */
+export function keepEscapesWhole(source: string, width: number): string {
+  if (width < 4) return source;
+  return source.split("\n").map((line) => {
+    if (!line.includes("\\") || line.length <= width) return line;
+    let shown = line;
+    for (let pass = 0; pass < line.length; pass++) {
+      const split = wrapEnds(shown, width).find((end) => shown[end - 1] === "\\" && /\S/.test(shown[end] ?? ""));
+      if (split === undefined) break;
+      shown = `${shown.slice(0, split - 1)}${ESCAPE_BACKSLASH}${shown.slice(split)}`;
+    }
+    return shown;
+  }).join("\n");
+}
+
 /**
  * The Code panel: a bordered listing with line numbers in a gutter of their
  * own. A long line word-wraps inside the code column, so its continuation
@@ -117,11 +161,13 @@ export function codePanel(
     marginY: 1,
     flexDirection: "column",
   });
+  let source = (collapsed ? lines.slice(0, previewLines) : lines).join("\n");
+  let width = 0;
   const code = new CodeRenderable(renderer, {
     flexGrow: 1,
     flexShrink: 1,
     height: "auto",
-    content: (collapsed ? lines.slice(0, previewLines) : lines).join("\n"),
+    content: source,
     filetype: options.language,
     syntaxStyle: options.syntaxStyle,
     treeSitterClient: tuiHighlightClient,
@@ -129,6 +175,18 @@ export function codePanel(
     fg: palette.text,
     selectionBg: palette.selection,
     selectionFg: palette.selectionText,
+  });
+  // The column's width is known once laid out, and changes with the window.
+  const show = (next: string) => {
+    source = next;
+    const shown = keepEscapesWhole(source, width);
+    if (code.content !== shown) code.content = shown;
+  };
+  // (TextBufferRenderable's resize emits line-info-change, not onSizeChange.)
+  code.on("line-info-change", () => {
+    if (code.width === width) return;
+    width = code.width;
+    show(source);
   });
   const numbered = new LineNumberRenderable(renderer, {
     target: code,
@@ -161,8 +219,8 @@ export function codePanel(
   });
   const all = lines.join("\n");
   const expand = () => {
-    if (code.content === all) return;
-    code.content = all;
+    if (source === all) return;
+    show(all);
     numbered.visible = true;
     footer.content = `Showing all ${lines.length} lines`;
     footer.fg = palette.muted;
@@ -1305,17 +1363,16 @@ export class LearnTuiSession {
     let inputSink: ProcessInput | undefined;
     const pendingInput: string[] = [];
     let displayed = "";
-    let receivedOutput = false;
+    // The program's last newline ends its last line; it is not an empty row (java r3 1.7).
+    const visible = () => stripAnsi(displayed).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n$/, "");
     const renderOutput = () => {
-      // The program's last newline ends its last line; it is not an empty row (java r3 1.7).
-      const clean = stripAnsi(displayed).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n$/, "");
+      const clean = visible();
       output.content = clean || "Waiting for output...";
       output.fg = clean ? this.palette.text : this.palette.muted;
       this.renderer.requestRender();
     };
     const appendOutput = (chunk: string) => {
       if (!chunk) return;
-      receivedOutput = true;
       displayed += chunk;
       renderOutput();
     };
@@ -1404,14 +1461,16 @@ export class LearnTuiSession {
       inputSink?.end();
       // A program the learner stopped did not complete: "Program stopped by
       // the learner" follows, and "completed" above it contradicted it (java 9.3).
-      if (!receivedOutput && !displayed && !controller.signal.aborted) {
+      if (!visible() && !controller.signal.aborted) {
         displayed = "Program completed with no console output.";
         renderOutput();
       }
       // Stopped before it printed anything: the box would keep saying
       // "Waiting for output..." above "Program stopped by the learner"
-      // (book run 7, java 7.3), so it goes.
-      if (!displayed && controller.signal.aborted) {
+      // (book run 7, java 7.3), so it goes. Judged by what the box shows:
+      // a stopped Maven prints only an ANSI reset (ESC[0m) on its way out,
+      // which kept the box (book run 7 recheck, java 7.3).
+      if (!visible().trim() && controller.signal.aborted) {
         this.transcript.remove(outputPanel);
         outputPanel.destroyRecursively();
       }
@@ -1462,7 +1521,8 @@ export class LearnTuiSession {
   };
 
   private async copySelection(selection: Selection): Promise<void> {
-    const value = selection.getSelectedText();
+    // A Code panel shows some backslashes as a look-alike (see keepEscapesWhole); copied code gets them back.
+    const value = selection.getSelectedText().replaceAll(ESCAPE_BACKSLASH, "\\");
     if (!value) return;
     await this.copyText(value);
   }

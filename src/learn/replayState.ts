@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type { Content, Replay, ReplayOperation, ReplayStep } from "../content/types";
 import { GeneratedFileStore } from "../generatedFiles";
@@ -271,6 +271,8 @@ export interface ReplayGoBack {
   remove: string[];
   /** Book files AI First did not record writing; recorded so the replay updates them instead of asking. */
   adopt: string[];
+  /** The project's exercises after this one in the book, whether or not their files are here. */
+  later?: string[];
 }
 
 /**
@@ -379,16 +381,31 @@ export function replayGoBack(
     else if (recorded !== owner) plan.adopt.push(path);
   }
   const owners = plan.newer.map((file) => file.from).sort(later);
-  return owners.length > 0 ? { ...plan, latest: owners.at(-1) } : none;
+  return owners.length > 0 ? { ...plan, latest: owners.at(-1), later: [...descendants].sort(later) } : none;
 }
 
-/** Put a replay-built project back at the step `replayGoBack` planned for, before its replay runs. */
+/**
+ * Put a replay-built project back at the step `replayGoBack` planned for,
+ * before its replay runs. Returns how to undo it: the reader can still cancel
+ * at an edited file after choosing to go back, and the later steps' files were
+ * gone while Cancel said nothing had changed (book run 7, py R.2).
+ */
 export function applyReplayGoBack(
   plan: ReplayGoBack,
   root: string,
   owner: string,
   generatedFiles = new GeneratedFileStore(),
-): void {
+): () => void {
+  const touched = [...new Set([...plan.remove, ...plan.restore.map((file) => file.path), ...plan.adopt])]
+    .map((path) => targetInside(root, path));
+  const saved = touched.map((target) => {
+    const record = generatedFiles.recordPath(target);
+    return {
+      target,
+      file: existsSync(target) ? { data: readFileSync(target), stat: statSync(target) } : undefined,
+      record: existsSync(record) ? readFileSync(record) : undefined,
+    };
+  });
   for (const path of plan.remove) {
     const target = targetInside(root, path);
     rmSync(target, { force: true });
@@ -402,4 +419,22 @@ export function applyReplayGoBack(
   }
   const newer = new Map(plan.newer.map((file) => [file.path, file.from]));
   for (const path of plan.adopt) generatedFiles.record(targetInside(root, path), newer.get(path));
+  return () => {
+    for (const { target, file, record } of saved) {
+      if (file) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, file.data, { mode: file.stat.mode });
+        utimesSync(target, file.stat.atime, file.stat.mtime);
+      } else {
+        rmSync(target, { force: true });
+      }
+      const recordPath = generatedFiles.recordPath(target);
+      if (record) {
+        mkdirSync(dirname(recordPath), { recursive: true });
+        writeFileSync(recordPath, record, { mode: 0o600 });
+      } else {
+        rmSync(recordPath, { force: true });
+      }
+    }
+  };
 }

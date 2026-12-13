@@ -289,6 +289,31 @@ describe("going back to an earlier step of a replay-built project (book run 7, j
     expect(existsSync(join(workspace, service))).toBe(true);
   });
 
+  test("undoing a go-back puts the later steps' files and records back (book run 7, py R.2)", () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-replay-go-back-undo-"));
+    const workspace = join(root, "workspace");
+    const store = new GeneratedFileStore(join(root, "records"));
+    const content = resolveContent().content;
+    const first = content.steps.find((candidate) => candidate.id === "java-11-01") as ReplayStep;
+    const second = content.steps.find((candidate) => candidate.id === "java-11-02") as ReplayStep;
+    const atSecond = authoredReplayState(content, second);
+    writeProject(workspace, atSecond, store, "java-11-02");
+    const plan = replayGoBack(content, first, workspace, store, bookOrderCompare(content));
+    expect(plan.later).toContain("java-11-02");
+    expect(plan.remove.length).toBeGreaterThan(0);
+
+    const undo = applyReplayGoBack(plan, workspace, first.exampleId, store);
+    expect(existsSync(join(workspace, plan.remove[0]!))).toBe(false);
+    undo();
+    for (const [path, text] of atSecond) {
+      expect(readFileSync(join(workspace, path), "utf8"), path).toBe(text);
+      expect(store.ownerOf(join(workspace, path)), path).toBe("java-11-02");
+      expect(store.matches(join(workspace, path)), path).toBe(true);
+    }
+    // Back where it was: the guard finds the same later files again.
+    expect(replayGoBack(content, first, workspace, store, bookOrderCompare(content)).newer).toEqual(plan.newer);
+  });
+
   test("asks nothing when the project is at this step or an earlier one", () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-replay-go-back-none-"));
     const store = new GeneratedFileStore(join(root, "records"));
