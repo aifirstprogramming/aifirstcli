@@ -907,16 +907,73 @@ function standaloneNotice(step: ReplayStep, content: Content): string {
   return `${changed}${missing}, ${build}`;
 }
 
-function standaloneReplay(replay: Replay): Replay {
-  const { prePlanEvents: _prePlanEvents, events: _events, workflow, ...fallback } = replay;
-  if (!workflow) return fallback;
+function replayPath(path: string): string {
+  return path.replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
+}
+
+/**
+ * Files the step's captured session wrote that its final project no longer
+ * has: java-12-04 writes Priority.java, then deletes it with `rm`. The
+ * self-contained path writes only the final files, so a copy left by an
+ * interrupted captured run would stay and break `mvn test` (book run 7, java
+ * R.4). Only paths this step's own session wrote count, so a reader's own
+ * files are never touched.
+ */
+export function staleReplayFiles(step: ReplayStep, replay: Replay = step.replay!): string[] {
+  const kept = new Set([
+    ...(step.scaffold?.files ?? []).map((file) => replayPath(file.path)),
+    ...replay.operations.flatMap((operation) =>
+      operation.type === "write" || operation.type === "edit" ? [replayPath(operation.path)] : []),
+  ]);
+  const written = (replay.events ?? []).flatMap((event) =>
+    event.type === "operation" && (event.operation.type === "write" || event.operation.type === "edit")
+      ? [replayPath(event.operation.path)]
+      : []);
+  // A path the shell would read specially is left alone rather than quoted.
+  return [...new Set(written)].filter((path) => !kept.has(path) && !/["'`$\\;&|<>*?]/.test(path));
+}
+
+function removalOperation(path: string): ReplayOperation {
+  const script = `rm -f "${path}"`;
+  return {
+    type: "command",
+    command: ["bash", "-lc", script],
+    portableCommand: ["<shell>", script],
+    display: { toolName: "Bash", description: `Remove ${path}, which the finished project no longer has`, command: script },
+    expectedExitCode: 0,
+  };
+}
+
+/**
+ * The self-contained build path: the final files without the captured
+ * transcript, then removal of files the session deleted and the pack's
+ * verification commands, so the reader sees the step's tests pass here too
+ * (book run 7, java R.4). Packs without `verification` run no extra checks.
+ */
+function standaloneReplay(step: ReplayStep, replay: Replay = step.replay!): Replay {
+  const { prePlanEvents: _prePlanEvents, events: _events, workflow, verification, ...fallback } = replay;
+  const removals = staleReplayFiles(step, replay).map(removalOperation);
+  const checks = (verification?.commands ?? [])
+    .filter((command) => command.length > 0)
+    .map((command): ReplayOperation => ({ type: "command", command, expectedExitCode: 0 }));
+  const extra = [...removals, ...checks];
+  const standalone: Replay = extra.length === 0 ? fallback : {
+    ...fallback,
+    operations: [...fallback.operations, ...extra],
+    commentary: [
+      ...fallback.operations.map((_, index) => fallback.commentary?.[index] ?? ""),
+      ...removals.map(() => ""),
+      ...checks.map((_, index) => index === 0 ? "Running the tests on the finished project:" : ""),
+    ],
+  };
+  if (!workflow) return standalone;
   const { interludes: _interludes, ...standaloneWorkflow } = workflow;
-  return { ...fallback, workflow: standaloneWorkflow };
+  return { ...standalone, workflow: standaloneWorkflow };
 }
 
 export function replayStepForMode(step: ReplayStep, mode: ReplayMode): ReplayStep {
   if (mode === "captured" || !step.replay) return step;
-  return { ...step, replay: standaloneReplay(step.replay) };
+  return { ...step, replay: standaloneReplay(step) };
 }
 
 function planningStep(step: ReplayStep | undefined, planning: PlanningSession | undefined): ReplayStep | undefined {
@@ -1644,7 +1701,7 @@ export function respond(
     const replay = matchingActive?.replay ?? (
       step?.replay
         ? replayResult.standalone
-          ? standaloneReplay(step.replay)
+          ? standaloneReplay(step)
           : step.replay
         : undefined
     );

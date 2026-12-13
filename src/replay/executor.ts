@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, relative, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { $ } from "bun";
@@ -219,10 +219,14 @@ async function runCommandAsync(
   }
   const python = runtime?.command.map((part) => $.escape(part)).join(" ") ?? "<python>";
   const script = (source[1] ?? "").replaceAll("<python>", python).replaceAll("<workspace>", ".");
-  const removeArgument = simpleRemoveArgument(script);
-  if (removeArgument) {
+  const remove = simpleRemove(script);
+  if (remove) {
     try {
-      unlinkSync(inside(root, removeArgument));
+      const target = inside(root, remove.path);
+      // `rm -f` of a file that is already gone succeeds, as in a shell: the
+      // self-contained path removes a stale file only if one was left
+      // (book run 7, java R.4).
+      if (!remove.force || existsSync(target)) unlinkSync(target);
       return {
         command: ["<shell>", script],
         exitCode: 0,
@@ -262,11 +266,11 @@ async function runCommandAsync(
   }
 }
 
-function simpleRemoveArgument(script: string): string | undefined {
-  const match = script.trim().match(/^rm\s+(?:"([^"]+)"|'([^']+)'|([^\s'"\\]+))\s*$/);
-  const argument = (match?.[1] ?? match?.[2] ?? match?.[3])?.replaceAll("\\", "/");
+function simpleRemove(script: string): { path: string; force: boolean } | undefined {
+  const match = script.trim().match(/^rm\s+(-f\s+)?(?:"([^"]+)"|'([^']+)'|([^\s'"\\]+))\s*$/);
+  const argument = (match?.[2] ?? match?.[3] ?? match?.[4])?.replaceAll("\\", "/");
   if (!argument || /[;&|`$]/.test(argument)) return undefined;
-  return argument;
+  return { path: argument, force: match?.[1] !== undefined };
 }
 
 function operationText(result: ReplayCommandResult): string {
