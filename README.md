@@ -21,6 +21,17 @@ curl -fsSL https://aifirstprogramming.com/install.sh | bash
 irm https://aifirstprogramming.com/install.ps1 | iex
 ```
 
+**With npm.** If you can't run the install script (a locked-down work machine,
+for example) or you already use Node.js 18 or later, install from npm instead:
+
+```sh
+npm install -g aifirst
+aifirst init
+```
+
+To try it without installing anything, run `npx -y aifirst init`. An npm install
+updates with `npm install -g aifirst@latest`, not `aifirst update`.
+
 On Linux and Windows, the installer immediately opens guided setup. On macOS,
 open a new terminal and run `aifirst init` when the installer finishes; this
 temporary extra step avoids a Bun terminal-input bug. Guided setup asks which
@@ -30,7 +41,7 @@ built-in learner. No AI tool is required.
 Run `aifirst` later to reopen AI First Home, or `aifirst learn` to go directly to
 guided offline learning.
 
-Nothing else is required — no Node, no Python, no JVM. The binary is self-contained and ships with all
+The install script needs nothing else — no Node, no Python, no JVM. The binary is self-contained and ships with all
 the book content inside it, so it works offline on first run.
 
 ### Security and code signing
@@ -45,11 +56,17 @@ integrity details.
 
 | Tool | What gets installed | Where |
 | --- | --- | --- |
-| Claude Code | skill + slash commands | `~/.claude/skills/aifirst/` |
-| Codex | skill + prompt commands | `~/.codex/skills/aifirst/`, `~/.codex/prompts/` |
+| Claude Code | the AI First plugin (skill, slash commands, replay hook), or the raw skill when plugins aren't available | `claude plugin`, or `~/.claude/skills/aifirst/` |
+| Codex | the AI First plugin, or the raw skill when plugins aren't available, plus prompt commands | `codex plugin`, or `~/.codex/skills/aifirst/`; `~/.codex/prompts/` |
 | Antigravity (IDE) | plugin bundle | `~/.gemini/config/plugins/aifirst/` |
 | Antigravity CLI (`agy`) | plugin bundle | `~/.gemini/antigravity-cli/plugins/aifirst/` |
 | VS Code | the AI First extension | Marketplace |
+
+You can also install the plugin yourself, without running `init`:
+`claude plugin marketplace add aifirstprogramming/aifirstcli` then
+`claude plugin install aifirst@aifirst` (Codex: `codex plugin marketplace add
+aifirstprogramming/aifirstcli` then `codex plugin add aifirst@aifirst`). The plugin runs `aifirst` when it is installed
+and falls back to `npx`. See [docs/integrations/plugin.md](docs/integrations/plugin.md).
 
 AI tool integrations are optional. Setup detects what you have, shows you, asks
 once, and installs into all of it. With none installed, the built-in learner still
