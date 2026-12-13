@@ -1,7 +1,7 @@
 ---
 name: aifirst
 description: Serves the exact code examples printed in the AI First book series (Python and Java) via the `aifirst` CLI, and records a learner's progress. Use when the user asks for a book example or exercise, pastes a prompt from an AI First book, asks what exercise comes next, asks about their progress through the book, or asks to mark an exercise complete. Skip for general Python or Java questions unrelated to the books.
-version: 0.15.2
+version: 0.16.0
 ---
 
 # AI First book companion
@@ -28,13 +28,13 @@ This skill drives the `aifirst` command-line tool. Once per session, before the
 first command, check that the installed CLI is new enough:
 
 ```bash
-aifirst compat 0.15.2
+aifirst compat 0.16.0
 ```
 
 If that succeeds, run every command below exactly as written. If `aifirst` is
 not found, or the check fails, run the same commands through npm instead by
-replacing `aifirst` with `npx -y aifirst@0.15.2`, for example
-`npx -y aifirst@0.15.2 next --format json`. If neither works, see the last
+replacing `aifirst` with `npx -y aifirst@0.16.0`, for example
+`npx -y aifirst@0.16.0 next --format json`. If neither works, see the last
 gotcha below.
 
 ## Exercise workspace
