@@ -1305,17 +1305,16 @@ export class LearnTuiSession {
     let inputSink: ProcessInput | undefined;
     const pendingInput: string[] = [];
     let displayed = "";
-    let receivedOutput = false;
+    // The program's last newline ends its last line; it is not an empty row (java r3 1.7).
+    const visible = () => stripAnsi(displayed).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n$/, "");
     const renderOutput = () => {
-      // The program's last newline ends its last line; it is not an empty row (java r3 1.7).
-      const clean = stripAnsi(displayed).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n$/, "");
+      const clean = visible();
       output.content = clean || "Waiting for output...";
       output.fg = clean ? this.palette.text : this.palette.muted;
       this.renderer.requestRender();
     };
     const appendOutput = (chunk: string) => {
       if (!chunk) return;
-      receivedOutput = true;
       displayed += chunk;
       renderOutput();
     };
@@ -1404,14 +1403,16 @@ export class LearnTuiSession {
       inputSink?.end();
       // A program the learner stopped did not complete: "Program stopped by
       // the learner" follows, and "completed" above it contradicted it (java 9.3).
-      if (!receivedOutput && !displayed && !controller.signal.aborted) {
+      if (!visible() && !controller.signal.aborted) {
         displayed = "Program completed with no console output.";
         renderOutput();
       }
       // Stopped before it printed anything: the box would keep saying
       // "Waiting for output..." above "Program stopped by the learner"
-      // (book run 7, java 7.3), so it goes.
-      if (!displayed && controller.signal.aborted) {
+      // (book run 7, java 7.3), so it goes. Judged by what the box shows:
+      // a stopped Maven prints only an ANSI reset (ESC[0m) on its way out,
+      // which kept the box (book run 7 recheck, java 7.3).
+      if (!visible().trim() && controller.signal.aborted) {
         this.transcript.remove(outputPanel);
         outputPanel.destroyRecursively();
       }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "aifirst",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "description": "Companion for the AI First book series: serves the book's exact Python and Java examples, runs them, and tracks your progress through the aifirst CLI.",
   "author": {
     "name": "AI First Programming",

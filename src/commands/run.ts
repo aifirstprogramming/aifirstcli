@@ -32,7 +32,7 @@ import { preflightDependencies } from "./dependencies";
 import type { PythonRuntime } from "../dependencies";
 import { withPythonRuntime } from "../dependencies";
 import { bookOrderCompare, completesExample, finalResponse } from "../exercises";
-import { markIfNew } from "../log/progress";
+import { markIfNew, read as readLog } from "../log/progress";
 import { CliError, bold, codeBlock, cyan, dim, explanationBlock, glyph, green, json, out, red, yellow } from "../output";
 import { defaultExercisePath } from "../workspace";
 import { failedOnlyAssertions, isMaven, javaUtf8Command, mavenCommand, mavenTestSummary, runsMavenTests } from "../maven";
@@ -693,8 +693,36 @@ export function latestProjectExercise(
     for (const record of generatedFiles.recordsUnder(projectRoot)) {
       if (record.owner && members.has(record.owner) && later(record.owner, example.id) > 0) candidates.add(record.owner);
     }
+    const reached = furthestCompleted(content, members, example.id);
+    if (reached) candidates.add(reached);
   }
   return [...candidates].sort(later).at(-1);
+}
+
+/**
+ * The furthest of a project's exercises after `after` that the reader has
+ * completed. After going back and running forward again, the files only show
+ * the step last run (java-12-04), and "the latest step" then stopped short of
+ * the java-12-06 the project had reached (book run 7, java R.3).
+ */
+export function furthestCompleted(content: Content, members: Iterable<string>, after: string): string | undefined {
+  const later = bookOrderCompare(content);
+  const log = readLog();
+  return [...members]
+    .filter((id) => later(id, after) > 0 && log.exercises[id]?.status === "done")
+    .sort(later)
+    .at(-1);
+}
+
+/**
+ * Said before a program that opens its own window runs: the window holds the
+ * terminal until it is closed, and `aifirst run` gave no hint of that while
+ * `next --run` did (book run 7, py 8.14).
+ */
+export function printWindowHint(step: Step): void {
+  if (step.execution.launch?.surface !== "external") return;
+  out();
+  out(`  ${cyan(glyph.arrow)} Opening the program window… close it to finish.`);
 }
 
 type ExerciseScaffold = NonNullable<Step["scaffold"]> & { projectRoot?: string; responsePath?: string; clean?: string[] };
@@ -786,7 +814,11 @@ export function newerBookFiles(
     if (isAbsolute(file.path) || file.path.split(/[\\/]+/).includes("..")) continue;
     const source = scaffoldFileData(file, content);
     if (!source || source.binary || typeof source.data !== "string") continue;
-    targets.push({ target: resolvePath(projectRoot, file.path), text: source.data, shown: file.path });
+    const target = resolvePath(projectRoot, file.path);
+    // py-9-01's own file is also one of its scaffold files: one entry, or the
+    // guard counted "6 newer files" and listed main.py twice (book run 7, py R.1).
+    if (targets.some((known) => known.target === target)) continue;
+    targets.push({ target, text: source.data, shown: file.path });
   }
   const newer: { path: string; from: string }[] = [];
   for (const { target, text, shown } of targets) {
@@ -1089,9 +1121,12 @@ export async function run(args: Args): Promise<void> {
   };
   if (readerInput) {
     renderPrepared(false);
+    printWindowHint(step);
     out();
     out(`  ${cyan("Interactive output")}`);
     out();
+  } else if (format === "text") {
+    printWindowHint(step);
   }
   const executed = await executePreparedExercise(example, step, prepared, {
     runtime: dependencyReport.runtime,

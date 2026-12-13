@@ -5,7 +5,7 @@ import type { Args } from "../cli";
 import { boolFlag } from "../cli";
 import { bookMenu, resolveScope, type Scope } from "../books";
 import { ALL_BOOKS, setBook } from "../config";
-import { resolveContent } from "../content";
+import { notInBookNote, resolveContent } from "../content";
 import { declaredDependencies, type Content, type Example, type ReplayOperation, type ReplayStep, type Step } from "../content/types";
 import {
   checkDependencies,
@@ -45,6 +45,7 @@ import {
   editedNeededFiles,
   editedResponseFile,
   executePreparedExercise,
+  furthestCompleted,
   latestProjectExercise,
   newerBookFiles,
   olderStepSummary,
@@ -552,8 +553,9 @@ async function browseExercise(
 /**
  * Prose wrapped to the terminal with every line indented. The terminal's own
  * wrap put a long chapter goal's second line at column 1 (java r3 10.6).
+ * A terminal that reports no size (0 columns) gets the usual 80.
  */
-export function indentedLines(text: string, indent = "  ", columns = process.stdout.columns ?? 80): string[] {
+export function indentedLines(text: string, indent = "  ", columns = process.stdout.columns || 80): string[] {
   const width = Math.max(20, columns - indent.length - 4);
   const lines: string[] = [];
   let line = "";
@@ -684,7 +686,9 @@ async function postLessonMenu(
     // After a clean run the program can run again, with different input
     // (py 3.9), or the project's other program (main.py, py 10.2).
     // A project replay that launched its program can run it again too (java 11.24).
-    const runnable = !retry && !result.failed && (result.readyToRun || rerunsBuiltProject(step));
+    // Not after a stop: nothing ran, and "Run the program again" launched the
+    // latest project instead (book run 7, java R.1).
+    const runnable = !retry && !result.failed && !result.stopped && (result.readyToRun || rerunsBuiltProject(step));
     const targets = runnable && result.readyToRun ? alternateRunTargets(step) : [];
     // After going back, the next unfinished exercise is usually in a later
     // chapter, and continuing there left this project rolled back (book run 7,
@@ -692,7 +696,11 @@ async function postLessonMenu(
     // this one in book order.
     const back = wentBack?.stepId === step.id ? wentBack : undefined;
     const latest = back?.latest ? content.examples.find((candidate) => candidate.id === back.latest) : undefined;
-    const following = back ? nextInBook(content, example) : undefined;
+    // Continue goes on from the exercise just run, in book order, here too:
+    // after a re-run (a finished book, or forward again after going back) the
+    // next unfinished exercise was none or elsewhere, and Continue went to the
+    // menu or skipped java-12-05 (book run 7, py R.3, java R.3).
+    const following = nextInBook(content, example);
     const picked = await choose(heading, [
       ...(retry ? [{ key: "retry", label: "Try this exercise again" }] : []),
       ...(latest ? [{ key: "latest", label: `Return to the latest step (rerun ${latest.id})` }] : []),
@@ -1016,7 +1024,8 @@ async function renderExerciseIntroduction(
 
 function exerciseHeading(example: Example, step: ReplayStep): string {
   return [
-    `## ${step.id}: ${example.title}`,
+    // A step the tool adds is labelled as Browse labels it (book run 7, java 6.2).
+    `## ${step.id}: ${example.title}${notInBookNote(example)}`,
     "",
     `${example.bookTitle} ${glyph.bullet} ${example.chapterTitle}`,
   ].join("\n");
@@ -1055,8 +1064,10 @@ async function driveExercise(
   // `aifirst run` projects do, and going back removes the later steps' files
   // instead of leaving them to break the build (book run 7, java 11.23).
   const goBack = replayGoBack(content, step, workspaceRoot(), generatedFiles, bookOrderCompare(content));
+  let undoGoBack: (() => void) | undefined;
   if (goBack.newer.length > 0) {
-    if (!(await chooseGoingBack(step, goBack.newer, goBack.latest, "read"))) {
+    const reached = furthestCompleted(content, goBack.later ?? [], goBack.latest ?? step.exampleId);
+    if (!(await chooseGoingBack(step, goBack.newer, reached ?? goBack.latest, "read"))) {
       const text = `Kept the latest project; nothing was changed, run or recorded. Here is ${step.id} to read.`;
       if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", text, true);
       else out(dim(`  ${text}`));
@@ -1064,7 +1075,7 @@ async function driveExercise(
       if (example) await readExercise(example, renderOptions);
       return { failed: false, readyToRun: false, stopped: true };
     }
-    applyReplayGoBack(goBack, workspaceRoot(), step.exampleId, generatedFiles);
+    undoGoBack = applyReplayGoBack(goBack, workspaceRoot(), step.exampleId, generatedFiles);
   }
   const existingFiles = existingProjectFiles(step, replayState, workspaceRoot(), content);
   noticeExistingProjectFiles(existingFiles);
@@ -1096,7 +1107,16 @@ async function driveExercise(
       for (const file of existingFiles.filter((candidate) => candidate.edited)) {
         const choice = await chooseEditedFile(file.path, step.id, { canReplace: file.canReplace, canKeep: file.canKeep });
         if (choice === "cancel") {
-          const text = leftAlone(file.path);
+          // Going back already took the later steps' files out: put them
+          // back, so Cancel leaves the project as it was (book run 7, py R.2).
+          if (undoGoBack) {
+            undoGoBack();
+            readerChoices.delete(`go-back:${step.id}`);
+            if (wentBack?.stepId === step.id) wentBack = undefined;
+          }
+          const text = undoGoBack
+            ? `${leftAlone(file.path).replace(/; nothing was run or recorded\.$/, "")} and kept the latest project; nothing was changed, run or recorded.`
+            : leftAlone(file.path);
           if (currentTuiSession()) currentTuiSession()!.appendToolCard("Stopped", text, true);
           else out(dim(`  ${text}`));
           return { failed: false, readyToRun: false, stopped: true };
@@ -1521,7 +1541,10 @@ async function chooseGoingBack(
   if (remembered) return remembered === "back";
   const [title, rest] = olderStepSummary(step.id, newer).split(": ");
   out();
-  out(`  ${yellow(glyph.todo)} ${bold(title!)}: ${rest}, so the project is as the book has it at ${step.id}.`);
+  // Wrapped under its own text, not at column 1 (book run 7, java R.2).
+  const [first, ...more] = indentedLines(`${title}: ${rest}, so the project is as the book has it at ${step.id}.`, "    ");
+  out(`  ${yellow(glyph.todo)} ${first!.trimStart().replace(`${title}:`, `${bold(title!)}:`)}`);
+  for (const line of more) out(line);
   for (const file of newer.slice(0, 6)) out(dim(`    ${file.path} (${file.removed ? `added by ${file.addedBy ?? file.from}` : `now from ${file.from}`})`));
   if (newer.length > 6) out(dim(`    and ${newer.length - 6} more`));
   const picked = await choose("This is an earlier step", [

@@ -7,7 +7,8 @@ import { editedNeededFiles, prepareExerciseFiles, runTargetLabel } from "../src/
 import { defaultExercisePath } from "../src/workspace";
 import { finalResponse } from "../src/exercises";
 import { GeneratedFileStore } from "../src/generatedFiles";
-import type { Step } from "../src/content/types";
+import type { ReplayStep, Step } from "../src/content/types";
+import { authoredReplayState } from "../src/learn/replayState";
 
 /**
  * `aifirst run` and the completion rule.
@@ -848,4 +849,48 @@ describe("project exercises write their response only inside the project (book r
       }
     });
   }
+});
+
+describe("the earlier-step guard of `aifirst run` (book run 7, py R.1)", () => {
+  shellTest("counts and lists each newer file once", async () => {
+    const content = resolveContent().content;
+    const workspace = join(sandbox, "home", "aifirst", "py");
+    const store = new GeneratedFileStore(join(sandbox, "state", "generated-files"));
+    const last = content.steps.find((candidate) => candidate.id === "py-10-03") as ReplayStep;
+    for (const [path, text] of authoredReplayState(content, last)) {
+      const target = join(workspace, path);
+      mkdirSync(join(target, ".."), { recursive: true });
+      writeFileSync(target, text);
+      store.record(target, "py-10-03");
+    }
+    const modules = join(sandbox, "modules");
+    for (const name of ["pygame", "PIL"]) {
+      mkdirSync(join(modules, name), { recursive: true });
+      writeFileSync(join(modules, name, "__init__.py"), "");
+    }
+
+    const result = await aifirst(["run", "py-9-01"], { PYTHONPATH: modules });
+    const text = `${result.stdout}${result.stderr}`.replace(/\s+/g, " ");
+    expect(result.code, text).not.toBe(0);
+    const count = Number(/py-9-01 is an earlier step: going back replaces (\d+) newer files?/.exec(text)?.[1]);
+    const listed = /Newer files: (.*?)\. Keep the latest project/.exec(text)?.[1]?.split(", ").map((entry) => entry.split(" (")[0]) ?? [];
+    expect(listed.length).toBeGreaterThan(0);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(count).toBe(listed.length);
+  });
+});
+
+describe("`aifirst run` of a windowed program (book run 7, py 8.14)", () => {
+  shellTest("says a window is opening before it runs, as `next --run` does", async () => {
+    const modules = join(sandbox, "modules");
+    for (const name of ["pygame", "PIL"]) {
+      mkdirSync(join(modules, name), { recursive: true });
+      writeFileSync(join(modules, name, "__init__.py"), "");
+    }
+    // The stand-in pygame cannot open a window, so the program fails at once.
+    const result = await aifirst(["run", "py-9-01"], { PYTHONPATH: modules });
+    const hint = result.stdout.indexOf("Opening the program window… close it to finish.");
+    expect(hint, `${result.stdout}${result.stderr}`).toBeGreaterThan(-1);
+    expect(hint).toBeLessThan(result.stdout.indexOf("Output"));
+  });
 });

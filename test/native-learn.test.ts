@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
-import { editDiff, exerciseIntroduction, postLessonState, preparedDisplay, preparedRunLines, replayOperationFailed, rerunsBuiltProject } from "../src/learn/native";
+import { editDiff, exerciseIntroduction, nextInBook, postLessonState, preparedDisplay, preparedRunLines, replayOperationFailed, rerunsBuiltProject } from "../src/learn/native";
 import { authoredReplayState } from "../src/learn/replayState";
 import { GeneratedFileStore } from "../src/generatedFiles";
 import type { ReplayStep } from "../src/content/types";
@@ -671,6 +671,106 @@ suite("built-in learning", () => {
     expect(readFileSync(constants, "utf8")).toBe(edited);
   }, 35_000);
 
+  test("Continue after re-running an exercise of a finished book goes to the next one in book order (book run 7, py R.3)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-continue-finished-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const content = resolveContent().content;
+    const book = content.books.find((candidate) => candidate.tag === "py")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { py: workspace } }));
+    const done = { status: "done", at: "2026-01-01T00:00:00.000Z", firstAt: "2026-01-01T00:00:00.000Z", via: "self" };
+    const exercises = Object.fromEntries(content.examples.filter((example) => example.bookId === book.id).map((example) => [example.id, done]));
+    writeFileSync(join(state, "progress.json"), JSON.stringify({ version: 1, exercises }));
+
+    const following = nextInBook(content, content.examples.find((example) => example.id === "py-2-01")!)!;
+    // py-2-01: 1 = run; Lesson complete: 1 = Continue (the next in book order); 1 = run; then 5 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["py-2-01", "1", "1", "1", "5"]),
+        NO_COLOR: "1",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    // Not "Continue to the next exercise", which went to the main menu.
+    expect(flat).toContain(`Lessoncomplete1)Continuewith${following.id}:`);
+    expect(flat).toContain(`Running${following.id}`);
+  }, 35_000);
+
+  test("Cancel at the edited-file question after going back puts the later steps' files back (book run 7, py R.2)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-go-back-cancel-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const content = resolveContent().content;
+    const book = content.books.find((candidate) => candidate.tag === "py")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { py: workspace } }));
+    // The finished chapter 10 project, recorded as py-10-03's output.
+    const store = new GeneratedFileStore(join(state, "generated-files"));
+    const last = content.steps.find((candidate) => candidate.id === "py-10-03") as ReplayStep;
+    const files = authoredReplayState(content, last);
+    for (const [path, text] of files) {
+      const target = join(workspace, path);
+      mkdirSync(join(target, ".."), { recursive: true });
+      writeFileSync(target, text);
+      store.record(target, "py-10-03");
+    }
+    const constants = join(workspace, "constants.py");
+    const edited = readFileSync(constants, "utf8").replace("PLAYER_SPEED = 180.0", "PLAYER_SPEED = 240.0");
+    expect(edited).not.toBe(files.get("constants.py"));
+    writeFileSync(constants, edited);
+    const modules = join(root, "modules");
+    for (const name of ["pygame", "PIL"]) {
+      mkdirSync(join(modules, name), { recursive: true });
+      writeFileSync(join(modules, name, "__init__.py"), "");
+    }
+
+    // 2 = go back, 2 = cancel at constants.py; the stopped menu: 2 = learning menu; 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["py-9-02", "2", "2", "2", "6"]),
+        PYTHONPATH: modules,
+        NO_COLOR: "1",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toContain("py-9-02isanearlierstep");
+    expect(flat).toContain("Leftconstants.pyasitisandkeptthelatestproject;nothingwaschanged,runorrecorded");
+    expect(flat).not.toContain("Runtheprogramagain");
+    // Every file is as it was: the later steps' files are back, the reader's edit kept.
+    for (const [path, text] of files) {
+      if (path === "constants.py") continue;
+      expect(existsSync(join(workspace, path)), path).toBe(true);
+      expect(readFileSync(join(workspace, path), "utf8"), path).toBe(text);
+    }
+    expect(existsSync(join(workspace, "level_editor.py"))).toBe(true);
+    expect(readFileSync(constants, "utf8")).toBe(edited);
+  }, 35_000);
+
   test("keeps the latest project when an earlier step would roll it back, and prepares the step in a temporary copy (10.11)", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-native-older-step-"));
     const state = join(root, "state");
@@ -820,6 +920,101 @@ suite("built-in learning", () => {
     expect(flat).toContain("Keptthelatestproject;nothingwaschanged,runorrecorded");
     expect(stdout).toContain("Stopped; nothing was run");
     for (const [path, text] of files) expect(readFileSync(join(workspace, path), "utf8"), path).toBe(text);
+  }, 60_000);
+
+  test("the stopped menu of a finished exercise offers no run, since nothing ran (book run 7, java R.1)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-stopped-no-run-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const content = resolveContent().content;
+    const book = content.books.find((candidate) => candidate.tag === "java")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { java: workspace } }));
+    const done = { status: "done", at: "2026-01-01T00:00:00.000Z", firstAt: "2026-01-01T00:00:00.000Z", via: "self" };
+    writeFileSync(join(state, "progress.json"), JSON.stringify({ version: 1, exercises: { "java-11-01": done, "java-11-02": done } }));
+    const store = new GeneratedFileStore(join(state, "generated-files"));
+    const second = content.steps.find((candidate) => candidate.id === "java-11-02") as ReplayStep;
+    for (const [path, text] of authoredReplayState(content, second)) {
+      const target = join(workspace, path);
+      mkdirSync(join(target, ".."), { recursive: true });
+      writeFileSync(target, text);
+      store.record(target, "java-11-02");
+    }
+
+    // 1 = keep and read; the stopped menu: 2 = learning menu; 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        NO_COLOR: "1",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-11-01", "1", "2", "6"]),
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toContain("Stopped;nothingwasrun1)Continuewithjava-11-02:");
+    expect(flat).toContain("2)Returntothelearningmenu");
+    expect(flat).not.toContain("Runtheprogramagain");
+  }, 60_000);
+
+  test("after going back and forward again, the latest step is still the furthest one reached (book run 7, java R.3)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-furthest-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const content = resolveContent().content;
+    const book = content.books.find((candidate) => candidate.tag === "java")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { java: workspace } }));
+    const done = { status: "done", at: "2026-01-01T00:00:00.000Z", firstAt: "2026-01-01T00:00:00.000Z", via: "self" };
+    const finished = ["java-12-03", "java-12-04", "java-12-05", "java-12-06"];
+    writeFileSync(join(state, "progress.json"), JSON.stringify({ version: 1, exercises: Object.fromEntries(finished.map((id) => [id, done])) }));
+    // The reader went back and ran forward again only as far as java-12-04.
+    const store = new GeneratedFileStore(join(state, "generated-files"));
+    const reached = content.steps.find((candidate) => candidate.id === "java-12-04") as ReplayStep;
+    for (const [path, text] of authoredReplayState(content, reached)) {
+      const target = join(workspace, path);
+      mkdirSync(join(target, ".."), { recursive: true });
+      writeFileSync(target, text);
+      store.record(target, "java-12-04");
+    }
+
+    // 1 = keep and read; the stopped menu: 2 = learning menu; 6 = exit.
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        NO_COLOR: "1",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-12-03", "1", "2", "6"]),
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-3000)}`).toBe(0);
+    const flat = stdout.replace(/\s+/g, "");
+    expect(flat).toContain("java-12-03isanearlierstep");
+    expect(flat).toContain("Gobacktothisstepandrunit(rerunjava-12-06toreturn)");
+    // The notice wraps under its own text, not at column 1 (book run 7, java R.2).
+    const lines = stdout.split(/\r?\n/);
+    const notice = lines.findIndex((line) => line.includes("java-12-03 is an earlier step:"));
+    expect(lines[notice]!.length).toBeLessThanOrEqual(80);
+    expect(lines[notice + 1]).toMatch(/^ {4}\S/);
+    expect(lines.slice(notice, notice + 4).join(" ")).toContain("so the project is");
   }, 60_000);
 
   test("after going back, offers the latest step first and continues in book order (book run 7, java 6.4)", async () => {
@@ -1370,6 +1565,14 @@ describe("native replay result classification", () => {
     expect(introduction).toContain("py-9-02: Add a Fox Enemy");
     expect(introduction).toContain(example.chapterTitle);
     expect(introduction).toContain(step.prompt);
+    expect(introduction).not.toContain("(not in the book)");
+  });
+
+  test("labels a step the tool adds on its prompt screen, as Browse does (book run 7, java 6.2)", () => {
+    const content = resolveContent().content;
+    const example = content.examples.find((candidate) => candidate.id === "java-6-16")!;
+    const introduction = exerciseIntroduction(example, example.steps.at(-1)!);
+    expect(introduction).toContain(`java-6-16: ${example.title} (not in the book)`);
   });
 
   test("renders a condensed unified diff instead of the full edited file", () => {

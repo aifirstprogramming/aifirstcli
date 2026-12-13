@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Args } from "../src/cli";
@@ -16,6 +16,7 @@ const PROGRAM_DRIVER = join(import.meta.dir, "fixtures", "tui-program-driver.ts"
 const CANCEL_DRIVER = join(import.meta.dir, "fixtures", "tui-program-cancel-driver.ts");
 const INTERACTIVE_DRIVER = join(import.meta.dir, "fixtures", "tui-interactive-program-driver.ts");
 const STOP_DRIVER = join(import.meta.dir, "fixtures", "tui-program-stop-driver.ts");
+const MAVEN_STOP_DRIVER = join(import.meta.dir, "fixtures", "tui-maven-stop-driver.ts");
 let root = "";
 
 afterEach(() => {
@@ -224,6 +225,53 @@ suite("embedded terminal program", () => {
     const visible = stdout.replace(/\x1b(?:\][\s\S]*?(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\|_[^\x1b]*\x1b\\|\[[0-?]*[ -/]*[@-~])/g, "").replace(/\s+/g, "");
     expect(visible).toContain("PROGRAM_STOPPED:trueWAITING_LEFT:false");
   }, 25_000);
+
+  test("a Maven build stopped by the learner leaves no \"Waiting for output...\" box (book run 7 recheck, java 7.3)", async () => {
+    // Maven prints only an ANSI reset (ESC[0m) on stdout and stderr when it is
+    // stopped (checked with the book-run image's mvn), which kept the box.
+    root = mkdtempSync(join(tmpdir(), "aifirst-tui-maven-stop-"));
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    const started = join(root, "mvn-started");
+    writeFileSync(join(bin, "mvn"), [
+      "#!/bin/sh",
+      "trap 'printf \"\\033[0m\"; printf \"\\033[0m\" >&2; exit 143' TERM",
+      `touch ${JSON.stringify(started)}`,
+      "sleep 30 &",
+      "wait",
+      "",
+    ].join("\n"));
+    chmodSync(join(bin, "mvn"), 0o755);
+    const scenario = join(root, "scenario.json");
+    writeFileSync(scenario, JSON.stringify({
+      columns: 100,
+      rows: 30,
+      timeoutSeconds: 20,
+      actions: [
+        { wait: "Waiting for output", waitFile: started, escape: true },
+        { wait: "PROGRAM_STOPPED" },
+      ],
+    }));
+    const proc = Bun.spawn(["python3", DRIVER, scenario, process.execPath, "run", MAVEN_STOP_DRIVER], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        TERM: "xterm-256color",
+        NO_COLOR: "",
+        AIFIRST_TUI: "1",
+        AIFIRST_STATE_DIR: join(root, "state"),
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    await proc.exited;
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
+    const visible = stdout.replace(/\x1b(?:\][\s\S]*?(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\|_[^\x1b]*\x1b\\|\[[0-?]*[ -/]*[@-~])/g, "").replace(/\s+/g, "");
+    expect(visible).toContain("PROGRAM_STOPPED:trueWAITING_LEFT:false");
+  }, 30_000);
 
   test("streams output and accepts reader input without leaving the TUI", async () => {
     root = mkdtempSync(join(tmpdir(), "aifirst-tui-interactive-program-"));
