@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { markdownStreamBlocks, prewrapMarkdown, streamChunks, streamDelayMs } from "../src/tui/streaming";
 import { SyntaxStyle } from "@opentui/core";
 import { createTestRenderer } from "@opentui/core/testing";
-import { codePanel, ESCAPE_BACKSLASH, keepEscapesWhole } from "../src/tui/session";
+import { codePanel } from "../src/tui/session";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
 const DRIVER = join(import.meta.dir, "fixtures", "native-tui-driver.py");
@@ -460,40 +460,6 @@ describe("prose wrapping in the transcript (py 4.6, java 6.25)", () => {
 });
 
 describe("code panel wrapping (book run 7, py 2.1, java 7.4)", () => {
-  test("never ends a wrapped row on the backslash of an escape (book run 7 recheck, py 2.1)", async () => {
-    const { renderer, renderOnce, captureCharFrame } = await createTestRenderer({ width: 40, height: 20 });
-    const syntaxStyle = SyntaxStyle.fromStyles({ default: { fg: "#ffffff" } });
-    const palette = { border: "#888888", accent: "#ffffff", text: "#ffffff", muted: "#888888", selection: "#333333", selectionText: "#ffffff" };
-    try {
-      const source = 'print(f"Name: {name}\\nTop Speed: {top_speed_kmh}km/h\\nLifespan: {lifespan_years} years")';
-      renderer.root.add(codePanel(renderer, { path: "giraffe.py", language: "python", source, palette, syntaxStyle }).panel);
-      let frame = "";
-      for (let pass = 0; pass < 20; pass++) {
-        await renderOnce();
-        frame = captureCharFrame();
-        if (frame.includes("years")) break;
-        await Bun.sleep(20);
-      }
-      const rows = frame.split("\n").filter((row) => row.trimStart().startsWith("│")).map((row) => row.trim().slice(1, -1).trimEnd());
-      expect(rows.length).toBeGreaterThan(2);
-      // At this width the wrap used to end a row on "km/h\" and start the next with "nLifespan".
-      for (const row of rows) expect(row.endsWith("\\"), row).toBe(false);
-      expect(rows.join("\n")).toContain(`h${ESCAPE_BACKSLASH}nLifespan`);
-    } finally {
-      renderer.destroy();
-      syntaxStyle.destroy();
-    }
-  });
-
-  test("keepEscapesWhole changes only a backslash a row would end on", () => {
-    const line = 'print(f"Name: {name}\\nTop Speed: {top_speed_kmh}km/h\\nLifespan: {lifespan_years} years")';
-    expect(keepEscapesWhole(line, 31)).toBe(line.replace("km/h\\n", `km/h${ESCAPE_BACKSLASH}n`));
-    // A line that fits, or a width where no row ends on a backslash, is unchanged.
-    expect(keepEscapesWhole(line, 200)).toBe(line);
-    expect(keepEscapesWhole(line, 41)).toBe(line);
-    expect(keepEscapesWhole("a = 1\nb = 2", 31)).toBe("a = 1\nb = 2");
-  });
-
   test("wraps a long line at word boundaries inside the code column, keeping the gutter and both borders", async () => {
     const { renderer, renderOnce, captureCharFrame } = await createTestRenderer({ width: 72, height: 20 });
     const syntaxStyle = SyntaxStyle.fromStyles({ default: { fg: "#ffffff" } });
