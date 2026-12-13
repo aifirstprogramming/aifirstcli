@@ -33,6 +33,8 @@ export async function init(args: Args): Promise<void> {
   const explicit = keysFromFlags(args.flags);
   const assumeYes = boolFlag(args, "yes");
   const skipPermissions = boolFlag(args, "no-permissions");
+  // Raw skill files instead of the agent's plugin system, e.g. for an offline machine.
+  if (boolFlag(args, "no-plugin")) process.env.AIFIRST_NO_PLUGIN = "1";
 
   const detected = await detectAll();
   const targets = selectAgents(explicit, detected);

@@ -22,11 +22,14 @@ export interface Detection {
   via?: string;
 }
 
+/** How the skill reached the agent: its own plugin system, or files we wrote. */
+export type InstallKind = "plugin" | "skills-dir";
+
 export type SkillState =
   | { state: "missing" }
-  | { state: "current"; version: string }
+  | { state: "current"; version: string; kind?: InstallKind }
   /** Installed, but written by a different CLI version. */
-  | { state: "drift"; version?: string; expected: string };
+  | { state: "drift"; version?: string; expected: string; kind?: InstallKind };
 
 export interface InstallResult {
   /** Paths created or overwritten, for reporting. */

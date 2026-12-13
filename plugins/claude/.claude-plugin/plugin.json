@@ -1,0 +1,33 @@
+{
+  "name": "aifirst",
+  "version": "0.15.2",
+  "description": "Companion for the AI First book series: serves the book's exact Python and Java examples, runs them, and tracks your progress through the aifirst CLI.",
+  "author": {
+    "name": "AI First Programming",
+    "url": "https://aifirstprogramming.com"
+  },
+  "homepage": "https://aifirstprogramming.com",
+  "repository": "https://github.com/aifirstprogramming/aifirstcli",
+  "license": "Apache-2.0",
+  "keywords": [
+    "ai-first",
+    "book",
+    "learn-to-code",
+    "python",
+    "java",
+    "programming-exercises",
+    "education"
+  ],
+  "icon": "./assets/aifirst.png",
+  "privacyPolicyUrl": "https://github.com/aifirstprogramming/aifirstcli/blob/main/PRIVACY.md",
+  "documentationUrl": "https://github.com/aifirstprogramming/aifirstcli#readme",
+  "supportUrl": "https://github.com/aifirstprogramming/aifirstcli/issues",
+  "network": {
+    "hosts": [
+      "aifirstprogramming.com",
+      "github.com",
+      "api.github.com",
+      "registry.npmjs.org"
+    ]
+  }
+}
