@@ -121,9 +121,9 @@ export async function doctor(args: Args): Promise<void> {
     if (!s.detection.installed && s.skill.state === "missing") {
       status = dim("not installed");
     } else if (s.skill.state === "current") {
-      status = green(`${glyph.done} skill ${s.skill.version}`);
+      status = green(`${glyph.done} ${s.skill.kind ?? "skill"} ${s.skill.version}`);
     } else if (s.skill.state === "drift") {
-      status = yellow(`${glyph.todo} skill ${s.skill.version ?? "unknown"}, expected ${s.skill.expected}`);
+      status = yellow(`${glyph.todo} ${s.skill.kind ?? "skill"} ${s.skill.version ?? "unknown"}, expected ${s.skill.expected}`);
     } else {
       status = yellow("detected, skill not installed");
     }

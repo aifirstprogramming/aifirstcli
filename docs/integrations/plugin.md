@@ -39,6 +39,39 @@ README has the installer. The Anthropic directory holds a packaged skill that
 names URLs, environment variables or install commands, so those stay in the
 README.
 
+## How `aifirst init` installs it (Claude Code)
+
+`aifirst init` and `aifirst skill install` prefer the plugin
+(`src/agents/claude.ts`, `src/agents/claudePlugin.ts`):
+
+1. **Plugin already installed** (from the marketplace, the directory as
+   `aifirst@synced`, or an earlier `init`, and not disabled in `enabledPlugins`):
+   - Adopt it, and remove the raw `SKILL.md` and `commands/` so the skill doesn't
+     load twice.
+   - If it comes from our marketplace and is older than the CLI, run
+     `claude plugin marketplace update aifirst` and `claude plugin update`.
+2. **Otherwise**, when `claude` is on PATH and `aifirst` or `npx` is reachable by
+   name, run `claude plugin marketplace add aifirstprogramming/aifirstcli` and
+   `claude plugin install aifirst@aifirst`.
+3. **If that fails**, or the reader passed `--no-plugin`, write the raw skill as
+   before. The failure reason is shown as a note.
+
+Notes on the plugin route:
+
+- The launcher script stays even with the plugin installed. The permission
+  entries use it, and so does the user-level replay hook.
+- The CLI keeps that user-level hook only when the plugin has no
+  `hooks/hooks.json`, which is the case for the directory package. With the
+  full package, the plugin's own hook replaces it.
+- Permissions add the bare `aifirst …` entries, because the plugin's skill calls
+  the CLI by name. `doctor` and `skill check` show `plugin <version>` for a
+  plugin install.
+
+Under `AIFIRST_HOME_OVERRIDE` (tests and sandboxes), the plugin route is off
+unless `AIFIRST_CLAUDE_PLUGIN=1`. Every `claude plugin` call runs with
+`CLAUDE_CONFIG_DIR` set to the managed config, so an override can never reach a
+real `~/.claude`.
+
 ## Catalog rules the tests enforce
 
 These come from Tracetoon's submissions to the same catalogs (see
