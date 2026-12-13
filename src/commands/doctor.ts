@@ -17,6 +17,7 @@ import { read } from "../log/progress";
 import { progressFile, stateDir } from "../paths";
 import { bold, dim, glyph, green, json, out, table, yellow } from "../output";
 import { VERSION } from "../version";
+import { describeInstallRoute, installRoute } from "../installRoute";
 import { bookModeBaseUrl } from "../bookmode/port";
 import { learningSessionStatus } from "../learn/session";
 
@@ -49,7 +50,7 @@ export async function doctor(args: Args): Promise<void> {
 
   if (format === "json") {
     json({
-      cli: { version: VERSION, executable: process.execPath },
+      cli: { version: VERSION, executable: process.execPath, installedVia: installRoute().kind },
       content: {
         source: content.source,
         version: content.version,
@@ -71,7 +72,7 @@ export async function doctor(args: Args): Promise<void> {
   }
 
   out();
-  out(`  ${bold("aifirst")} ${dim(VERSION)}`);
+  out(`  ${bold("aifirst")} ${dim(`${VERSION}, ${describeInstallRoute()}`)}`);
   out();
 
   out(`  ${bold("Content")}`);

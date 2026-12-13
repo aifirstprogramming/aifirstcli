@@ -109,14 +109,84 @@ Checked against Claude Code 2.1.346 and codex-cli 0.173.0:
   scope (`@aifirst/content` installs from GitHub, not npm). Creating the npm
   organisation is an owner step.
 
-## Release (planned)
+## npm channel
 
-The packages go to readers from a generated `plugins` branch, never from `main`.
-After a `v*` tag, the release workflow does this in order:
+`scripts/npm-packages.ts` builds the npm packages from the release's own binaries
+(nothing is recompiled):
 
-1. Publish the npm packages.
-2. Wait until every pinned tarball downloads.
-3. Commit `plugins/` from the tag as the root of the `plugins` branch, tagged
-   `plugins/v<version>`.
+| Package | Holds |
+| --- | --- |
+| `@aifirstprogramming/cli-{linux,darwin,win32}-{x64,arm64}` | One release binary, selected by npm's `os`/`cpu` |
+| `aifirst` | `scripts/npm/aifirst.js`, a dependency-free Node 18+ launcher that runs the platform package and sets `AIFIRST_LAUNCHER` |
 
-The repository's marketplace files then point at that branch.
+None of them has an install script. The `-baseline` (pre-AVX2) and `-musl`
+(Alpine) builds stay installer-only.
+
+`AIFIRST_LAUNCHER` is `npm:<version>` for a global install and `npx:<version>`
+under npx. It changes how the CLI behaves:
+
+- **`aifirst update`** leaves an npm install to `npm install -g aifirst@latest`.
+  Under npx, it explains that the version is pinned by whoever ran npx.
+- **`doctor`** says how the CLI was installed.
+- **The Claude launcher** runs `npx -y aifirst@<version>` rather than pointing
+  into npm's cache.
+
+The `@aifirst` scope belongs to an unrelated organisation, so never publish
+anything under it, including `@aifirst/content`, which is only a GitHub
+dependency name.
+
+## Release
+
+`.github/workflows/release.yml`, on a `v*` tag:
+
+1. **`release` job.**
+   1. Build the npm packages and check `plugins/` at the tag. Both run before
+      the GitHub release is created, so a bad set fails before anything is
+      public.
+   2. Create the release.
+   3. Publish the npm packages with trusted publishing and provenance: platform
+      packages first, then the wrapper. A version that is already published is
+      skipped, so a rerun finishes a partial publish. `scripts/npm-dist-tag.ts`
+      picks the dist-tag: `latest`, or `next` for a prerelease once a final
+      version exists.
+2. **`plugins` job.**
+   1. Wait until every pinned tarball downloads.
+   2. Run `scripts/plugins-branch.ts --push`, which commits `plugins/` from the
+      tag as the root of the `plugins` branch (fast-forward only) and tags it
+      `plugins/v<version>`.
+
+Steps 1.3 and 2 run only when the `NPM_PUBLISH` repository variable is set.
+
+The marketplace files on main, `.claude-plugin/marketplace.json` (Claude Code)
+and `.agents/plugins/marketplace.json` (Codex), point at the `plugins` branch.
+`scripts/plugins.ts` generates them, and they are part of its stale check.
+
+### Owner steps
+
+1. **Done:** the npm org `aifirstprogramming` exists (2026-12-13), and
+   `NPM_PUBLISH` is set.
+2. **First publish, by hand.** npm can only trust packages that already exist,
+   so on the first tag the workflow's npm step fails after the GitHub release
+   is created. Then:
+   1. Download the release assets
+      (`gh release download v<version> -R aifirstprogramming/aifirstcli -D assets`).
+   2. Build the packages with
+      `bun scripts/npm-packages.ts assets out <version>`.
+   3. Publish each folder it prints, in order:
+      `npm publish <dir> --access public --tag latest`.
+   4. Re-run the failed jobs. The npm step skips the versions that are already
+      published, and the `plugins` job then publishes the branch.
+3. **Trusted publishing, on the day of the next tag.** A trust configuration
+   expires after 48 hours unless a publish uses it. With npm 11.15 or later:
+
+   ```sh
+   for p in aifirst @aifirstprogramming/cli-linux-x64 @aifirstprogramming/cli-linux-arm64 \
+            @aifirstprogramming/cli-darwin-x64 @aifirstprogramming/cli-darwin-arm64 \
+            @aifirstprogramming/cli-win32-x64 @aifirstprogramming/cli-win32-arm64; do
+     npm trust github "$p" --repo aifirstprogramming/aifirstcli --file release.yml --allow-publish --yes
+     sleep 2
+   done
+   ```
+
+   Then, for each package, set Settings → Publishing access → "Require
+   two-factor authentication and disallow tokens".

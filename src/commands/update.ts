@@ -27,6 +27,7 @@ import type { Format } from "../output";
 import { CONTENT_REPO, INSTALL_HOST, REPO, VERSION } from "../version";
 import { run } from "../agents/util";
 import { assetNameFor, currentTarget } from "../platform";
+import { NPM_UPGRADE_COMMAND, installRoute } from "../installRoute";
 
 interface Release {
   tag_name: string;
@@ -262,6 +263,25 @@ async function updateBinary(format: Format, checkOnly: boolean): Promise<void> {
       out();
     }
     return;
+  }
+
+  // npm owns the binary it installed: overwriting it would be undone by the
+  // next npm operation, and under npx the version is pinned by whoever ran it
+  // (usually the AI First plugin). Point at the owner instead.
+  const route = installRoute();
+  if (route.kind === "npm") {
+    throw new CliError(
+      `aifirst ${available} is available; this copy was installed with npm, so npm updates it`,
+      "managed_by_npm",
+      `Run: ${NPM_UPGRADE_COMMAND}`,
+    );
+  }
+  if (route.kind === "npx") {
+    throw new CliError(
+      `aifirst ${available} is available; this copy runs through npx at the version it was asked for (${route.version})`,
+      "managed_by_npx",
+      `The AI First plugin moves to the new version when it updates. To keep a copy installed: ${NPM_UPGRADE_COMMAND}`,
+    );
   }
 
   // Windows holds an open handle on a running executable, so it cannot be
