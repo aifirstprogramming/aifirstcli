@@ -246,7 +246,7 @@ suite("Learn verification that opens a program window", () => {
     const run = await runLearn(current, [
       ...openJava1102(current),
       { wait: GUIDANCE, touch: join(current.root, "close") },
-      { wait: "Lesson complete", down: 3, enter: true },
+      { wait: "Lesson complete", down: 4, enter: true }, // Exit; "Run the program again" is item 2 (java 11.24)
     ], "available");
     const diagnostics = `${run.stderr}\n${visible(run.stdout).slice(-4_000)}`;
 

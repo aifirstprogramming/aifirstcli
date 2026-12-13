@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveContent } from "../src/content";
-import { editDiff, exerciseIntroduction, postLessonState, replayOperationFailed } from "../src/learn/native";
+import { editDiff, exerciseIntroduction, postLessonState, preparedDisplay, preparedRunLines, replayOperationFailed, rerunsBuiltProject } from "../src/learn/native";
 import { authoredReplayState } from "../src/learn/replayState";
 import { GeneratedFileStore } from "../src/generatedFiles";
 import type { ReplayStep } from "../src/content/types";
@@ -336,6 +336,39 @@ suite("built-in learning", () => {
     const progress = existsSync(progressPath) ? JSON.parse(readFileSync(progressPath, "utf8")) : { exercises: {} };
     expect(progress.position).toBeUndefined();
     expect(progress.exercises).toEqual({});
+  }, 35_000);
+
+  test("Read shows an earlier exercise's file and a run helper collapsed under a label (book run 7, py 6.1)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-native-read-companions-"));
+    const state = join(root, "state");
+    const workspace = join(root, "workspace");
+    mkdirSync(state, { recursive: true });
+    mkdirSync(workspace, { recursive: true });
+    const book = resolveContent().content.books.find((candidate) => candidate.tag === "py")!;
+    writeFileSync(join(state, "config.json"), JSON.stringify({ version: 1, book: book.id, workspaces: { py: workspace } }));
+
+    const proc = Bun.spawn(["python3", DRIVER, process.execPath, "run", ENTRY, "learn", "--plain"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: join(root, "home"),
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["3", "2", "py-6-07", "6"]),
+        NO_COLOR: "1",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    await proc.exited;
+
+    expect(proc.exitCode, stderr).toBe(0);
+    expect(stdout).toMatch(/Code - robot_pets\.py \(from py-6-06\): \d+ lines, not shown/);
+    expect(stdout).toMatch(/Code - run_shelter\.py \(not in the book, used to run it\): \d+ lines, not shown/);
   }, 35_000);
 
   test("changes books and activates the remembered workspace without restarting", async () => {
@@ -1205,7 +1238,7 @@ suite("built-in learning", () => {
         AIFIRST_HOME_OVERRIDE: join(root, "home"),
         AIFIRST_LEARN_CHARS_PER_SECOND: "0",
         PATH: `${bin}:${process.env.PATH ?? ""}`,
-        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-3-01", "run", "continue", "continue", "finish", "exit"]),
+        AIFIRST_LEARN_TEST_ANSWERS: JSON.stringify(["java-3-01", "run", "run", "continue", "continue", "finish", "exit"]),
         NO_COLOR: "1",
       },
       stdout: "pipe",
@@ -1225,6 +1258,9 @@ suite("built-in learning", () => {
     expect(stdout).toContain("Step 1 of 3 is ready");
     // After a run the menu no longer says the step is ready (java 2.9).
     expect(stdout).toContain("Step 1 of 3 ran cleanly");
+    // A clean intermediate step can run again, as its explanation invites (java 2.1, py 3.9).
+    expect(stdout).toContain("Run this version again");
+    expect(stdout.split("Running java-3-01.1").length - 1).toBe(2);
     expect(stdout).toContain("Step 2 of 3 is ready");
     for (const step of example.steps) {
       const file = step.response.match(/public class (\w+)/)![1];
@@ -1359,5 +1395,47 @@ describe("native replay result classification", () => {
     expect(postLessonState(undefined, false).heading).toBe("Lesson paused");
     expect(postLessonState("done", false, true)).toEqual({ heading: "Stopped; nothing was run", retry: false, skipped: false });
     expect(postLessonState(undefined, false, true).retry).toBe(true);
+  });
+});
+
+describe("which files a run shows and runs (book run 7, A3/A4/A7)", () => {
+  const { content } = resolveContent();
+  const exercise = (id: string) => {
+    const step = content.steps.find((candidate) => candidate.id === id)!;
+    return { step, example: content.examples.find((candidate) => candidate.id === step.exampleId)! };
+  };
+
+  // The run lines resolve paths for the platform (backslashes and a drive letter on
+  // Windows); compare them POSIX-style.
+  const slashes = (lines: string[]) => lines.map((line) => line.replaceAll("\\", "/").replace(/\b[A-Za-z]:(?=\/)/g, ""));
+
+  test("names main.py when it runs beside the level editor, not level_editor.py (py 10.18)", () => {
+    const { example, step } = exercise("py-10-01");
+    const prepared = { path: "/ws/py/level_editor.py", cwd: "/ws/py", wrote: false };
+    expect(slashes(preparedRunLines(example, step, prepared, content, "main.py"))).toEqual(["using /ws/py/main.py"]);
+    expect(slashes(preparedRunLines(example, step, prepared, content))).toEqual(["using /ws/py/level_editor.py"]);
+  });
+
+  test("names the run helper that runs, labelled as not in the book (java 8.22a, 9.6a)", () => {
+    const { example, step } = exercise("java-9-04");
+    const lines = slashes(preparedRunLines(example, step, { path: "/ws/java/java-9/src/main/java/FarmersMarketApp.java", cwd: "/ws/java/java-9", wrote: true }, content));
+    expect(lines).toEqual([
+      "wrote /ws/java/java-9/src/main/java/FarmersMarketApp.java",
+      "running /ws/java/java-9/src/main/java/FarmersMarketBookRun.java (not in the book, used to run FarmersMarketApp.java)",
+    ]);
+    const tests = exercise("py-7-05");
+    expect(slashes(preparedRunLines(tests.example, tests.step, { path: "/ws/py/py-7-05/pet_talents.py", cwd: "/ws/py/py-7-05", wrote: false }, content)))
+      .toEqual(["running /ws/py/py-7-05/run_tests.py (not in the book, used to run pet_talents.py)"]);
+  });
+
+  test("keeps the project folder in Also prepared paths (java 8.22c, 9.6b)", () => {
+    const shown = preparedDisplay("/ws/java/java-8/src/main/java/Song.java", ["pom.xml", "src/main/java/PlaylistApp.java"], "/ws/java/java-8", "/ws/java");
+    expect(shown).toBe("Prepared java-8/src/main/java/Song.java\nAlso prepared java-8/pom.xml, java-8/src/main/java/PlaylistApp.java");
+  });
+
+  test("offers a project replay that launched its program a run again (java 11.24)", () => {
+    expect(rerunsBuiltProject(exercise("java-11-01").step as ReplayStep)).toBe(true);
+    expect(rerunsBuiltProject(exercise("java-11-02").step as ReplayStep)).toBe(true);
+    expect(rerunsBuiltProject(exercise("java-2-01").step as ReplayStep)).toBe(false);
   });
 });

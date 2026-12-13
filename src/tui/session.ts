@@ -95,6 +95,8 @@ export function codePanel(
     language: string;
     source: string;
     previewLines?: number;
+    /** Said beside the path: "from py-6-06", "not in the book, used to run it". */
+    note?: string;
     palette: Record<string, string>;
     syntaxStyle: SyntaxStyle;
     onExpanded?: () => void;
@@ -110,7 +112,7 @@ export function codePanel(
     flexShrink: 0,
     border: true,
     borderColor: palette.border,
-    title: ` Code${options.path ? ` • ${options.path}` : ""} `,
+    title: ` Code${options.path ? ` • ${options.path}` : ""}${options.note ? ` (${options.note})` : ""} `,
     titleColor: palette.accent,
     marginY: 1,
     flexDirection: "column",
@@ -128,7 +130,7 @@ export function codePanel(
     selectionBg: palette.selection,
     selectionFg: palette.selectionText,
   });
-  panel.add(new LineNumberRenderable(renderer, {
+  const numbered = new LineNumberRenderable(renderer, {
     target: code,
     width: "100%",
     height: "auto",
@@ -136,14 +138,19 @@ export function codePanel(
     minWidth: 5,
     paddingRight: 2,
     fg: palette.muted,
-  }));
+  });
+  // A fully collapsed panel (previewLines 0) shows only its title and footer.
+  if (collapsed && previewLines === 0) numbered.visible = false;
+  panel.add(numbered);
   if (!collapsed) return { panel };
   const remaining = lines.length - previewLines;
   const footer = new TextRenderable(renderer, {
     width: "100%",
     height: 1,
     flexShrink: 0,
-    content: `… ${remaining} more lines — press e or click to expand`,
+    content: previewLines === 0
+      ? `${remaining} line${remaining === 1 ? "" : "s"} — click to show`
+      : `… ${remaining} more lines — press e or click to expand`,
     fg: palette.accent,
     attributes: 1,
     onMouseDown: (event) => {
@@ -156,6 +163,7 @@ export function codePanel(
   const expand = () => {
     if (code.content === all) return;
     code.content = all;
+    numbered.visible = true;
     footer.content = `Showing all ${lines.length} lines`;
     footer.fg = palette.muted;
     options.onExpanded?.();
@@ -645,7 +653,7 @@ export class LearnTuiSession {
     });
   }
 
-  appendCode(path: string | undefined, language: string, source: string, previewLines = 40): void {
+  appendCode(path: string | undefined, language: string, source: string, previewLines = 40, note?: string): void {
     this.lastText = undefined;
     this.lastTextValue = "";
     const { panel, expand } = codePanel(this.renderer, {
@@ -653,13 +661,16 @@ export class LearnTuiSession {
       language,
       source,
       previewLines,
+      note,
       palette: this.palette,
       syntaxStyle: this.syntaxStyle,
       onExpanded: () => {
         if (this.expandLatest === expand) this.expandLatest = undefined;
       },
     });
-    if (expand) this.expandLatest = expand;
+    // A collapsed panel (an earlier exercise's file, a run helper) opens
+    // by click only, so e still opens the book code shown above it.
+    if (expand && previewLines > 0) this.expandLatest = expand;
     this.transcript.add(panel);
     this.renderer.requestRender();
   }
