@@ -199,8 +199,19 @@ and `.agents/plugins/marketplace.json` (Codex), point at the `plugins` branch.
       `bun scripts/npm-packages.ts assets out <version>`.
    3. Publish each folder it prints, in order:
       `npm publish <dir> --access public --tag latest`.
-   4. Re-run the failed jobs. The npm step skips the versions that are already
-      published, and the `plugins` job then publishes the branch.
+   4. Wait until every package resolves:
+      `npm view <package>@<version> version` prints the version. npm answers
+      a publish with "being processed" and shows a `0.0.0-stage`
+      placeholder until it is done, usually within minutes. On v0.17.0,
+      `@aifirstprogramming/cli-win32-x64` stayed in npm review long after the
+      other six cleared: no
+      email, nothing in `npm stage list`, and publishing again fails with
+      E409 "Cannot publish over previously staged version". Nothing can be
+      done but wait, or ask npm support.
+   5. Re-run the failed jobs. The npm step skips the versions that are already
+      published, and the `plugins` job then publishes the branch. A re-run
+      started before every package resolves fails again with E404, because
+      the workflow tries to publish a package npm doesn't show yet.
 3. **Trusted publishing, on the day of the next tag.** A trust configuration
    expires after 48 hours unless a publish uses it. With npm 11.15 or later:
 
