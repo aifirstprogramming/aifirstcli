@@ -190,6 +190,46 @@ describe("explanation text as the learner sees it", () => {
     expect(markdown).toContain("Running this exercise writes `java-8/src/main/java/Song.java`, `java-8/pom.xml`, `java-8/src/main/java/PlaylistApp.java`.");
   });
 
+  it("shows every book file a step writes, and labels earlier code and run helpers (book run 7, A3)", () => {
+    const { content } = resolveContent();
+    const page = (id: string) => renderExample(content.examples.find((candidate) => candidate.id === id)!);
+    // A test printed after its class (java 6.1) is shown in full.
+    expect(page("java-6-04")).toContain("## Code - `chapter-6-testing/src/test/java/RestaurantTest.java`\n\n```java\n");
+    for (const file of ["BackyardTemperatureSensor", "Thermostat", "ThermostatApp"]) {
+      expect(page("java-6-13")).toContain(`## Code - \`chapter-6-testing/src/main/java/${file}.java\``);
+    }
+    // An earlier exercise's file is named with where it comes from (java 5.1, py 6.1, py 7.1).
+    expect(page("java-5-06")).toContain("## Code - `java-5-06/Room.java` (from java-5-04)");
+    expect(page("py-6-07")).toContain("## Code - `robot_pets.py` (from py-6-06)");
+    expect(page("py-7-04")).toContain("## Code - `py-7-04/pet_talents.py` (from py-7-03)");
+    // A run helper is labelled, and its code is not presented as the book's (py 7.1, java 8.22, 9.6).
+    const tests = page("py-7-13");
+    expect(tests).toContain("## Code - `py-7-13/run_tests.py` (not in the book, used to run it)");
+    expect(tests).not.toContain("_class_span");
+    const market = page("java-9-04");
+    expect(market).toContain("## Code - `java-9/src/main/java/FarmersMarketBookRun.java` (not in the book, used to run it)");
+    expect(market).toContain("## Code - `java-9/src/main/java/MarketData.java` (not in the book, used to run it)");
+    expect(page("java-8-11")).toContain("## Code - `java-8/src/main/java/EnergyPlaylistDemo.java` (not in the book, used to run it)");
+    // A file the prompt asks for is the book's, though it is what runs (java 8.13).
+    expect(page("java-8-01")).not.toContain("PlaylistApp.java` (not in the book");
+  });
+
+  it("shows every module of a Python project replay, its own file first (py 9.21, 10.19)", () => {
+    const { content } = resolveContent();
+    const page = (id: string) => renderExample(content.examples.find((candidate) => candidate.id === id)!);
+    const duckling = page("py-9-02");
+    expect(duckling).toContain("## Code - `main.py`");
+    expect(duckling).toContain("class Fox(pygame.sprite.Sprite):");
+    for (const file of ["entities.py", "level.py", "constants.py", "assets_gen.py"]) expect(duckling).toContain(`## Code - \`${file}\``);
+    expect(page("py-9-03")).toContain("## Code - `assets_gen.py` (from py-9-02)");
+    const editor = page("py-10-01");
+    expect(editor).toContain("## Code - `level_editor.py`");
+    expect(editor).toContain("def save_level_def");
+    const written = editor.split("\n").find((line) => line.startsWith("Running this exercise writes"))!;
+    expect(written.startsWith("Running this exercise writes `level_editor.py`, ")).toBe(true);
+    expect(written).not.toContain("more");
+  });
+
   it("shows every step of a multi-step exercise in Read (java 3.5)", () => {
     const { content } = resolveContent();
     const example = content.examples.find((candidate) => candidate.id === "java-3-05")!;

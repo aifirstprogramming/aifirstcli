@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, realpathSync } from "node:fs";
-import { basename, extname, relative, resolve as resolvePath } from "node:path";
+import { basename, extname, posix, relative, resolve as resolvePath } from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import type { Args } from "../cli";
 import { boolFlag } from "../cli";
@@ -64,8 +64,8 @@ import { defaultExercisePath, ensureWorkspace as resolveWorkspace } from "../wor
 import { GeneratedFileStore } from "../generatedFiles";
 import { escapeMarkdownText, markdownCodeSpan } from "../markdownText";
 import { writeScaffold } from "../content/scaffold";
-import { exerciseDocument } from "../bookmode/render";
-import { companionFiles, responseFilePath } from "../exerciseFiles";
+import { companionBlock, exerciseDocument } from "../bookmode/render";
+import { exerciseCodeFiles, projectDirectory, replayChangedFiles, replayResponseFile, responseFilePath, runHelperFile } from "../exerciseFiles";
 
 const TOOLS: ToolDefinition[] = [
   { name: "Bash", input_schema: { properties: { command: { type: "string" } } } },
@@ -621,7 +621,7 @@ function renderProgressOverview(title: string, counts: ReturnType<typeof report>
 async function readExercise(example: Example, renderOptions: TerminalRenderOptions): Promise<void> {
   for (const block of exerciseDocument(example)) {
     if (block.kind === "code") {
-      await renderCode(block.code, block.language, renderOptions, block.path, Number.POSITIVE_INFINITY);
+      await renderCode(block.code, block.language, renderOptions, block.path, block.collapsed ? 0 : Number.POSITIVE_INFINITY, block.note);
       continue;
     }
     if (!currentTuiSession()) process.stdout.write("\n");
@@ -664,8 +664,9 @@ async function postLessonMenu(
     if (skipped) out(dim(`  ${example.id} ran, but it remains marked skipped in your progress.`));
     // After a clean run the program can run again, with different input
     // (py 3.9), or the project's other program (main.py, py 10.2).
-    const runnable = !retry && result.readyToRun && !result.failed;
-    const targets = runnable ? alternateRunTargets(step) : [];
+    // A project replay that launched its program can run it again too (java 11.24).
+    const runnable = !retry && !result.failed && (result.readyToRun || rerunsBuiltProject(step));
+    const targets = runnable && result.readyToRun ? alternateRunTargets(step) : [];
     const picked = await choose(heading, [
       {
         key: retry ? "retry" : "next",
@@ -682,7 +683,8 @@ async function postLessonMenu(
     if (picked === "retry") return "retry";
     if (picked === "next") return "next";
     if (picked === "rerun") {
-      await runPreparedStep(example, step, renderOptions, result.preparedInto);
+      if (result.readyToRun) await runPreparedStep(example, step, renderOptions, result.preparedInto);
+      else await rerunBuiltProject(example, step);
       continue;
     }
     const target = targets.find((candidate) => candidate.key === picked);
@@ -791,10 +793,15 @@ async function launchProgram(example: Example, renderOptions: TerminalRenderOpti
   }
   out();
   out(`  ${cyan(glyph.arrow)} ${bold(`Launching ${entry}`)} ${dim(`(${example.id}: ${example.title}), as it is in your workspace`)}`);
+  await runAsItIs(example, step, program, workspace, entry ?? program);
+}
+
+/** Run the reader's project as it is in the workspace, recording nothing. */
+async function runAsItIs(example: Example, step: ReplayStep, program: string, cwd: string, label: string): Promise<boolean> {
   const run: PreparedRun = {
     example,
     step,
-    prepared: { path: program, cwd: workspace, wrote: false, scaffoldFiles: [], updatedFiles: [], removedFiles: [], keptFiles: [] },
+    prepared: { path: program, cwd, wrote: false, scaffoldFiles: [], updatedFiles: [], removedFiles: [], keptFiles: [] },
     runtime: resolvePythonRuntime(),
     record: false,
   };
@@ -803,7 +810,29 @@ async function launchProgram(example: Example, renderOptions: TerminalRenderOpti
     ? await tui.withTerminalProgram(`Running ${example.title}`, readsReaderInput(step), (context) => executeRun(run, true, context.signal, context))
     : await executeRun(run, true, undefined, undefined, Boolean(process.stdin.isTTY));
   if (result.failed) renderExecutionFailure("Program failure", result.content);
-  else out(`  ${green(glyph.done)} ${entry} finished.`);
+  else out(`  ${green(glyph.done)} ${label} finished.`);
+  return !result.failed;
+}
+
+/**
+ * Whether the lesson built a program in the workspace that can run again as
+ * it is: a project replay that launches its program (PocketCFO's
+ * `mvn javafx:run`), which never reports "ready to run" because the replay
+ * itself ran it (java 11.24).
+ */
+export function rerunsBuiltProject(step: ReplayStep): boolean {
+  return Boolean(step.execution.launch) && replayChangedFiles(step).length > 0;
+}
+
+/** Run a project replay's program again, as the lesson left it (java 11.24). */
+async function rerunBuiltProject(example: Example, step: ReplayStep): Promise<void> {
+  const workspace = workspaceRoot();
+  const command = step.execution.commands?.at(-1);
+  const entry = step.execution.entrypoint ?? command?.at(-1);
+  const label = command ? readableCommand(command) : entry ?? example.title;
+  out();
+  out(`  ${cyan(glyph.arrow)} ${bold(`Running ${label}`)} ${dim(`(${step.id}), as it is in your workspace`)}`);
+  await runAsItIs(example, step, resolvePath(workspace, replayResponseFile(example, step) ?? entry ?? "."), workspace, label);
 }
 
 /** Launch a prepared step, then explain it. Returns whether it ran cleanly. */
@@ -823,7 +852,7 @@ async function runPreparedStep(
   // panel: it may read input the content never samples (the py ch10 level
   // editor saves through input()), and /dev/null crashed it with EOFError.
   const externalReadsInput = externalProgramReadsInput(step);
-  const prepared = await prepareRun(step.id, preparedInto);
+  const prepared = await prepareRun(step.id, preparedInto, target?.file);
   if ("stopped" in prepared) {
     out(dim(`  ${prepared.content.replace(/ Here is .*$/, "")}`));
     return false;
@@ -900,9 +929,12 @@ async function driveExerciseSteps(
       const stepLabel = `Step ${index + 1} of ${steps.length}`;
       // The title follows the step: it is ready only until it has run (java 2.9).
       const title = ran ? `${stepLabel} ran cleanly` : runFailed ? `${stepLabel} did not run cleanly` : `${stepLabel} is ready`;
+      // After a clean run the version can run again, with other input: the
+      // explanations invite it (java 2.1, py 3.9).
       const picked = await choose(title, [
         ...(ran ? [] : [{ key: "run", label: "Run this version" }]),
         { key: "continue", label: `Continue to step ${index + 2}: ${next.prompt}` },
+        ...(ran ? [{ key: "run", label: "Run this version again" }] : []),
         { key: "menu", label: "Return to the learning menu" },
         { key: "exit", label: "Exit learning" },
       ]);
@@ -1283,7 +1315,7 @@ async function prepareNativeExercise(stepId: string, into?: string): Promise<Too
       prepared: true,
       preparedInto: prepared.path,
       content: JSON.stringify({ prepared: true, exerciseId: example.id, stepId: step.id, path: prepared.path }),
-      display: preparedDisplay(prepared.path, prepared.scaffoldFiles),
+      display: preparedDisplay(prepared.path, prepared.scaffoldFiles, prepared.cwd),
       files: [prepared.path, ...prepared.scaffoldFiles],
     };
   } catch (error) {
@@ -1487,11 +1519,16 @@ async function renderActionCodeBefore(
     if (!step) return;
     shown.add(`step:${id}`);
     // A multi-file exercise shows the companion files it writes too
-    // (PlaylistApp.java beside Song.java, java 8.13), each under its name.
+    // (PlaylistApp.java beside Song.java, java 8.13), each under its name;
+    // an earlier exercise's code and a run helper are collapsed under a
+    // label, below the book's (book run 7, A3).
     const example = content.examples.find((candidate) => candidate.id === step.exampleId);
-    const companions = example ? companionFiles(example, step) : [];
+    const companions = example ? exerciseCodeFiles(example, step, content) : [];
     await renderCode(step.response, step.language, options, companions.length > 0 && example ? responseFilePath(example, step) : undefined);
-    for (const companion of companions) await renderCode(companion.code, companion.language, options, companion.path);
+    for (const companion of companions) {
+      const shown = companionBlock(companion, false);
+      await renderCode(companion.code, companion.language, options, companion.path, shown.collapsed ? 0 : 40, shown.note);
+    }
     return;
   }
   if (operation.type === "write" && !shown.has(`write:${operation.path}`)) {
@@ -1533,15 +1570,22 @@ async function renderCode(
   options: TerminalRenderOptions,
   path?: string,
   previewLines = 40,
+  /** Said beside the path: "from py-6-06", "not in the book, used to run it". */
+  note?: string,
 ): Promise<void> {
   const tui = currentTuiSession();
   const lines = code.replace(/\n+$/, "").split("\n");
   if (tui) {
-    tui.appendCode(path, language, code, Math.min(previewLines, lines.length));
+    tui.appendCode(path, language, code, Math.min(previewLines, lines.length), note);
     return;
   }
   const fence = code.includes("```") ? "````" : "```";
-  const title = path ? `## Code - \`${path}\`` : "## Code";
+  const title = `${path ? `## Code - \`${path}\`` : "## Code"}${note ? ` (${note})` : ""}`;
+  if (previewLines === 0) {
+    // Collapsed: its title is enough here, and a key prompt per file would stall Read.
+    out(`  ${dim(`Code${path ? ` - ${path}` : ""}${note ? ` (${note})` : ""}: ${lines.length} lines, not shown`)}`);
+    return;
+  }
   const shown = lines.slice(0, previewLines).join("\n");
   if (!currentTuiSession()) process.stdout.write("\n");
   await renderTerminalMarkdown(`${title}\n\n${fence}${language}\n${shown}\n${fence}`, options);
@@ -1612,12 +1656,21 @@ export function readableAifirstCommand(detail: string): string {
   return detail.replace(/\s+--format(?:\s+|=)json\b/g, "").replace(/\s+--force\b/g, "");
 }
 
-/** "Prepared <file>" for the result card, instead of the JSON sent back to the replay. */
-function preparedDisplay(path: string, scaffoldFiles: string[]): string {
-  const shown = relative(workspaceRoot(), path) || path;
+/**
+ * "Prepared <file>" for the result card, instead of the JSON sent back to the
+ * replay. Scaffold files are relative to the project (`cwd`); they are shown
+ * from the workspace like the exercise's own file, so java-8's
+ * `src/main/java/PlaylistApp.java` reads `java-8/src/main/java/PlaylistApp.java`
+ * (java 8.22c, 9.6b).
+ */
+export function preparedDisplay(path: string, scaffoldFiles: string[], cwd: string, root = workspaceRoot()): string {
+  const fromRoot = (target: string) => {
+    const shown = relative(root, target).split("\\").join("/");
+    return !shown || shown.startsWith("..") ? target : shown;
+  };
   return [
-    `Prepared ${shown.startsWith("..") ? path : shown}`,
-    ...(scaffoldFiles.length > 0 ? [`Also prepared ${listFiles(scaffoldFiles)}`] : []),
+    `Prepared ${fromRoot(path)}`,
+    ...(scaffoldFiles.length > 0 ? [`Also prepared ${listFiles(scaffoldFiles.map((file) => fromRoot(resolvePath(cwd, file))))}`] : []),
   ].join("\n");
 }
 
@@ -1837,6 +1890,8 @@ interface PreparedRun {
 async function prepareRun(
   stepId: string,
   into?: string,
+  /** The project's other program, run instead of the exercise's own (main.py, py 10.18). */
+  targetFile?: string,
 ): Promise<PreparedRun | StoppedPreparation | { failed: true; content: string }> {
   const { content } = resolveContent();
   const step = content.steps.find((candidate) => candidate.id === stepId);
@@ -1884,7 +1939,7 @@ async function prepareRun(
     const choices = await readerFileChoices(content, example, step, target);
     if ("stopped" in choices) return choices;
     const prepared = prepareExerciseFiles(content, example, step, { into: target, ...choices });
-    out(`  ${green(glyph.done)} ${prepared.wrote ? "wrote" : "using"} ${prepared.path}`);
+    for (const line of preparedRunLines(example, step, prepared, content, targetFile)) out(`  ${green(glyph.done)} ${line}`);
     const projectRoot = step.scaffold?.projectRoot;
     for (const file of prepared.scaffoldFiles.filter((candidate) => !prepared.updatedFiles.includes(candidate))) {
       out(`  ${green(glyph.done)} prepared prerequisite ${projectRoot ? `${projectRoot}/${file}` : file}`);
@@ -1899,6 +1954,31 @@ async function prepareRun(
   } catch (error) {
     return { failed: true, content: (error as Error).message };
   }
+}
+
+/**
+ * The lines that say which file runs. "using <file>" named the exercise's
+ * own file even when another one ran: main.py chosen beside the level editor
+ * (py 10.18), or a run helper that is not in the book (java 8.22a, 9.6a).
+ */
+export function preparedRunLines(
+  example: Example,
+  step: Step,
+  prepared: Pick<PreparedExerciseFiles, "path" | "cwd" | "wrote">,
+  content: Content,
+  targetFile?: string,
+): string[] {
+  const helper = targetFile ? undefined : runHelperFile(example, step, content);
+  const runs = targetFile
+    ? resolvePath(prepared.cwd, targetFile)
+    : helper ? resolvePath(prepared.cwd, posix.relative(projectDirectory(example, step) || ".", helper.path)) : undefined;
+  if (!runs) return [`${prepared.wrote ? "wrote" : "using"} ${prepared.path}`];
+  return [
+    ...(prepared.wrote ? [`wrote ${prepared.path}`] : []),
+    helper
+      ? `running ${runs} (not in the book, used to run ${basename(prepared.path)})`
+      : `${prepared.wrote ? "running" : "using"} ${runs}`,
+  ];
 }
 
 /** The last "Tests run:" line of a test summary, for a one-line result. */

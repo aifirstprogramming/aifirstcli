@@ -535,7 +535,7 @@ export class LearnTuiSession {
     });
   }
 
-  appendCode(path: string | undefined, language: string, source: string, previewLines = 40): void {
+  appendCode(path: string | undefined, language: string, source: string, previewLines = 40, note?: string): void {
     this.lastText = undefined;
     this.lastTextValue = "";
     const lines = source.replace(/\n+$/, "").split("\n");
@@ -550,7 +550,7 @@ export class LearnTuiSession {
       flexShrink: 0,
       border: true,
       borderColor: this.palette.border,
-      title: ` Code${path ? ` • ${path}` : ""} `,
+      title: ` Code${path ? ` • ${path}` : ""}${note ? ` (${note})` : ""} `,
       titleColor: this.palette.accent,
       marginY: 1,
       flexDirection: "column",
@@ -577,7 +577,9 @@ export class LearnTuiSession {
         width: "100%",
         height: 1,
         flexShrink: 0,
-        content: `… ${remaining} more lines — press e or click to expand`,
+        content: previewLines === 0
+          ? `${remaining} line${remaining === 1 ? "" : "s"} — click to show`
+          : `… ${remaining} more lines — press e or click to expand`,
         fg: this.palette.accent,
         attributes: 1,
         onMouseDown: (event) => {
@@ -598,7 +600,9 @@ export class LearnTuiSession {
         this.renderer.requestRender();
       };
       panel.add(footer);
-      this.expandLatest = expand;
+      // A collapsed panel (an earlier exercise's file, a run helper) opens
+      // by click only, so e still opens the book code shown above it.
+      if (previewLines > 0) this.expandLatest = expand;
     }
     this.transcript.add(panel);
     this.renderer.requestRender();

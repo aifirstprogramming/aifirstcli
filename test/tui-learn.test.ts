@@ -312,4 +312,50 @@ suite("OpenTUI learning interface", () => {
     expect(compact.indexOf("java-3-03:", back)).toBeGreaterThan(back);
     expect(compact.indexOf("java-3-01:", back)).toBe(-1);
   }, 45_000);
+
+  test("Read shows an earlier exercise's file and a run helper as labelled, collapsed panels (book run 7, py 6.1)", async () => {
+    root = mkdtempSync(join(tmpdir(), "aifirst-tui-read-companions-"));
+    const state = join(root, "state");
+    const home = join(root, "home");
+    const scenario = join(root, "scenario.json");
+    mkdirSync(state);
+    mkdirSync(home);
+    writeFileSync(scenario, JSON.stringify({
+      columns: 120,
+      rows: 60,
+      timeoutSeconds: 30,
+      actions: [
+        { wait: "Which book are you reading?", down: 1, enter: true },
+        { wait: "What would you like to do?", down: 2, enter: true },
+        { wait: "oose an exercise to read", settleSeconds: 0.5, paste: "py-6-07", enter: true },
+        { wait: "used to run it", settleSeconds: 0.5, ctrlC: true },
+      ],
+    }));
+
+    const proc = Bun.spawn(["python3", DRIVER, scenario, process.execPath, "run", ENTRY, "learn", "--no-animation"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        TERM: "xterm-256color",
+        NO_COLOR: "",
+        AIFIRST_TUI: "1",
+        AIFIRST_STATE_DIR: state,
+        AIFIRST_HOME_OVERRIDE: home,
+        AIFIRST_LEARN_CHARS_PER_SECOND: "0",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    await proc.exited;
+
+    expect(proc.exitCode, `${stderr}\n${stdout.slice(-12_000)}`).toBe(0);
+    const compact = stdout.replace(/\x1b\[[0-9;?<>=]*[A-Za-z]/g, "").replace(/\s+/g, "");
+    expect(compact).toContain("Code•robot_pets.py(frompy-6-06)");
+    expect(compact).toContain("Code•run_shelter.py(notinthebook,usedtorunit)");
+    expect(compact).toMatch(/\d+lines—clicktoshow/);
+  }, 45_000);
 });
