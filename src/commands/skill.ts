@@ -67,6 +67,8 @@ export async function skill(args: Args): Promise<void> {
 async function skillInstall(args: Args): Promise<void> {
   const format = formatFlag(args, ["text", "json"]);
   const skipPermissions = boolFlag(args, "no-permissions");
+  // Raw skill files instead of the agent's plugin system, e.g. for an offline machine.
+  if (boolFlag(args, "no-plugin")) process.env.AIFIRST_NO_PLUGIN = "1";
   const agents = await targets(args);
   const results: {
     key: string;
@@ -134,7 +136,7 @@ async function skillCheck(args: Args): Promise<void> {
   out();
   for (const r of results) {
     if (r.skill.state === "current") {
-      out(`  ${green(glyph.done)} ${r.label} ${dim(r.skill.version)}`);
+      out(`  ${green(glyph.done)} ${r.label} ${dim(r.skill.kind === "plugin" ? `plugin ${r.skill.version}` : r.skill.version)}`);
     } else if (r.skill.state === "drift") {
       out(`  ${yellow(glyph.todo)} ${r.label} ${dim(`${r.skill.version ?? "unknown"} → ${r.skill.expected}`)}`);
     } else {

@@ -9,13 +9,24 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { claude as paths } from "../paths";
+import {
+  PLUGIN_ID,
+  claudePlugin,
+  installClaudePlugin,
+  pluginClaudeBin,
+  pluginRuntimeReachable,
+  uninstallClaudePlugin,
+  updateClaudePlugin,
+} from "./claudePlugin";
 import { claudeEntries } from "../permissions";
 import { commandFiles, parseSkillVersion, skillMarkdown } from "../skills/content";
 import { VERSION } from "../version";
 import type { Agent, Detection, InstallResult, PermissionResult, PermissionState, SkillState } from "./types";
 import { captureVersion, readIfExists, removeIfExists, which, writeFileTree } from "./util";
+import { rmSync } from "node:fs";
 
 const skillFile = () => join(paths.skill(), "SKILL.md");
+const commandsDir = () => paths.commands();
 const launcherFile = () => join(paths.skill(), "aifirst-cli.sh");
 const settingsFile = () => join(paths.root(), "settings.json");
 const backupFile = () => join(paths.root(), "settings.json.aifirst-backup");
@@ -135,6 +146,11 @@ function readSettings(): { data: Record<string, unknown>; raw?: string } | undef
   }
 }
 
+/** The allow entries this install needs: the launcher form, plus bare `aifirst` for the plugin. */
+function wantedEntries(): string[] {
+  return [...claudeEntries(claudeCliCommand()), ...(claudePlugin() ? claudeEntries() : [])];
+}
+
 function currentAllowList(data: Record<string, unknown>): string[] {
   const perms = data.permissions;
   if (!perms || typeof perms !== "object") return [];
@@ -165,6 +181,31 @@ function removeReplayHook(): boolean {
   });
 }
 
+/**
+ * The plugin owns the skill now: take out the raw copy so it doesn't load
+ * twice. Keep the launcher, which the permission entries and (for the directory
+ * package, which may not ship hooks) the user-level replay hook still use.
+ */
+function adoptPlugin(id: string, pluginHooks: boolean, notes: string[]): InstallResult {
+  const written: string[] = [];
+  for (const path of [skillFile(), commandsDir()]) {
+    if (existsSync(path)) {
+      rmSync(path, { recursive: true, force: true });
+      written.push(path);
+    }
+  }
+  written.push(writeFileTree(launcherFile(), launcherScript()));
+  if (pluginHooks ? removeReplayHook() : installReplayHook()) written.push(settingsFile());
+  return {
+    written,
+    notes: [
+      ...notes,
+      `Installed as the ${id} plugin; manage it with /plugin in Claude Code.`,
+      pluginHooks ? "The plugin brings the replay prompt hook." : "Installs the replay prompt hook.",
+    ],
+  };
+}
+
 export const claudeAgent: Agent = {
   key: "claude",
   label: "Claude Code",
@@ -182,6 +223,30 @@ export const claudeAgent: Agent = {
   },
 
   async install(): Promise<InstallResult> {
+    let plugin = claudePlugin();
+    const notes: string[] = [];
+
+    // Prefer Claude Code's own plugin system: it lists, updates and removes the
+    // skill like any other plugin. Fall back to the raw skill whenever that
+    // route is unavailable, so an offline or older Claude still gets set up.
+    if (plugin && plugin.version !== VERSION) {
+      const bin = pluginClaudeBin();
+      if (bin && (await updateClaudePlugin(bin, plugin.id))) {
+        notes.push("Updated the plugin; restart Claude Code to load it.");
+        plugin = claudePlugin() ?? plugin;
+      }
+    }
+    if (!plugin) {
+      const bin = pluginClaudeBin();
+      if (bin && pluginRuntimeReachable()) {
+        const result = await installClaudePlugin(bin);
+        if (result.ok) plugin = claudePlugin() ?? { id: PLUGIN_ID, hooks: true };
+        else notes.push(`Plugin install skipped (${result.reason}); installed the skill directly.`);
+      }
+    }
+
+    if (plugin) return adoptPlugin(plugin.id, plugin.hooks, notes);
+
     const cliCommand = claudeCliCommand();
     const written = [
       writeFileTree(launcherFile(), launcherScript()),
@@ -193,11 +258,22 @@ export const claudeAgent: Agent = {
     if (installReplayHook()) written.push(settingsFile());
     return {
       written,
-      notes: ["Loads as aifirst@skills-dir in your next Claude Code session.", "Installs the replay prompt hook."],
+      notes: [
+        ...notes,
+        "Loads as aifirst@skills-dir in your next Claude Code session.",
+        "Installs the replay prompt hook.",
+      ],
     };
   },
 
   async check(): Promise<SkillState> {
+    const plugin = claudePlugin();
+    if (plugin) {
+      const version = plugin.version ?? "unknown";
+      return version === VERSION
+        ? { state: "current", version, kind: "plugin" }
+        : { state: "drift", version, expected: VERSION, kind: "plugin" };
+    }
     const text = readIfExists(skillFile());
     if (!text) return { state: "missing" };
     const version = parseSkillVersion(text);
@@ -205,7 +281,11 @@ export const claudeAgent: Agent = {
   },
 
   async remove(): Promise<string[]> {
-    const removed = removeIfExists(paths.skill());
+    const removed: string[] = [];
+    const plugin = claudePlugin();
+    const bin = plugin ? pluginClaudeBin() ?? which("claude") : undefined;
+    if (plugin && bin && (await uninstallClaudePlugin(bin, plugin.id))) removed.push(plugin.id);
+    removed.push(...removeIfExists(paths.skill()));
     if (removeReplayHook()) removed.push(settingsFile());
     return removed;
   },
@@ -226,8 +306,11 @@ export const claudeAgent: Agent = {
     }
 
     const existing = currentAllowList(settings.data);
-    const legacy = new Set(claudeEntries());
-    const wanted = claudeEntries(claudeCliCommand());
+    const plugin = Boolean(claudePlugin());
+    // Bare `aifirst` entries are legacy for the raw skill, which calls the
+    // launcher, but the plugin's skill calls `aifirst` by name.
+    const legacy = new Set(plugin ? [] : claudeEntries());
+    const wanted = wantedEntries();
     const kept = existing.filter((entry) => !legacy.has(entry));
     const missing = wanted.filter((entry) => !kept.includes(entry));
     const next = [...kept, ...missing];
@@ -262,7 +345,7 @@ export const claudeAgent: Agent = {
     const settings = readSettings();
     if (!settings) return "missing";
     const existing = currentAllowList(settings.data);
-    return claudeEntries(claudeCliCommand()).every((e) => existing.includes(e)) ? "allowlisted" : "missing";
+    return wantedEntries().every((e) => existing.includes(e)) ? "allowlisted" : "missing";
   },
 
   async revokePermissions(): Promise<string[]> {

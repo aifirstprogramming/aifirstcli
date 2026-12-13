@@ -11,7 +11,8 @@ import { dirname } from "node:path";
 /** Locate an executable on PATH. Returns undefined when absent. */
 export function which(command: string): string | undefined {
   try {
-    return Bun.which(command) ?? undefined;
+    // Pass PATH explicitly: Bun.which otherwise keeps the PATH the process started with.
+    return Bun.which(command, { PATH: process.env.PATH ?? "" }) ?? undefined;
   } catch {
     return undefined;
   }
