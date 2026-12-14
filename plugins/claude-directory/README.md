@@ -27,7 +27,7 @@ installing so it finds the new command.
 
 ## Version
 
-Plugin 0.17.2 runs `aifirst` 0.17.2 or later.
+Plugin 0.17.3 runs `aifirst` 0.17.3 or later.
 
 ## More
 

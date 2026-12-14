@@ -7,8 +7,8 @@ security-minded users.
 
 - Nothing in the plugin folder executes; it is Markdown, JSON and one PNG.
 - The skill and commands run the `aifirst` CLI already on PATH when it is
-  version 0.17.2 or later (`aifirst compat 0.17.2` checks), and otherwise
-  `npx -y aifirst@0.17.2`: that exact npm version, published from
+  version 0.17.3 or later (`aifirst compat 0.17.3` checks), and otherwise
+  `npx -y aifirst@0.17.3`: that exact npm version, published from
   https://github.com/aifirstprogramming/aifirstcli by GitHub Actions with npm provenance.
 - No hooks.
 

@@ -9,4 +9,4 @@ the exercises published today and are scoped to the book I'm reading — chapter
 no published exercises are not failures, so don't report them as gaps. Finish by
 naming the next exercise.
 
-If `aifirst` is not found, or `aifirst compat 0.17.2` fails, use `npx -y aifirst@0.17.2` in its place.
+If `aifirst` is not found, or `aifirst compat 0.17.3` fails, use `npx -y aifirst@0.17.3` in its place.
