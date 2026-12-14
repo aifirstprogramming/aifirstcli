@@ -6,7 +6,7 @@ import { executePreparedExercise } from "../src/commands/run";
 import { resolveContent } from "../src/content";
 import type { ReplayStep } from "../src/content/types";
 import { replayCommandJson } from "../src/commands/replay";
-import { exampleIdHint, indentedLines, readableAifirstCommand, summarizeReplayExecute } from "../src/learn/native";
+import { editedFilesNote, exampleIdHint, indentedLines, mavenTestRunDisplay, readableAifirstCommand, summarizeReplayExecute } from "../src/learn/native";
 import { errorLines, glyph } from "../src/output";
 
 const suite = process.platform === "win32" ? describe.skip : describe;
@@ -25,6 +25,62 @@ describe("learner polish", () => {
     expect(readableAifirstCommand("aifirst run java-6-01 --force --format json")).toBe("aifirst run java-6-01");
     expect(readableAifirstCommand("aifirst replay execute java-12-03 --format json")).toBe("aifirst replay execute java-12-03");
     expect(readableAifirstCommand("python3 hello.py --format json")).toBe("python3 hello.py --format json");
+  });
+
+  test("leads a replayed Maven test run with its result, within the card (book run 7, java recheck 4 O.2)", () => {
+    const operation = {
+      type: "command" as const,
+      command: ["mvn", "-q", "clean", "test"],
+      expectedExitCode: 0,
+      display: { toolName: "Bash", command: "mvn clean test" },
+    };
+    const classes = Array.from({ length: 13 }, (_, index) => [
+      `[INFO] Running com.example.finance.Service${index}Test`,
+      `[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.1 s -- in com.example.finance.Service${index}Test`,
+    ]).flat();
+    const stdout = [
+      "[INFO] Scanning for projects...",
+      ...Array.from({ length: 12 }, (_, index) => `[INFO] --- plugin ${index} ---`),
+      ...classes,
+      "[INFO] Results:",
+      "[INFO] Tests run: 89, Failures: 0, Errors: 0, Skipped: 0",
+      "[INFO] BUILD SUCCESS",
+    ].join("\n");
+    const passed = mavenTestRunDisplay(operation, false, stdout, "", 0)!.split("\n");
+    expect(passed[0]).toBe(`${glyph.done} Tests passed (89 tests)`);
+    expect(passed[1]).toBe("$ mvn clean test");
+    expect(passed).toContain("Tests run: 89, Failures: 0, Errors: 0, Skipped: 0");
+    expect(passed.at(-1)).toBe("BUILD SUCCESS");
+    // The TUI card shows 12 lines with no way to expand; all of this fits.
+    expect(passed.length).toBeLessThanOrEqual(12);
+    expect(passed.join("\n")).not.toContain("plugin 0");
+
+    // No counts to read: still a pass line.
+    expect(mavenTestRunDisplay(operation, false, "[INFO] BUILD SUCCESS", "", 0)!.split("\n")[0]).toBe(`${glyph.done} Tests passed`);
+
+    const failing = [
+      "[INFO] Running com.example.finance.BudgetTest",
+      "[ERROR] Tests run: 4, Failures: 1, Errors: 0, Skipped: 0",
+      "[ERROR] Failures: ",
+      "[ERROR]   BudgetTest.totals:42 expected: <10> but was: <9>",
+      "[ERROR] Tests run: 89, Failures: 1, Errors: 0, Skipped: 0",
+      "[INFO] BUILD FAILURE",
+    ].join("\n");
+    const failed = mavenTestRunDisplay(operation, true, failing, "", 1)!.split("\n");
+    expect(failed[0]).toBe("Tests failed: the test run exited 1 (Tests run: 89, Failures: 1, Errors: 0, Skipped: 0)");
+    expect(failed.join("\n")).toContain("BudgetTest.totals:42 expected: <10> but was: <9>");
+    expect(failed.length).toBeLessThanOrEqual(12);
+
+    // A run the book expects to fail, and anything that is not a Maven test run, keep their output.
+    expect(mavenTestRunDisplay({ ...operation, expectedExitCode: 1 }, false, failing, "", 1)).toBeUndefined();
+    expect(mavenTestRunDisplay({ type: "command", command: ["mvn", "-q", "compile"] }, false, "", "", 0)).toBeUndefined();
+    expect(mavenTestRunDisplay({ type: "command", command: ["python3", "-m", "pytest"] }, false, "", "", 0)).toBeUndefined();
+  });
+
+  test("says the reader's edited files apart from the counted newer files (book run 7, py R4.2)", () => {
+    expect(editedFilesNote([])).toBeUndefined();
+    expect(editedFilesNote(["constants.py"])).toBe("Also, you changed constants.py: you'll be asked before it's replaced.");
+    expect(editedFilesNote(["a.py", "b.py", "c.py"])).toBe("Also, you changed a.py, b.py and c.py: you'll be asked before each is replaced.");
   });
 
   test("summarises a replay execution instead of showing its JSON", () => {

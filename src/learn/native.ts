@@ -38,7 +38,7 @@ import { chapterLabel, exerciseLabel, launchTarget, learnChapters, lookupExercis
 import { learnTextRate } from "./pacing";
 import { renderExercisePrompt, renderTerminalMarkdown, type TerminalRenderOptions } from "./terminalRenderer";
 import { unifiedPatch } from "../textdiff";
-import { mavenTestSummary, mavenTestTotals, stripAnsiEscapes } from "../maven";
+import { mavenTestSummary, mavenTestTotals, runsMavenTests, stripAnsiEscapes } from "../maven";
 import { currentTuiSession } from "../tui/session";
 import { runWithTui, shouldUseTui } from "../tui";
 import {
@@ -1454,10 +1454,18 @@ async function executeTool(
       if (!failed && (action.operation.type === "write" || action.operation.type === "edit")) {
         replayState.record(resolvePath(workspaceRoot(), action.operation.path));
       }
-      if (!currentTuiSession()) out(`  ${failed ? red(glyph.todo) : green(glyph.done)} ${result.text.split("\n")[0]}`);
+      const testResult = operation.type === "command" && result.command
+        ? mavenTestRunDisplay(operation, failed, result.command.stdout, result.command.stderr, result.command.exitCode, result.command.timedOut)
+        : undefined;
+      if (!currentTuiSession()) {
+        // The pass line carries its own ✔, which this line already leads with.
+        const first = (testResult ?? result.text).split("\n")[0]!.replace(`${glyph.done} `, "");
+        out(`  ${failed ? red(glyph.todo) : green(glyph.done)} ${first}`);
+      }
       return {
         failed,
         content: summarizeReplayResult(action.operation, result.text, result.command?.stdout, result.command?.exitCode),
+        ...(testResult ? { display: testResult } : {}),
         files: result.files,
       };
     }
@@ -1554,6 +1562,17 @@ async function chooseEditedFile(
   return picked;
 }
 
+/**
+ * The reader's edited files, said apart from the counted list: listing them
+ * among the "replaces 4 newer files" made five entries under a count of four
+ * (book run 7, py R4.2).
+ */
+export function editedFilesNote(edited: string[]): string | undefined {
+  if (edited.length === 0) return undefined;
+  const names = edited.length === 1 ? edited[0]! : `${edited.slice(0, -1).join(", ")} and ${edited.at(-1)}`;
+  return `Also, you changed ${names}: you'll be asked before ${edited.length === 1 ? "it's" : "each is"} replaced.`;
+}
+
 /** The go-back the reader chose in this lesson: Continue and the menu after it offer the way back (java 6.4). */
 let wentBack: { stepId: string; latest?: string } | undefined;
 
@@ -1581,9 +1600,10 @@ async function chooseGoingBack(
   const [first, ...more] = indentedLines(`${title}: ${rest}, so the project is as the book has it at ${step.id}.`, "    ");
   out(`  ${yellow(glyph.todo)} ${first!.trimStart().replace(`${title}:`, `${bold(title!)}:`)}`);
   for (const line of more) out(line);
-  for (const path of edited) out(dim(`    ${path} (you changed it; you'll be asked before it's replaced)`));
   for (const file of newer.slice(0, 6)) out(dim(`    ${file.path} (${file.removed ? `added by ${file.addedBy ?? file.from}` : `now from ${file.from}`})`));
   if (newer.length > 6) out(dim(`    and ${newer.length - 6} more`));
+  const note = editedFilesNote(edited);
+  if (note) for (const line of indentedLines(note, "    ")) out(dim(line));
   const picked = await choose("This is an earlier step", [
     {
       key: "keep",
@@ -2026,6 +2046,41 @@ export function failedCommandOutput(stdout: string, stderr: string): string {
   if (maven && /\[ERROR\]|BUILD FAILURE|Tests run:/.test(maven)) return maven;
   if (/[A-Za-z0-9]/.test(plainErr)) return plainErr;
   return plainOut;
+}
+
+/**
+ * The result card of a replayed Maven test run that should pass: a pass or
+ * fail line first, then the command and the test summary's tail. The card
+ * showed Maven's first 12 `[INFO]` lines and "… 66 more lines", so the reader
+ * never saw that the 89 tests passed (book run 7, java recheck 4 O.2). A run
+ * the book expects to fail (expectedExitCode) keeps its plain output.
+ */
+export function mavenTestRunDisplay(
+  operation: Extract<ReplayOperation, { type: "command" }>,
+  failed: boolean,
+  stdout: string,
+  stderr: string,
+  exitCode: number,
+  timedOut = false,
+): string | undefined {
+  const source = operation.portableCommand ?? operation.command;
+  if (!runsMavenTests(source) || (operation.expectedExitCode ?? 0) !== 0 || operation.expectedTimeout === true) return undefined;
+  const command = `$ ${operation.display?.command ?? readableCommand(source)}`;
+  const totals = mavenTestTotals(`${stdout}\n${stderr}`);
+  if (!failed) {
+    const count = Number(totals?.match(/^Tests run:\s*(\d+)/)?.[1] ?? NaN);
+    const counted = Number.isFinite(count) ? ` (${count} test${count === 1 ? "" : "s"})` : "";
+    const summary = mavenTestSummary(stripAnsiEscapes(stdout));
+    // Card height: the result line, the command and at most ten summary lines.
+    return [`${glyph.done} Tests passed${counted}`, command, ...(summary ? [boundedCommandOutput(summary, 9)] : [])].join("\n");
+  }
+  const reason = timedOut ? "timed out" : `exited ${exitCode}`;
+  const detail = failedCommandOutput(stdout, stderr);
+  return [
+    `Tests failed: the test run ${reason}${totals ? ` (${totals})` : ""}`,
+    command,
+    ...(detail ? [boundedCommandOutput(detail, 9)] : []),
+  ].join("\n");
 }
 
 function summarizeReplayResult(

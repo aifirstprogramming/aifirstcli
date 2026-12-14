@@ -779,7 +779,13 @@ suite("built-in learning", () => {
     expect(flat).toContain("py-9-02isanearlierstep");
     // The notice names the reader's edited file, not only the newer ones (book run 7, py RECHECK3).
     const notice = flat.slice(flat.indexOf("py-9-02isanearlierstep"), flat.indexOf("Thisisanearlierstep"));
-    expect(notice).toContain("constants.py(youchangedit;you'llbeaskedbeforeit'sreplaced)");
+    expect(notice).toContain("Also,youchangedconstants.py:you'llbeaskedbeforeit'sreplaced.");
+    // The edited file is said after the counted list, not inside it, so "replaces N newer files"
+    // lists N entries (book run 7, py R4.2).
+    const counted = Number(notice.match(/replaces(\d+)newerfile/)?.[1]);
+    const listed = notice.slice(0, notice.indexOf("Also,youchanged")).match(/\(nowfrom/g)?.length;
+    expect(listed).toBe(counted);
+    expect(notice.indexOf("Also,youchanged")).toBeGreaterThan(notice.lastIndexOf("(nowfrom"));
     expect(flat).toContain("Leftconstants.pyasitisandkeptthelatestproject;nothingwaschanged,runorrecorded");
     expect(flat).not.toContain("Runtheprogramagain");
     // Every file is as it was: the later steps' files are back, the reader's edit kept.
