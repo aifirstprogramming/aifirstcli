@@ -14,4 +14,4 @@ the previous result.
 If it fails with `needs_interactive_run`, the exercise reads input: ask me to run
 `!aifirst run $ARGUMENTS` myself so I can type the answers.
 
-If `aifirst` is not found, or `aifirst compat 0.17.2` fails, use `npx -y aifirst@0.17.2` in its place.
+If `aifirst` is not found, or `aifirst compat 0.17.3` fails, use `npx -y aifirst@0.17.3` in its place.
