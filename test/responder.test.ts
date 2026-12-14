@@ -842,7 +842,7 @@ describe("the self-contained build path (book run 7, java R.4)", () => {
   it("removes the session's deleted files, keeps the reader's, then runs the verification", async () => {
     const step = fixture({ commands: [[process.execPath, "-e", "require('fs').writeFileSync('verified', 'yes')"]] });
     const replay = replayStepForMode(step, "standalone").replay!;
-    expect(replay.operations.at(-1)).toEqual({ type: "command", command: step.replay!.verification!.commands[0]!, expectedExitCode: 0 });
+    expect(replay.operations.at(-1)).toMatchObject({ type: "command", command: step.replay!.verification!.commands[0]!, expectedExitCode: 0 });
     expect(replay.commentary).toEqual(["", "", "Running the tests on the finished project:"]);
     // The captured path keeps its own transcript and runs no extra checks.
     expect(replayStepForMode(step, "captured").replay).toBe(step.replay);
@@ -880,5 +880,9 @@ describe("the self-contained build path (book run 7, java R.4)", () => {
     const tests = after(lastWrite + 1);
     expect(tests.toolUse?.input.command).toBe("mvn -q clean test");
     expect(tests.text).toContain("Running the tests on the finished project:");
+    // The box names the command that runs: Maven drops -q for a test run, and the
+    // box read `mvn -q clean test` (book run 7, java recheck 4 O.2).
+    const nativeAction = tests.toolUse?.nativeAction as { operation?: { display?: { command?: string } } } | undefined;
+    expect(nativeAction?.operation?.display?.command).toBe("mvn clean test");
   });
 });

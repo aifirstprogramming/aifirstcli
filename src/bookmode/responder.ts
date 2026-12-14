@@ -23,6 +23,8 @@ import type { ProgressLog } from "../log/progress";
 import { completesExample, resume } from "../exercises";
 import { markIfNew } from "../log/progress";
 import { executeReplay } from "../replay/executor";
+import { readableCommand } from "../commands/run";
+import { isMaven, mavenCommand } from "../maven";
 import { resolveReplay, type ReplayCandidate } from "../replay/resolver";
 import type { ReplayEvent, ReplayOperation, ReplayStep } from "../content/types";
 import { clearPendingReplay, confirmationAnswer, readPendingReplay, replaySelection, savePendingReplay } from "../replay/pending";
@@ -955,7 +957,7 @@ function standaloneReplay(step: ReplayStep, replay: Replay = step.replay!): Repl
   const removals = staleReplayFiles(step, replay).map(removalOperation);
   const checks = (verification?.commands ?? [])
     .filter((command) => command.length > 0)
-    .map((command): ReplayOperation => ({ type: "command", command, expectedExitCode: 0 }));
+    .map((command): ReplayOperation => ({ type: "command", command, expectedExitCode: 0, display: verificationDisplay(command) }));
   const extra = [...removals, ...checks];
   const standalone: Replay = extra.length === 0 ? fallback : {
     ...fallback,
@@ -969,6 +971,17 @@ function standaloneReplay(step: ReplayStep, replay: Replay = step.replay!): Repl
   if (!workflow) return standalone;
   const { interludes: _interludes, ...standaloneWorkflow } = workflow;
   return { ...standalone, workflow: standaloneWorkflow };
+}
+
+/**
+ * The verification command as it runs, in the form other runs show it: the box
+ * read `mvn -q clean test` while `mvn -B -ntp … clean test` ran (book run 7,
+ * java recheck 4 O.2). Maven drops `-q` for a test run; the readability flags
+ * stay hidden as they do for `$ mvn test` elsewhere.
+ */
+function verificationDisplay(command: string[]): NonNullable<ReplayOperation["display"]> {
+  const shown = isMaven(command) ? readableCommand(mavenCommand(command, "build")) : command.join(" ");
+  return { toolName: "Bash", description: "Run the tests on the finished project", command: shown };
 }
 
 export function replayStepForMode(step: ReplayStep, mode: ReplayMode): ReplayStep {
