@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "aifirst replay hook || npx -y aifirst@0.17.2 replay hook",
+            "command": "aifirst replay hook || npx -y aifirst@0.17.3 replay hook",
             "timeout": 60
           }
         ]
