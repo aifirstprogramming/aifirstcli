@@ -12227,7 +12227,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Fair — that's silent, automatic data mutation you didn't ask for. Removing the startup reconciliation entirely; you'll handle your two existing goals yourself via Update or Delete+re-add, both of which already create the category as a direct result of your action."
+                    "text": "Fair — that's silent, automatic data mutation you didn't ask for. Removing the startup reconciliation entirely; any goal missing its category can be fixed via Update or Delete+re-add, both of which already create the category as a direct result of your action."
                   },
                   {
                     "type": "operation",
@@ -13389,7 +13389,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Clean — the app loads the old 8-column format correctly without touching the file (since a passive launch doesn't persist). The moment you click Update on either obligation, it'll rewrite that line to the new 7-column format automatically. Relaunching:"
+                    "text": "Clean — the app loads the old 8-column format correctly without touching the file (since a passive launch doesn't persist). The moment you click Update on an obligation, it'll rewrite that line to the new 7-column format automatically. Relaunching:"
                   },
                   {
                     "type": "operation",
@@ -13407,7 +13407,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Done. Summary of what changed:\n\n- **`RecurringObligation`** no longer has a `categoryName` field — an obligation's own name *is* its category now, so there's nothing left to duplicate.\n- **Obligations tab** dropped the \"Category\" picker and column entirely — just name, amount, interval, dates, notes, and paid-to-date.\n- **Monthly-equivalent rollup** (the smoothed \"you're effectively spending $X/month on this\" number that feeds over-budget warnings) still works — it now keys off the obligation's own name instead of a separately-assigned category.\n- **Category delete guard** now correctly blocks deleting a category that's backing an obligation (checking the obligation's own name instead of the old field).\n- **Data migration**: your existing file still has the old 8-column format with `categoryName` — the loader now handles both the old and new formats, so nothing was lost. It'll get rewritten to the clean 7-column format automatically next time you touch either obligation.\n\n35/35 tests pass."
+                    "text": "Done. Summary of what changed:\n\n- **`RecurringObligation`** no longer has a `categoryName` field — an obligation's own name *is* its category now, so there's nothing left to duplicate.\n- **Obligations tab** dropped the \"Category\" picker and column entirely — just name, amount, interval, dates, notes, and paid-to-date.\n- **Monthly-equivalent rollup** (the smoothed \"you're effectively spending $X/month on this\" number that feeds over-budget warnings) still works — it now keys off the obligation's own name instead of a separately-assigned category.\n- **Category delete guard** now correctly blocks deleting a category that's backing an obligation (checking the obligation's own name instead of the old field).\n- **Data migration**: a data file saved in the old 8-column format with `categoryName` still loads — the loader now handles both the old and new formats, so nothing is lost. Each line gets rewritten to the clean 7-column format automatically the next time you update that obligation.\n\n35/35 tests pass."
                   },
                   {
                     "type": "status",
@@ -13791,7 +13791,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "Fixed — confirmed your diagnosis. `Paycheck`'s \"Actual\" should now populate correctly since income transactions logged against it are counted.\n\nOne thing worth flagging while I'm in there: the \"over budget\" highlighting is still `actual > target`, so if `Paycheck` earns *more* than its $1000 target in a month, that row will turn red/flagged the same way an overspent expense category does — which reads backwards for an income category (more income isn't a problem). I didn't change that since it's a judgment call, not a bug — let me know if you'd like income categories to treat \"over target\" as good instead of a warning, and I'll adjust it."
+                    "text": "Fixed — confirmed your diagnosis. `Paycheck`'s \"Actual\" should now populate correctly since income transactions logged against it are counted.\n\nOne thing worth flagging while I'm in there: the \"over budget\" highlighting is still `actual > target`, so if `Paycheck` earns *more* than its target in a month, that row will turn red/flagged the same way an overspent expense category does — which reads backwards for an income category (more income isn't a problem). I didn't change that since it's a judgment call, not a bug — let me know if you'd like income categories to treat \"over target\" as good instead of a warning, and I'll adjust it."
                   },
                   {
                     "type": "status",
@@ -14131,7 +14131,7 @@
                 ],
                 "source": {
                   "kind": "showtail",
-                  "reportSha256": "abd994463a26c52b7c12d73ed133fc76daf516132f73ed99c8cdf6bd8157b299",
+                  "reportSha256": "ebba38195aab02bdf7911ac840b83428cbf25d2650b477cd848045f9099f0d14",
                   "generatedAt": "2026-09-01T20:35:12.438Z",
                   "turnIndex": 0,
                   "sessionId": "pocketcfo-java-11-02"
